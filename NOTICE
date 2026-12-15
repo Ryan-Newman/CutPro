@@ -1,0 +1,54 @@
+VEdiT — Third-party notices
+===========================
+
+This file summarizes third-party software that VEdiT may use at build time,
+runtime, or after optional download. It is not legal advice. Check each
+project’s own license for the authoritative text.
+
+.NET runtime and libraries
+--------------------------
+Copyright (c) .NET Foundation and Contributors
+Licensed under the MIT License
+https://github.com/dotnet/runtime
+
+Microsoft.ML.OnnxRuntime / DirectML
+-----------------------------------
+Copyright (c) Microsoft Corporation
+Licensed under the MIT License
+https://github.com/microsoft/onnxruntime
+
+WPF / Windows APIs
+------------------
+Provided by the Windows / .NET desktop stack under Microsoft terms.
+
+ffmpeg / ffprobe (required separately)
+--------------------------------------
+Not shipped inside the VEdiT assembly by default. Install via winget
+(Gyan.FFmpeg) or place binaries next to the app. Most builds are GPL-licensed.
+https://ffmpeg.org/
+https://www.gnu.org/licenses/gpl-3.0.html
+
+If you redistribute a build that includes ffmpeg.exe, include the full GPL
+license text and corresponding source offer as required by that license.
+
+Optional models (downloaded on consent to %LOCALAPPDATA%\CutPro\Models)
+------------------------------------------------------------------------
+- Whisper (OpenAI / community ONNX ports) — MIT / Apache-2.0 depending on port
+- CLIP (OpenAI / community ONNX ports) — MIT
+- MobileSAM (Acly / MobileSAM ONNX exports) — Apache-2.0
+- YuNet face detector (OpenCV Zoo) — Apache-2.0
+
+Check the model card and repository of each file you download for the current
+license and attribution requirements.
+
+Nature theme photographs (Assets/Textures)
+------------------------------------------
+CC0 photograph / photogrammetry tiles from ambientCG and Poly Haven
+(see CutPro/Assets/Textures/README.md and Scenes/README.md). Assignable in
+View ▸ Nature Backgrounds…. No attribution required under CC0; credits kept
+for courtesy.
+
+Fonts and website assets
+------------------------
+Marketing site may load Google Fonts (Figtree, Syne) under their respective
+licenses. App UI uses system fonts unless otherwise noted.

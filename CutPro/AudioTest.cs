@@ -8,7 +8,7 @@ namespace CutPro;
 /// <summary>CutPro.exe --audiotest dir: the Audio Track Mixer and loudness.
 /// - the in-app mix (the playback mixer, rendered offline) vs the exported WAV, sample by sample: clip volume / fades, track fader + pan
 ///   per track, master, a 44.1 kHz source, a mono source, NTSC frame times between samples, In/Out range, solo, mute;
-/// - BS.1770 loudness and true peak vs ffmpeg's ebur128 (and the EBU Tech 3341 −23 dBFS 1 kHz reference);
+/// - BS.1770 loudness, true peak and LRA vs ffmpeg's ebur128 (and the EBU Tech 3341 −23 dBFS 1 kHz reference);
 /// - export normalization to −14 LUFS without and with the peak limiter (loudness, true peak, no time shift);
 /// - waveform peaks, meter peaks, mixer undo, project file round trip, measuring speed.</summary>
 public static class AudioTest
@@ -136,7 +136,7 @@ public static class AudioTest
             if (e1 == null)
             {
                 var ours = Mixer.Measure(ed, 0, ed.End);
-                var (fi, ftp) = Ebur128(ff, Path.Combine(dir, "mix.wav"));
+                var (fi, ftp, _) = Ebur128(ff, Path.Combine(dir, "mix.wav"));
                 Check(Math.Abs(ours.Integrated - fi) <= 0.1 && Math.Abs(ours.TruePeak - ftp) <= 0.3,
                       $"loudness of the mix: ours {ours.Integrated:0.00} LUFS / {ours.TruePeak:0.00} dBTP, ffmpeg {fi:0.00} LUFS / {ftp:0.00} dBTP");
             }
@@ -144,12 +144,25 @@ public static class AudioTest
             er.Clips.Add(new Clip { MediaId = refm.Id, Kind = ClipKind.Audio, Track = 3, Start = 0, Dur = 20 });
             var rr = Mixer.Measure(er, 0, 20);
             Check(Math.Abs(rr.Integrated + 23) <= 0.1, $"EBU Tech 3341 reference (1 kHz, −23 dBFS stereo): {rr.Integrated:0.00} LUFS (−23.0 ± 0.1)");
+            Check(double.IsFinite(rr.Range) && Math.Abs(rr.Range) <= 0.3, $"LRA of a steady tone: {rr.Range:0.00} LU (≈ 0)");
             {
                 var liveM = new Loudness.Meter();
                 Mixer.Render(Mixer.Sources(er, Transitions.Compute(er), new()).ToArray(), Mixer.MasterOf(er), 0, 4, (buf, n) => liveM.Add(buf, n, 1 / 32768f));
                 var lv = liveM.Live();
                 Check(Math.Abs(lv.Momentary + 23) <= 0.2 && Math.Abs(lv.ShortTerm + 23) <= 0.2 && Math.Abs(lv.Integrated + 23) <= 0.2,
                       $"live M/S/I of the EBU 1 kHz: M {lv.Momentary:0.00} S {lv.ShortTerm:0.00} I {lv.Integrated:0.00} (all ≈ −23)");
+                Check(double.IsFinite(lv.Range) && Math.Abs(lv.Range) <= 0.3, $"live LRA of the EBU 1 kHz: {lv.Range:0.00} LU (≈ 0)");
+            }
+            {
+                string step = Path.Combine(dir, "lra_step.wav");
+                Run(ff, $"-y -v error -f lavfi -i sine=f=1000:d=8:r=48000 -f lavfi -i sine=f=1000:d=8:r=48000 -filter_complex \"[0]aformat=channel_layouts=stereo,volume=-20dB[a];[1]aformat=channel_layouts=stereo,volume=-5dB[b];[a][b]concat=n=2:v=0:a=1\" \"{step}\"");
+                var pcm = Pcm(ff, step);
+                var stepM = new Loudness.Meter();
+                stepM.Add(pcm, pcm.Length / 2);
+                var ours = stepM.Result();
+                var (_, _, flra) = Ebur128(ff, step);
+                Check(double.IsFinite(ours.Range) && double.IsFinite(flra) && Math.Abs(ours.Range - flra) <= 0.7,
+                      $"LRA of a −20 / −5 dBFS step: ours {ours.Range:0.00} LU, ffmpeg {flra:0.00} LU");
             }
 
             // ---- 3. normalization ----
@@ -159,7 +172,7 @@ public static class AudioTest
             var (exq, mxq, eqe) = await Both(eq, "norm_quiet.wav", oq);
             if (eqe == null)
             {
-                var (fi, ftp) = Ebur128(ff, Path.Combine(dir, "norm_quiet.wav"));
+                var (fi, ftp, _) = Ebur128(ff, Path.Combine(dir, "norm_quiet.wav"));
                 var (snr, lag) = Compare(Scaled(mxq, oq.NormGainDb), exq);
                 Check(!oq.NormLimit && Math.Abs(fi + 14) <= 0.3 && ftp <= -0.9 && snr >= 50 && lag == 0,
                       $"normalize a quiet voice: measured {oq.Measured?.Integrated:0.00} → gain {oq.NormGainDb:+0.00} dB, export {fi:0.00} LUFS / {ftp:0.00} dBTP, no limiter, = mix × gain ({snr:0.0} dB, shift {lag})");
@@ -171,7 +184,7 @@ public static class AudioTest
             var (exb, mxb, ebe) = await Both(eb, "norm_bursts.wav", ob);
             if (ebe == null)
             {
-                var (fi, ftp) = Ebur128(ff, Path.Combine(dir, "norm_bursts.wav"));
+                var (fi, ftp, _) = Ebur128(ff, Path.Combine(dir, "norm_bursts.wav"));
                 var (_, lag) = Compare(Scaled(mxb, ob.NormGainDb), exb, quietOnly: true);
                 Check(ob.NormLimit && Math.Abs(fi + 14) <= 0.6 && ftp <= -0.7 && lag == 0,
                       $"normalize clicks over a bed: measured {ob.Measured?.Integrated:0.00} LUFS / {ob.Measured?.TruePeak:0.00} dBTP → gain {ob.NormGainDb:+0.00} dB + limiter, export {fi:0.00} LUFS / {ftp:0.00} dBTP (≤ −1), shift {lag}");
@@ -451,15 +464,15 @@ public static class AudioTest
         return (10 * Math.Log10(Math.Max(1e-30, sig) / Math.Max(1e-30, best)), bl);
     }
 
-    /// <summary>Integrated loudness and true peak by ffmpeg's ebur128 filter.</summary>
-    static (double i, double tp) Ebur128(string ff, string file)
+    /// <summary>Integrated loudness, true peak and LRA by ffmpeg's ebur128 filter.</summary>
+    static (double i, double tp, double lra) Ebur128(string ff, string file)
     {
         var psi = new ProcessStartInfo(ff) { RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var x in new[] { "-nostats", "-hide_banner", "-i", file, "-af", "ebur128=peak=true", "-f", "null", "-" }) psi.ArgumentList.Add(x);
         using var p = Process.Start(psi)!; var err = p.StandardError.ReadToEnd(); p.WaitForExit();
         var summary = err[Math.Max(0, err.LastIndexOf("Summary:", StringComparison.Ordinal))..];
         double Get(string pat) { var m = Regex.Match(summary, pat); return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN; }
-        return (Get(@"I:\s+(-?[\d.]+|-inf) LUFS"), Get(@"Peak:\s+(-?[\d.]+|-inf) dBFS"));
+        return (Get(@"I:\s+(-?[\d.]+|-inf) LUFS"), Get(@"Peak:\s+(-?[\d.]+|-inf) dBFS"), Get(@"LRA:\s+(-?[\d.]+|-inf) LU"));
     }
 
     static void Run(string ff, string args) { using var p = Process.Start(new ProcessStartInfo(ff, args) { UseShellExecute = false, CreateNoWindow = true })!; p.WaitForExit(); }

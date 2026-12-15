@@ -5,10 +5,10 @@ namespace CutPro;
 
 /// <summary>
 /// Themed controls for the material themes, as vector art (resources set by <see cref="ThemeManager.Apply"/>): the play / pause
-/// button (a leaf-shaped play triangle and twigs; a glass orb; a faceted sapphire; an engraved metal disc), slider thumbs
-/// (a robin perched on the track; a glass bead; a round-cut gem; a knurled knob), slider tracks (a vine, filled part in
-/// leaf and blossom; a glass tube filling with light; a carved groove inlaid with sapphire; a machined slot inlaid with gold)
-/// and toolbar separators (twigs, glass lines, chiselled grooves, bevels). Flat themes keep the classic look.
+/// button (a carved wood disc; a glass orb; a faceted sapphire; an engraved metal disc), slider thumbs
+/// (a river pebble; a glass bead; a round-cut gem; a knurled knob), slider tracks (a wood groove with moss fill;
+/// a glass tube filling with light; a carved groove inlaid with sapphire; a machined slot inlaid with gold)
+/// and toolbar separators (bark edge, glass lines, chiselled grooves, bevels). Flat themes keep the classic look.
 /// </summary>
 public static class ThemeArt
 {
@@ -39,40 +39,36 @@ public static class ThemeArt
     /// <summary>Sets the art resources for a theme (null art = the classic controls).</summary>
     public static void Apply(ResourceDictionary res, EditorTheme th)
     {
-        string? kind = th.Name switch { "Frosted Glass" => "glass", "Stone" => "stone", "Metals" => "metal", "Nature" => "nature", _ => null };
+        string? kind = th.Name switch
+        {
+            "Frosted Glass" => "glass",
+            "Stone" => "stone",
+            "Metals" => "metal",
+            "Nature" => "nature",
+            "Custom" => CustomTheme.ChromeKind is "classic" ? null : CustomTheme.ChromeKind,
+            _ => null,
+        };
         res["Th.Art"] = kind != null;
         res["Th.ArtVis"] = kind != null ? Visibility.Visible : Visibility.Collapsed;
         res["Th.ClassicVis"] = kind != null ? Visibility.Collapsed : Visibility.Visible;
         res["Th.PlayArt"] = kind == null ? null : Play(kind);
         res["Th.PauseArt"] = kind == null ? null : Pause(kind);
         res["Th.ThumbArt"] = kind == null ? null : Thumb(kind);
-        (double tw, double thh) = kind switch { "nature" => (26.0, 30.0), null => (14.0, 18.0), _ => (18.0, 18.0) };
+        (double tw, double thh) = kind switch { null => (14.0, 18.0), _ => (18.0, 18.0) };
         res["Th.ThumbW"] = tw; res["Th.ThumbH"] = thh;
-        res["Th.TrackH"] = kind switch { "nature" => 8.0, "glass" => 6.0, null => 3.0, _ => 5.0 };
+        res["Th.TrackH"] = kind switch { "nature" => 5.0, "glass" => 6.0, null => 3.0, _ => 5.0 };
         res["B.Th.Track"] = kind == null ? res["B.Slider.Track"] : Track(kind, filled: false);
         res["B.Th.TrackFill"] = kind == null ? res["B.Accent"] : Track(kind, filled: true);
         res["B.Th.Sep"] = kind == null ? res["B.Border"] : Separator(kind);
-        res["Th.SepW"] = kind switch { "nature" => 4.0, "stone" or "metal" => 2.0, _ => 1.0 };
+        res["Th.SepW"] = kind switch { "nature" or "stone" or "metal" => 2.0, _ => 1.0 };
         res["Th.Screws"] = kind == "metal";
     }
 
     // ---------------- play / pause ----------------
     static DrawingImage Play(string kind) => kind switch
     {
-        // a leaf whose outline is the play triangle: stem on the left, midrib to the tip, veins, a curled highlight
-        "nature" => Img(38, 32, dc =>
-        {
-            var leaf = G("M 6,4 C 15,4.5 26,9 34,16 C 26,23 15,27.5 6,28 C 4.2,22 4.2,10 6,4 Z");
-            dc.DrawGeometry(L(0, 0, 1, 1, ("#9AD65A", 0), ("#5BA83A", 0.45), ("#2E7322", 1)), P("#1E4F17", 1.1), leaf);
-            dc.DrawGeometry(null, P("#C8EFA0", 0.9), G("M 5.5,16 C 14,15.2 24,15.4 33,16"));
-            foreach (var x in new[] { 10.0, 15.5, 21, 26 })
-            {
-                dc.DrawGeometry(null, P("#B5E28A", 0.6), G(FormattableString.Invariant($"M {x},15.6 Q {x + 3},12 {x + 5.5},{8.5 + (x - 10) * 0.22}")));
-                dc.DrawGeometry(null, P("#B5E28A", 0.6), G(FormattableString.Invariant($"M {x},16.2 Q {x + 3},20 {x + 5.5},{23.5 - (x - 10) * 0.22}")));
-            }
-            dc.DrawGeometry(L(0, 0, 0, 1, ("#55FFFFFF", 0), ("#00FFFFFF", 1)), null, G("M 7,5.5 C 15,6 23,9.5 30,15 C 22,11.5 14,9.5 7,9.5 Z"));
-            dc.DrawGeometry(null, P("#6B4A2A", 1.6), G("M 0.8,19.5 C 2.5,18.5 4,17 6,16"));
-        }),
+        // carved wood disc with a recessed play triangle (photo-real oak, not a cartoon leaf)
+        "nature" => Img(34, 34, dc => { WoodDisc(dc); Carved(dc, G("M 13,10 L 24,17 L 13,24 Z")); }),
         // iPhone-style glass disc: milky pane, dark ink triangle, a bright top specular
         "glass" => Img(34, 34, dc =>
         {
@@ -98,14 +94,12 @@ public static class ThemeArt
 
     static DrawingImage Pause(string kind) => kind switch
     {
-        // two twigs, one with a sprouting leaf
-        "nature" => Img(38, 32, dc =>
+        // carved wood disc with two recessed bars
+        "nature" => Img(34, 34, dc =>
         {
-            var bark = L(0, 0, 1, 0, ("#8A6440", 0), ("#5E4128", 0.6), ("#3E2A18", 1));
-            dc.DrawRoundedRectangle(bark, P("#2A1C10", 0.8), new Rect(10, 5, 6, 23), 3, 3);
-            dc.DrawRoundedRectangle(bark, P("#2A1C10", 0.8), new Rect(21, 5, 6, 23), 3, 3);
-            dc.DrawLine(P("#3A2716", 0.7), new Point(12, 12), new Point(14, 13)); dc.DrawLine(P("#3A2716", 0.7), new Point(23, 20), new Point(25, 21));
-            dc.DrawGeometry(L(0, 0, 1, 1, ("#9AD65A", 0), ("#2E7322", 1)), P("#1E4F17", 0.7), G("M 26,7 C 30,2 35,3 36,4 C 34,8 30,9 26,7 Z"));
+            WoodDisc(dc);
+            Carved(dc, new RectangleGeometry(new Rect(12, 10, 4, 14), 1, 1));
+            Carved(dc, new RectangleGeometry(new Rect(18, 10, 4, 14), 1, 1));
         }),
         "glass" => Img(34, 34, dc =>
         {
@@ -132,30 +126,37 @@ public static class ThemeArt
         dc.DrawEllipse(R(0.42, 0.38, 0.75, ("#F2F3F5", 0), ("#C5C9CF", 0.55), ("#8C939C", 1)), null, new Point(17, 17), 13.6, 13.6);
         for (int i = 3; i < 13; i += 2) dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb((byte)(i % 4 == 1 ? 26 : 18), 255, 255, 255)), 0.5), new Point(17, 17), i, i);
     }
+    static void WoodDisc(DrawingContext dc)
+    {
+        dc.DrawEllipse(L(0, 0, 1, 1, ("#5A3E28", 0), ("#3A2818", 0.55), ("#1C120C", 1)), null, new Point(17, 17), 16, 16);
+        dc.DrawEllipse(R(0.38, 0.32, 0.78, ("#8A6A48", 0), ("#6E5238", 0.45), ("#3E2A18", 1)), null, new Point(17, 17), 13.8, 13.8);
+        for (int i = 4; i < 13; i += 3)
+            dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(28, 40, 24, 12)), 0.7), new Point(17, 17), i, i);
+        dc.DrawEllipse(L(0, 0, 0, 1, ("#4DFFFFFF", 0), ("#00FFFFFF", 1)), null, new Point(12, 9), 7, 3.5);
+    }
     static void Engraved(DrawingContext dc, Geometry shape)
     {
         var shadow = shape.Clone(); shadow.Transform = new TranslateTransform(0.8, 1); shadow.Freeze();
         dc.DrawGeometry(S("#73000000"), null, shadow);
         dc.DrawGeometry(L(0, 0, 0, 1, ("#FFE9A3", 0), ("#D9A82E", 0.5), ("#9A6A12", 1)), P("#6E4A08", 0.6), shape);
     }
+    static void Carved(DrawingContext dc, Geometry shape)
+    {
+        var shadow = shape.Clone(); shadow.Transform = new TranslateTransform(0.6, 0.8); shadow.Freeze();
+        dc.DrawGeometry(S("#99000000"), null, shadow);
+        dc.DrawGeometry(L(0, 0, 0, 1, ("#C4A078", 0), ("#8A6A48", 0.45), ("#4A3420", 1)), P("#2A1C10", 0.55), shape);
+        dc.DrawGeometry(L(0, 0, 0, 1, ("#40FFFFFF", 0), ("#00FFFFFF", 1)), null, shape);
+    }
 
     // ---------------- slider thumbs ----------------
     static DrawingImage Thumb(string kind) => kind switch
     {
-        // a robin perched on the vine: feet at the image's vertical centre (= the track)
-        "nature" => Img(26, 30, dc =>
+        // polished river pebble sitting on the track
+        "nature" => Img(18, 18, dc =>
         {
-            dc.DrawGeometry(null, P("#6B4E2E", 1.6), G("M 0,15.5 C 8,14.6 17,16.2 26,15.2"));                       // the vine it sits on
-            dc.DrawGeometry(S("#5E3D22"), null, G("M 4,9 L 0.5,6.5 L 1,10.5 Z"));                                   // tail
-            dc.DrawEllipse(L(0, 0, 0, 1, ("#8A5A33", 0), ("#5E3D22", 1)), P("#3B2614", 0.6), new Point(11, 9.5), 8, 5.5);  // body
-            dc.DrawGeometry(S("#E2733A"), null, G("M 13,6.5 C 18,7 19.5,11 16.5,14 C 14,14.5 12,13 12,10 Z"));       // red breast
-            dc.DrawGeometry(L(0, 0, 1, 1, ("#6E4A2A", 0), ("#3E2915", 1)), null, G("M 5,8 C 8,5.5 13,6 15,9 C 12,10.5 8,11 5,8 Z"));   // wing
-            dc.DrawEllipse(S("#6E4A2A"), P("#3B2614", 0.5), new Point(18.5, 5.5), 4, 3.8);                         // head
-            dc.DrawGeometry(S("#E8B33C"), null, G("M 22,5 L 25.5,5.8 L 22,6.8 Z"));                                 // beak
-            dc.DrawEllipse(S("#111111"), null, new Point(19.8, 4.8), 0.95, 0.95);
-            dc.DrawEllipse(S("#FFFFFF"), null, new Point(20.1, 4.5), 0.3, 0.3);
-            dc.DrawLine(P("#C27A3A", 0.8), new Point(10, 14.2), new Point(9.5, 15.2));                              // feet on the vine
-            dc.DrawLine(P("#C27A3A", 0.8), new Point(13, 14.2), new Point(13.4, 15.2));
+            dc.DrawEllipse(R(0.42, 0.35, 0.7, ("#8A7A68", 0), ("#5A5044", 0.55), ("#2E2820", 1)), P("#1C1812", 0.7), new Point(9, 9), 7.6, 7.2);
+            dc.DrawEllipse(L(0, 0, 1, 1, ("#6A7A58", 0), ("#00000000", 1)), null, new Point(10.5, 10.5), 3.2, 2.6);
+            dc.DrawEllipse(S("#B3FFFFFF"), null, new Point(6.5, 6.2), 2.0, 1.2);
         }),
         "glass" => Img(18, 18, dc =>
         {
@@ -192,25 +193,9 @@ public static class ThemeArt
         switch (kind)
         {
             case "nature":
-            {
-                // a vine: a wavy stem with leaves (the filled part buds and blossoms), tiled every 44 px
-                var g = new DrawingGroup();
-                using (var dc = g.Open())
-                {
-                    dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 44, 8));
-                    dc.DrawGeometry(null, P(filled ? "#4F7A2A" : "#6B4E2E", 1.6), G("M 0,4.5 C 11,1.5 22,7.5 33,4.5 C 38,3.2 41,3.8 44,4.5"));
-                    dc.DrawGeometry(L(0, 0, 1, 1, ("#8CCB52", 0), ("#3E8E2A", 1)), null, G("M 9,3.2 C 11,0 15,0 16.5,0.6 C 15,2.6 12,3.6 9,3.2 Z"));
-                    dc.DrawGeometry(L(0, 0, 1, 1, ("#8CCB52", 0), ("#3E8E2A", 1)), null, G("M 30,5.4 C 32,8 36,8 37.5,7.5 C 36,5.5 33,4.8 30,5.4 Z"));
-                    if (filled)
-                    {
-                        dc.DrawEllipse(S("#F6B8D0"), null, new Point(22, 2.2), 1.6, 1.6); dc.DrawEllipse(S("#FFE27A"), null, new Point(22, 2.2), 0.6, 0.6);
-                        dc.DrawEllipse(S("#FFFFFF"), null, new Point(41, 6), 1.3, 1.3); dc.DrawEllipse(S("#FFE27A"), null, new Point(41, 6), 0.5, 0.5);
-                    }
-                }
-                g.Freeze();
-                var b = new DrawingBrush(g) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 44, 8), Stretch = Stretch.None, AlignmentY = AlignmentY.Center };
-                b.Freeze(); return b;
-            }
+                // wood groove; filled portion reads as damp moss
+                return filled ? L(0, 0, 0, 1, ("#1A2E12", 0), ("#3F5C24", 0.45), ("#6A8438", 1))
+                              : L(0, 0, 0, 1, ("#1C120C", 0), ("#3A2818", 0.55), ("#5A3E28", 1));
             case "glass":
                 return filled ? L(0, 0, 0, 1, ("#E6E6FAFF", 0), ("#9952B8FF", 0.45), ("#CC2F8CFF", 1))
                               : L(0, 0, 0, 1, ("#66FFFFFF", 0), ("#1AFFFFFF", 0.5), ("#40FFFFFF", 1));
@@ -229,18 +214,7 @@ public static class ThemeArt
         switch (kind)
         {
             case "nature":
-            {
-                var g = new DrawingGroup();
-                using (var dc = g.Open())
-                {
-                    dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, 4, 22));
-                    dc.DrawGeometry(null, P("#7A5A3A", 1.5), G("M 2,0 C 1,6 3,12 2,22"));
-                    dc.DrawGeometry(null, P("#7A5A3A", 0.9), G("M 2,8 L 3.8,5.5"));
-                    dc.DrawGeometry(L(0, 0, 1, 1, ("#8CCB52", 0), ("#3E8E2A", 1)), null, G("M 2.2,14 C 4,12 4,10.5 3.6,10 C 2.4,11 2,12.5 2.2,14 Z"));
-                }
-                g.Freeze();
-                var b = new DrawingBrush(g) { Stretch = Stretch.Fill }; b.Freeze(); return b;
-            }
+                return L(0, 0, 1, 0, ("#1C120C", 0), ("#5A3E28", 0.45), ("#8A6A48", 0.55), ("#2A1C10", 1));
             case "glass": return L(0, 0, 0, 1, ("#00FFFFFF", 0), ("#99FFFFFF", 0.5), ("#00FFFFFF", 1));
             case "stone": return L(0, 0, 1, 0, ("#66000000", 0), ("#66000000", 0.5), ("#26FFFFFF", 0.5), ("#26FFFFFF", 1));
             default: return L(0, 0, 1, 0, ("#80000000", 0), ("#80000000", 0.5), ("#59FFFFFF", 0.5), ("#59FFFFFF", 1));

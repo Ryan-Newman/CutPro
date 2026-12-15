@@ -78,6 +78,11 @@ public static class Transitions
         new("Paint Stroke", Fx.Mask, null, 1, 1, "A diagonal brush stroke reveals the next shot"),
         new("Film Burn", Fx.Dip, null, 0, 0, "A warm film-burn dip between shots", "#E85A20"),
         new("Light Leak", Fx.Dip, null, 0, 0, "A gold light-leak dip between shots", "#FFC078"),
+        new("Radial Wipe", Fx.Mask, null, 0, 0, "A soft radial wipe opens from the centre"),
+        new("Fan Wipe", Fx.Mask, null, 0, 0, "Pie slices fan open onto the next shot"),
+        new("Doorway", Fx.Mask, null, 0, 0, "A doorway opens from the centre outward"),
+        new("Pixel Wipe", Fx.Mask, null, 0, 0, "Coarse pixels of the next shot slam in"),
+        new("Cross Burst", Fx.Mask, null, 0, 0, "A four-point burst opens onto the next shot"),
     };
     /// <summary>Effects panel group of a transition.</summary>
     public static string GroupOf(Def d) => d.Fx switch
@@ -85,7 +90,8 @@ public static class Transitions
         Fx.Dissolve or Fx.Dip => "Dissolve",
         Fx.Wipe => "Wipe",
         Fx.Push => "Slide",
-        Fx.Mask => d.Name is "Clock Wipe" or "Diagonal Wipe" or "Venetian Blinds" or "Inset" or "Block Glitch" or "Paint Stroke" ? "Wipe"
+        Fx.Mask => d.Name is "Clock Wipe" or "Diagonal Wipe" or "Venetian Blinds" or "Inset" or "Block Glitch" or "Paint Stroke"
+                    or "Radial Wipe" or "Fan Wipe" or "Doorway" or "Pixel Wipe" or "Cross Burst" ? "Wipe"
                  : d.Name is "Page Peel" or "Bible Page Turn" ? "3D" : d.Name == "Film Dissolve" ? "Dissolve"
                  : d.Name is "Heart Iris" or "Star Iris" ? "Iris" : "Iris",
         Fx.Move => d.Name.StartsWith("Slide") ? "Slide" : d.Name == "Morph Cut" ? "Dissolve" : d.Name == "Cube Spin" ? "3D"
@@ -401,6 +407,90 @@ public static class Transitions
                     s.LineTo(new Point(-W * 0.05, H * 1.1), true, false);
                 }
                 g = sg; break;
+            }
+            case "Radial Wipe":
+            {
+                double r = q * Math.Sqrt(W * W + H * H) * 0.72;
+                g = new EllipseGeometry(new Point(cx, cy), r, r); break;
+            }
+            case "Fan Wipe":
+            {
+                if (q >= 1) { g = new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)); break; }
+                double R = Math.Sqrt(W * W + H * H), a = 360 * q;
+                int blades = 6;
+                var gg = new GeometryGroup();
+                for (int b = 0; b < blades; b++)
+                {
+                    double start = b * (360.0 / blades);
+                    double span = Math.Min(a, 360.0 / blades);
+                    int n = Math.Max(2, (int)Math.Ceiling(span / 3));
+                    var sg = new StreamGeometry();
+                    using (var s = sg.Open())
+                    {
+                        s.BeginFigure(new Point(cx, cy), true, true);
+                        for (int i = 0; i <= n; i++)
+                        {
+                            double f = (start + span * i / n) * Math.PI / 180;
+                            s.LineTo(new Point(cx + R * Math.Sin(f), cy - R * Math.Cos(f)), true, false);
+                        }
+                    }
+                    gg.Children.Add(sg);
+                }
+                g = gg; break;
+            }
+            case "Doorway":
+            {
+                double half = cx * q;
+                var gg = new GeometryGroup();
+                gg.Children.Add(new RectangleGeometry(new Rect(0, 0, half, H)));
+                gg.Children.Add(new RectangleGeometry(new Rect(W - half, 0, half, H)));
+                g = gg; break;
+            }
+            case "Pixel Wipe":
+            {
+                var gg = new GeometryGroup(); const int cols = 16, rows = 9;
+                double cw = W / cols, ch = H / rows;
+                for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < cols; x++)
+                    {
+                        double h = ((x * 13 + y * 29) % 11) / 11.0;
+                        if (q >= h * 0.9) gg.Children.Add(new RectangleGeometry(new Rect(x * cw, y * ch, cw + 0.5, ch + 0.5)));
+                    }
+                g = gg; break;
+            }
+            case "Cross Burst":
+            {
+                double arm = q * Math.Max(W, H) * 1.15, thick = Math.Max(8, Math.Min(W, H) * 0.12 * (0.35 + 0.65 * q));
+                var gg = new GeometryGroup();
+                gg.Children.Add(new RectangleGeometry(new Rect(cx - thick / 2, cy - arm, thick, arm * 2)));
+                gg.Children.Add(new RectangleGeometry(new Rect(cx - arm, cy - thick / 2, arm * 2, thick)));
+                double t2 = thick * 0.75;
+                gg.Children.Add(new EllipseGeometry(new Point(cx, cy), arm * 0.22, arm * 0.22));
+                var xg = new StreamGeometry();
+                using (var s = xg.Open())
+                {
+                    double u = arm * 0.78, v = t2 * 0.55;
+                    s.BeginFigure(new Point(cx - u, cy - u), true, true);
+                    s.LineTo(new Point(cx - u + v, cy - u - v), true, false);
+                    s.LineTo(new Point(cx + u + v, cy + u - v), true, false);
+                    s.LineTo(new Point(cx + u, cy + u), true, false);
+                    s.LineTo(new Point(cx + u - v, cy + u + v), true, false);
+                    s.LineTo(new Point(cx - u - v, cy - u + v), true, false);
+                }
+                gg.Children.Add(xg);
+                var yg = new StreamGeometry();
+                using (var s = yg.Open())
+                {
+                    double u = arm * 0.78, v = t2 * 0.55;
+                    s.BeginFigure(new Point(cx + u, cy - u), true, true);
+                    s.LineTo(new Point(cx + u + v, cy - u + v), true, false);
+                    s.LineTo(new Point(cx - u + v, cy + u + v), true, false);
+                    s.LineTo(new Point(cx - u, cy + u), true, false);
+                    s.LineTo(new Point(cx - u - v, cy + u - v), true, false);
+                    s.LineTo(new Point(cx + u - v, cy - u - v), true, false);
+                }
+                gg.Children.Add(yg);
+                g = gg; break;
             }
             case "Film Dissolve":
                 // preview / export use WriteFilmMask bytes (a 1 px Clip geometry antialiases into a dissolve on RenderTargetBitmap)

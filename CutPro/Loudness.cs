@@ -5,20 +5,25 @@ namespace CutPro;
 
 /// <summary>
 /// ITU-R BS.1770-4 / EBU R128 loudness: integrated loudness (K-weighted, 400 ms blocks with 75 % overlap, absolute gate −70 LUFS,
-/// relative gate −10 LU) and true peak (4× oversampled). <c>--audiotest</c> checks it against ffmpeg's ebur128 filter.
+/// relative gate −10 LU), loudness range (EBU Tech 3342: 3 s short-term, relative gate −20 LU, 10th–95th percentile) and true peak
+/// (4× oversampled). <c>--audiotest</c> checks it against ffmpeg's ebur128 filter.
 /// </summary>
 public static class Loudness
 {
-    /// <summary>Integrated loudness (LUFS, −∞ for silence), true peak and sample peak (dBTP / dBFS), measured seconds.</summary>
+    /// <summary>Integrated loudness (LUFS, −∞ for silence), true peak and sample peak (dBTP / dBFS), measured seconds, loudness range (LU).</summary>
     public readonly record struct Result(double Integrated, double TruePeak, double SamplePeak, double Seconds)
     {
+        public double Range { get; init; } = double.NaN;
         public bool Silent => !double.IsFinite(Integrated);
-        public override string ToString() => Silent ? "silent" : $"{Integrated:0.0} LUFS · true peak {TruePeak:0.0} dBTP";
+        public override string ToString() => Silent ? "silent"
+            : double.IsFinite(Range) ? $"{Integrated:0.0} LUFS · LRA {Range:0.0} LU · true peak {TruePeak:0.0} dBTP"
+            : $"{Integrated:0.0} LUFS · true peak {TruePeak:0.0} dBTP";
     }
 
     /// <summary>Live EBU R128 readings (LUFS / dBTP; −∞ when there isn't enough sound yet). Momentary = last 400 ms,
-    /// short-term = last 3 s, ungated; integrated = the gated programme loudness since <see cref="Meter.Reset"/>.</summary>
-    public readonly record struct LiveReading(double Momentary, double ShortTerm, double Integrated, double TruePeak);
+    /// short-term = last 3 s, ungated; integrated = the gated programme loudness since <see cref="Meter.Reset"/>;
+    /// Range = EBU Tech 3342 LRA of the short-term history.</summary>
+    public readonly record struct LiveReading(double Momentary, double ShortTerm, double Integrated, double TruePeak, double Range = double.NaN);
 
     /// <summary>Normalization targets offered in the export dialog.</summary>
     public static readonly (double lufs, string label)[] Targets =
@@ -145,7 +150,7 @@ public static class Loudness
             lock (gate)
             {
                 var r = ResultUnlocked();
-                return new LiveReading(Window(4), Window(30), r.Integrated, r.TruePeak);
+                return new LiveReading(Window(4), Window(30), r.Integrated, r.TruePeak, r.Range);
             }
         }
 
@@ -177,7 +182,34 @@ public static class Loudness
                 if (g2.Length > 0) integrated = L(g2.Average());
             }
             double tp = Math.Max(truePeak, samplePeak);
-            return new Result(integrated, Mixer.Db(tp), Mixer.Db(samplePeak), frames / (double)Mixer.Rate);
+            return new Result(integrated, Mixer.Db(tp), Mixer.Db(samplePeak), frames / (double)Mixer.Rate) { Range = RangeUnlocked() };
+        }
+
+        // EBU Tech 3342: 3 s short-term loudness every 100 ms, absolute gate −70 LUFS, relative gate −20 LU, LRA = 95th − 10th percentile
+        double RangeUnlocked()
+        {
+            const int St = 30;
+            if (subs.Count < St) return double.NaN;
+            double absZ = Math.Pow(10, (-70 + 0.691) / 10);
+            var st = new List<double>(subs.Count - St + 1);
+            for (int i = St - 1; i < subs.Count; i++)
+            {
+                double z = 0;
+                for (int k = i - (St - 1); k <= i; k++) z += subs[k];
+                z /= St * (double)Sub;
+                if (z > absZ) st.Add(-0.691 + 10 * Math.Log10(z));
+            }
+            if (st.Count == 0) return double.NaN;
+            double rel = st.Average() - 20;
+            var g = st.Where(l => l > rel).OrderBy(l => l).ToArray();
+            if (g.Length < 2) return 0;
+            double P(double p)
+            {
+                double x = p * (g.Length - 1);
+                int i = (int)x; double f = x - i;
+                return i + 1 < g.Length ? g[i] * (1 - f) + g[i + 1] * f : g[i];
+            }
+            return P(0.95) - P(0.10);
         }
     }
 }

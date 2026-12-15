@@ -48,6 +48,13 @@
                 </StackPanel>
             </Button>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <ComboBox x:Name="ThemeDrop" Width="148" Height="24" Margin="0,6,10,6" VerticalAlignment="Center"
+                          ToolTip="Editor color theme" SelectionChanged="ThemeDrop_Changed"/>
+                <Button x:Name="MinistryBtn" Style="{StaticResource Flat}" Width="28" Height="28" Margin="0,4,10,4" Padding="2"
+                        Click="Ministry_Click" ToolTip="All Glory To God Ministries — AllGloryToGodMinistries.org"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Image Source="Assets/agtgm-qr.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Button>
                 <Button Style="{StaticResource Primary}" Click="Export_Click" ToolTip="Export MP4 (Ctrl+E)" Margin="0,6,10,6" Padding="12,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE898;" Style="{StaticResource IconText}" Margin="0,0,6,0"/>
@@ -199,7 +206,7 @@
 
                     <!-- LIBRARY (was Effects): cinematic transitions with sound, graphics, looks -->
                     <DockPanel x:Name="EffectsView" Visibility="Collapsed">
-                        <Grid DockPanel.Dock="Top" Height="35"><TextBlock Text="LIBRARY" Style="{StaticResource PaneHeader}"/></Grid>
+                        <Grid DockPanel.Dock="Top" Height="35"><TextBlock Text="LIBRARY · MARKETPLACE" Style="{StaticResource PaneHeader}"/></Grid>
                         <StackPanel DockPanel.Dock="Top" Margin="12,0,10,6">
                             <TextBox x:Name="LibrarySearch" Margin="0,0,0,6" Padding="6,4" TextChanged="LibraryFilter_Changed" ToolTip="Search the library"/>
                             <ComboBox x:Name="LibraryCat" Margin="0,0,0,4"/>
@@ -438,7 +445,12 @@
 
         <!-- ================= STATUS BAR ================= -->
         <local:Card x:Name="StatusCard" Grid.Row="2" Region="Status" Surface="B.Surf.Status"><Grid>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left">
                 <Button x:Name="StatusTask" Style="{StaticResource StatusItem}" Visibility="Collapsed" Click="StatusTask_Click" ToolTip="Click to stop">
                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE895;" Style="{StaticResource IconText}" FontSize="11" Margin="0,0,6,0"/><TextBlock x:Name="StatusTaskText"/></StackPanel>
                 </Button>
@@ -448,7 +460,11 @@
                 <Button Style="{StaticResource StatusItem}" Click="StatusSel_Click"><TextBlock x:Name="StatusSelText" Text="No selection"/></Button>
                 <Button Style="{StaticResource StatusItem}" Click="StatusSnap_Click" ToolTip="Toggle snapping (S)"><TextBlock x:Name="StatusSnapText" Text="Snap: On"/></Button>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="StatusVerseBtn" Grid.Column="1" Style="{StaticResource StatusItem}" HorizontalAlignment="Center" MaxWidth="520"
+                    Click="StatusVerse_Click" ToolTip="Today's verse — click for the full text">
+                <TextBlock x:Name="StatusVerseText" TextTrimming="CharacterEllipsis" FontStyle="Italic" Opacity="0.92"/>
+            </Button>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Style="{StaticResource StatusItem}" ToolTip="Playhead / duration"><TextBlock x:Name="StatusTimeText" Text="00:00:00:00 / 00:00:00:00" FontFamily="Consolas"/></Button>
                 <Button Style="{StaticResource StatusItem}" Click="StatusRes_Click" ToolTip="Playback resolution"><TextBlock x:Name="StatusResText" Text="Playback: Full"/></Button>
                 <Button Style="{StaticResource StatusItem}" Click="StatusSeq_Click" ToolTip="Sequence settings: resolution, frame rate, layout"><TextBlock x:Name="StatusSeqText" Text="1280×720 · 30 fps"/></Button>

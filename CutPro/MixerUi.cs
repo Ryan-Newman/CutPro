@@ -247,7 +247,7 @@ public partial class MainWindow
         if (on && liveLoud != null)
         {
             var L = audio.LiveLoudness();
-            liveLoud.Text = $"M {FmtLufs(L.Momentary)}   S {FmtLufs(L.ShortTerm)}   I {FmtLufs(L.Integrated)}   TP {Fmt(L.TruePeak)} dBTP";
+            liveLoud.Text = $"M {FmtLufs(L.Momentary)}   S {FmtLufs(L.ShortTerm)}   I {FmtLufs(L.Integrated)}   LRA {FmtLufs(L.Range)} LU   TP {Fmt(L.TruePeak)} dBTP";
         }
     }
 
@@ -262,7 +262,7 @@ public partial class MainWindow
         LoudnessPanel.Children.Add(loudText);
         var row = new WrapPanel();
         var measure = new Button { Content = "Measure Loudness", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4),
-                                   ToolTip = "Integrated loudness and true peak of the whole sequence, as it will export (before normalization)" };
+                                   ToolTip = "Integrated loudness, loudness range and true peak of the whole sequence, as it will export (before normalization)" };
         measure.Click += async (_, _) =>
         {
             if (ed.Clips.Count == 0) { loudText!.Text = "The sequence is empty."; return; }
@@ -275,7 +275,7 @@ public partial class MainWindow
                 var r = await Task.Run(() => Mixer.Measure(srcs, master, 0, end, default, prog));
                 var (gain, limit) = Loudness.Normalize(r, -14, -1);
                 loudText!.Text = r.Silent ? "No sound in the sequence." :
-                    $"Integrated {Fmt(r.Integrated)} LUFS · true peak {Fmt(r.TruePeak)} dBTP\n" +
+                    $"Integrated {Fmt(r.Integrated)} LUFS · LRA {(double.IsFinite(r.Range) ? Fmt(r.Range) : "—")} LU · true peak {Fmt(r.TruePeak)} dBTP\n" +
                     $"Platform presets (−14 LUFS) change it by {(gain >= 0 ? "+" : "")}{Fmt(gain)} dB{(limit ? ", limiting the peaks" : "")}.";
             }
             catch (Exception ex) { loudText!.Text = "Could not measure: " + ex.Message; }
@@ -286,7 +286,7 @@ public partial class MainWindow
         match.Click += async (_, _) => await MatchLoudnessAsync();
         row.Children.Add(measure); row.Children.Add(match);
         LoudnessPanel.Children.Add(row);
-        var hint = new TextBlock { Text = "Live M / S / I while playing. YouTube, TikTok, Instagram, Facebook, X and LinkedIn export presets normalize to −14 LUFS with peaks under −1 dBTP (Export → Loudness).",
+        var hint = new TextBlock { Text = "Live M / S / I / LRA while playing. YouTube, TikTok, Instagram, Facebook, X and LinkedIn export presets normalize to −14 LUFS with peaks under −1 dBTP (Export → Loudness).",
                                    TextWrapping = TextWrapping.Wrap, FontSize = 11 };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
         LoudnessPanel.Children.Add(hint);

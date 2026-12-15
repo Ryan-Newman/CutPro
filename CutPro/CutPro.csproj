@@ -17,5 +17,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <Resource Include="Assets/CutPro.ico" />
+    <Resource Include="Assets/agtgm-qr.png" />
+    <Resource Include="Assets/Textures/*.jpg" />
+    <Resource Include="Assets/Textures/Scenes/*.jpg" />
   </ItemGroup>
 </Project>

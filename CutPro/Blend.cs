@@ -6,18 +6,22 @@ using System.Windows.Media.Effects;
 
 namespace CutPro;
 
-/// <summary>Premiere's per-channel blend modes (Opacity → Blend Mode). Dissolve, Darker / Lighter Color and the HSL modes are not here.</summary>
+/// <summary>Premiere's blend modes (Opacity → Blend Mode). Per-channel modes use lut2; Darker / Lighter Color and the HSL modes
+/// mix the whole RGB triple (preview shader + export geq). Dissolve is not here (it is a dithered Normal).</summary>
 public enum BlendMode
 {
     Normal, Darken, Multiply, ColorBurn, LinearBurn, Lighten, Screen, ColorDodge, LinearDodge, Overlay, SoftLight, HardLight, VividLight,
     LinearLight, PinLight, HardMix, Difference, Exclusion, Subtract, Divide,
+    DarkerColor, LighterColor, Hue, Saturation, Color, Luminosity,
 }
 
 /// <summary>
-/// Blend modes. Each mode is ONE formula on 8-bit values (t = the clip's colour, b = the picture below it, both 0…255, result rounded to
-/// an integer) written three ways from the same definition: <see cref="Reference"/> (C#, for tests), <see cref="Expr"/> (ffmpeg lut2 —
-/// the export) and <see cref="Hlsl"/> (the preview's pixel shader, <see cref="BlendEffect"/>). The clip's alpha (fades, opacity, key,
-/// crop, masks) then mixes the result over the picture below: out = b + (B(t, b) − b)·α.
+/// Blend modes. Each per-channel mode is ONE formula on 8-bit values (t = the clip's colour, b = the picture below it, both 0…255, result
+/// rounded to an integer) written three ways from the same definition: <see cref="Reference"/> (C#, for tests), <see cref="Expr"/> (ffmpeg
+/// lut2 — the export) and <see cref="Hlsl"/> (the preview's pixel shader, <see cref="BlendEffect"/>). Darker / Lighter Color and the HSL
+/// modes mix the whole RGB triple (<see cref="MixRgb"/>, export <see cref="Filter"/> geq, same HLSL helpers). Hue / Saturation clamp
+/// out-of-gamut channels (the ps_2_0 shader cannot fit Adobe ClipColor); Color / Luminosity still clip. The clip's alpha (fades,
+/// opacity, key, crop, masks) then mixes the result over the picture below: out = b + (B(t, b) − b)·α.
 /// </summary>
 public static class Blend
 {
@@ -29,7 +33,11 @@ public static class Blend
         (BlendMode.Overlay, "Overlay", 3), (BlendMode.SoftLight, "Soft Light", 3), (BlendMode.HardLight, "Hard Light", 3), (BlendMode.VividLight, "Vivid Light", 3),
         (BlendMode.LinearLight, "Linear Light", 3), (BlendMode.PinLight, "Pin Light", 3), (BlendMode.HardMix, "Hard Mix", 3),
         (BlendMode.Difference, "Difference", 4), (BlendMode.Exclusion, "Exclusion", 4), (BlendMode.Subtract, "Subtract", 4), (BlendMode.Divide, "Divide", 4),
+        (BlendMode.DarkerColor, "Darker Color", 5), (BlendMode.LighterColor, "Lighter Color", 5),
+        (BlendMode.Hue, "Hue", 5), (BlendMode.Saturation, "Saturation", 5), (BlendMode.Color, "Color", 5), (BlendMode.Luminosity, "Luminosity", 5),
     };
+    /// <summary>True when the mode needs all three RGB channels of both pixels (not lut2).</summary>
+    public static bool Joint(BlendMode m) => m is BlendMode.DarkerColor or BlendMode.LighterColor or BlendMode.Hue or BlendMode.Saturation or BlendMode.Color or BlendMode.Luminosity;
     public static string Name(BlendMode m) => Modes.First(x => x.mode == m).name;
 
     static int R(double v) => (int)Math.Floor(v + 0.5);
@@ -60,6 +68,93 @@ public static class Blend
         BlendMode.Divide => t == 0 ? (b == 0 ? 0 : 255) : Math.Min(255, R(b * 255.0 / t)),
         _ => t,
     };
+
+    /// <summary>Whole-pixel mix (0…255). Per-channel modes run <see cref="Reference"/> on each channel.</summary>
+    public static (int r, int g, int b) MixRgb(BlendMode m, int tr, int tg, int tb, int br, int bg, int bb)
+    {
+        if (!Joint(m)) return (Reference(m, tr, br), Reference(m, tg, bg), Reference(m, tb, bb));
+        var t = new C(tr, tg, tb); var d = new C(br, bg, bb);
+        C o = m switch
+        {
+            BlendMode.DarkerColor => LumI(t) < LumI(d) ? t : d,
+            BlendMode.LighterColor => LumI(t) > LumI(d) ? t : d,
+            BlendMode.Hue => SetLum(SetSat(t, Sat(d)), Lum(d), false),
+            BlendMode.Saturation => SetLum(SetSat(d, Sat(t)), Lum(d), false),
+            BlendMode.Color => SetLum(t, Lum(d)),
+            _ => SetLum(d, Lum(t)),
+        };
+        return (R(o.R), R(o.G), R(o.B));
+    }
+    readonly record struct C(double R, double G, double B);
+    static double Lum(C c) => 0.3 * c.R + 0.59 * c.G + 0.11 * c.B;
+    static int LumI(C c) => 30 * (int)c.R + 59 * (int)c.G + 11 * (int)c.B;
+    static double Sat(C c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
+    static C SetSat(C c, double s)
+    {
+        double mn = Math.Min(c.R, Math.Min(c.G, c.B)), mx = Math.Max(c.R, Math.Max(c.G, c.B));
+        return mx > mn ? new((c.R - mn) * s / (mx - mn), (c.G - mn) * s / (mx - mn), (c.B - mn) * s / (mx - mn)) : new(0, 0, 0);
+    }
+    static C SetLum(C c, double l, bool clip = true)
+    {
+        var o = new C(c.R + (l - Lum(c)), c.G + (l - Lum(c)), c.B + (l - Lum(c)));
+        return clip ? Clip(o) : new(Math.Clamp(o.R, 0, 255), Math.Clamp(o.G, 0, 255), Math.Clamp(o.B, 0, 255));
+    }
+    static C Clip(C c)
+    {
+        double l = Lum(c), n = Math.Min(c.R, Math.Min(c.G, c.B)), x = Math.Max(c.R, Math.Max(c.G, c.B));
+        if (n < 0) { double k = l / Math.Max(l - n, 1e-6); c = new(l + (c.R - l) * k, l + (c.G - l) * k, l + (c.B - l) * k); l = Lum(c); x = Math.Max(c.R, Math.Max(c.G, c.B)); }
+        if (x > 255) { double k = (255 - l) / Math.Max(x - l, 1e-6); c = new(l + (c.R - l) * k, l + (c.G - l) * k, l + (c.B - l) * k); }
+        return new(Math.Clamp(c.R, 0, 255), Math.Clamp(c.G, 0, 255), Math.Clamp(c.B, 0, 255));
+    }
+
+    /// <summary>ffmpeg graph that blends two same-size gbrp inputs (clip, below) into <paramref name="next"/>.</summary>
+    public static string Filter(BlendMode m, string top, string below, string next)
+    {
+        if (!Joint(m))
+        {
+            string e = Expr(m);
+            return $"[{top}][{below}]lut2=c0='{e}':c1='{e}':c2='{e}'[{next}]";
+        }
+        string Tw(string ch) => $"{ch}(X,Y)";
+        string Dw(string ch) => $"{ch}(X+W/2,Y)";
+        string Lt = $"0.3*{Tw("r")}+0.59*{Tw("g")}+0.11*{Tw("b")}", Ld = $"0.3*{Dw("r")}+0.59*{Dw("g")}+0.11*{Dw("b")}";
+        string LiT = $"30*{Tw("r")}+59*{Tw("g")}+11*{Tw("b")}", LiD = $"30*{Dw("r")}+59*{Dw("g")}+11*{Dw("b")}";
+        var rgb = m switch
+        {
+            BlendMode.DarkerColor => (r: $"if(lt({LiT},{LiD}),{Tw("r")},{Dw("r")})", g: $"if(lt({LiT},{LiD}),{Tw("g")},{Dw("g")})", b: $"if(lt({LiT},{LiD}),{Tw("b")},{Dw("b")})"),
+            BlendMode.LighterColor => (r: $"if(gt({LiT},{LiD}),{Tw("r")},{Dw("r")})", g: $"if(gt({LiT},{LiD}),{Tw("g")},{Dw("g")})", b: $"if(gt({LiT},{LiD}),{Tw("b")},{Dw("b")})"),
+            _ => HslGeq(m, Tw, Dw, Lt, Ld),
+        };
+        return $"[{top}][{below}]hstack=inputs=2,format=gbrp,geq=r='{rgb.r}':g='{rgb.g}':b='{rgb.b}',crop=iw/2:ih:0:0,format=gbrp[{next}]";
+    }
+    // ffmpeg geq has 10 st()/ld() slots: load the two pixels, SetSat / SetLum, ClipColor into 7/8/9, then each plane reads one
+    static (string r, string g, string b) HslGeq(BlendMode m, Func<string, string> Tw, Func<string, string> Dw, string Lt, string Ld)
+    {
+        string loadT = $"st(0,{Tw("r")});st(1,{Tw("g")});st(2,{Tw("b")});", loadD = $"st(0,{Dw("r")});st(1,{Dw("g")});st(2,{Dw("b")});";
+        string satOf(Func<string, string> p) => $"max(max({p("r")},{p("g")}),{p("b")})-min(min({p("r")},{p("g")}),{p("b")})";
+        string setSat = "st(3,min(min(ld(0),ld(1)),ld(2)));st(4,max(max(ld(0),ld(1)),ld(2)));"
+            + "st(0,if(gt(ld(4),ld(3)),(ld(0)-ld(3))*ld(5)/(ld(4)-ld(3)),0));"
+            + "st(1,if(gt(ld(4),ld(3)),(ld(1)-ld(3))*ld(5)/(ld(4)-ld(3)),0));"
+            + "st(2,if(gt(ld(4),ld(3)),(ld(2)-ld(3))*ld(5)/(ld(4)-ld(3)),0));";
+        string addLum = "st(5,0.3*ld(0)+0.59*ld(1)+0.11*ld(2));st(0,ld(0)+(ld(6)-ld(5)));st(1,ld(1)+(ld(6)-ld(5)));st(2,ld(2)+(ld(6)-ld(5)));";
+        string clamp3 = "st(7,clip(ld(0),0,255));st(8,clip(ld(1),0,255));st(9,clip(ld(2),0,255));";
+        string clip = "st(3,0.3*ld(0)+0.59*ld(1)+0.11*ld(2));st(4,min(min(ld(0),ld(1)),ld(2)));st(5,max(max(ld(0),ld(1)),ld(2)));"
+            + "st(7,if(lt(ld(4),0),ld(3)+(ld(0)-ld(3))*ld(3)/max(ld(3)-ld(4),0.001),ld(0)));"
+            + "st(8,if(lt(ld(4),0),ld(3)+(ld(1)-ld(3))*ld(3)/max(ld(3)-ld(4),0.001),ld(1)));"
+            + "st(9,if(lt(ld(4),0),ld(3)+(ld(2)-ld(3))*ld(3)/max(ld(3)-ld(4),0.001),ld(2)));"
+            + "st(3,0.3*ld(7)+0.59*ld(8)+0.11*ld(9));st(5,max(max(ld(7),ld(8)),ld(9)));"
+            + "st(7,clip(if(gt(ld(5),255),ld(3)+(ld(7)-ld(3))*(255-ld(3))/max(ld(5)-ld(3),0.001),ld(7)),0,255));"
+            + "st(8,clip(if(gt(ld(5),255),ld(3)+(ld(8)-ld(3))*(255-ld(3))/max(ld(5)-ld(3),0.001),ld(8)),0,255));"
+            + "st(9,clip(if(gt(ld(5),255),ld(3)+(ld(9)-ld(3))*(255-ld(3))/max(ld(5)-ld(3),0.001),ld(9)),0,255));";
+        string prelude = m switch
+        {
+            BlendMode.Hue => loadT + $"st(5,{satOf(Dw)});{setSat}st(6,{Ld});{addLum}{clamp3}",
+            BlendMode.Saturation => loadD + $"st(5,{satOf(Tw)});{setSat}st(6,{Ld});{addLum}{clamp3}",
+            BlendMode.Color => loadT + $"st(6,{Ld});{addLum}{clip}",
+            _ => loadD + $"st(6,{Lt});{addLum}{clip}",
+        };
+        return (prelude + "ld(7)", prelude + "ld(8)", prelude + "ld(9)");
+    }
     // W3C soft light (s = t/255, d = b/255)
     static int SoftLight(int t, int b)
     {
@@ -123,6 +218,12 @@ public static class Blend
             BlendMode.Exclusion => "t + b - Rn(2 * t * b / 255)",
             BlendMode.Subtract => "max(0, b - t)",
             BlendMode.Divide => "t == 0 ? (b == 0 ? 0 : 255) : min(255, Rn(b * 255 / max(t, 1)))",
+            BlendMode.DarkerColor => "dot(t, float3(30, 59, 11)) < dot(b, float3(30, 59, 11)) ? t : b",
+            BlendMode.LighterColor => "dot(t, float3(30, 59, 11)) > dot(b, float3(30, 59, 11)) ? t : b",
+            BlendMode.Hue => "HueOf(t, b)",
+            BlendMode.Saturation => "SatOf(t, b)",
+            BlendMode.Color => "SetLum(t, Lum(b))",
+            BlendMode.Luminosity => "SetLum(b, Lum(t))",
             _ => "t",
         };
     }
@@ -135,13 +236,33 @@ sampler2D below : register(s1);
 float3 Rn(float3 v) { return floor(v + 0.5); }
 float3 Burn(float3 b, float3 s) { return b == 255 ? 255 : (s == 0 ? 0 : max(0, 255 - floor((255 - b) * 255 / max(s, 1) + 0.5))); }
 float3 Dodge(float3 b, float3 s) { return b == 0 ? 0 : (s == 255 ? 255 : min(255, floor(b * 255 / max(255 - s, 1) + 0.5))); }
-float3 Soft(float3 t, float3 b)
+    float3 Soft(float3 t, float3 b)
 {
     float3 s = t / 255, d = b / 255;
     float3 D = b <= 63 ? ((16 * d - 12) * d + 4) * d : sqrt(d);
     float3 r = t <= 127 ? d - (1 - 2 * s) * d * (1 - d) : d + (2 * s - 1) * (D - d);
     return clamp(floor(r * 255 + 0.5), 0, 255);
 }
+float Lum(float3 c) { return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; }
+float Sat(float3 c) { return max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b); }
+float3 ClipC(float3 c)
+{
+    float l = Lum(c);
+    float n = min(min(c.r, c.g), c.b);
+    float x = max(max(c.r, c.g), c.b);
+    c = n < 0 ? l + (c - l) * l / max(l - n, 0.001) : c;
+    l = Lum(c); x = max(max(c.r, c.g), c.b);
+    c = x > 255 ? l + (c - l) * (255 - l) / max(x - l, 0.001) : c;
+    return clamp(c, 0, 255);
+}
+float3 SetLum(float3 c, float l) { return ClipC(c + (l - Lum(c))); }
+float3 SetSat(float3 c, float s)
+{
+    float mn = min(min(c.r, c.g), c.b), mx = max(max(c.r, c.g), c.b);
+    return mx > mn ? (c - mn) * s / (mx - mn) : 0;
+}
+float3 HueOf(float3 t, float3 b) { float3 h = SetSat(t, Sat(b)); return clamp(h + (Lum(b) - Lum(h)), 0, 255); }
+float3 SatOf(float3 t, float3 b) { float3 h = SetSat(b, Sat(t)); return clamp(h + (Lum(b) - Lum(h)), 0, 255); }
 float4 main(float2 uv : TEXCOORD) : COLOR
 {
     float4 s = tex2D(input, uv);
@@ -164,7 +285,8 @@ float4 main(float2 uv : TEXCOORD) : COLOR
         ps = null;
         try
         {
-            var code = Compile(ShaderLib.Replace("BLEND", Hlsl(m)), "ps_2_0");
+            var src = ShaderLib.Replace("BLEND", Hlsl(m));
+            var code = Compile(src, "ps_2_0");
             ps = new PixelShader();
             ps.SetStreamSource(new MemoryStream(code));
             ps.Freeze();

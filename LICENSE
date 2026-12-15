@@ -1,0 +1,29 @@
+VEdiT Freeware License
+Copyright (c) 2026 VEdiT contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to use, copy,
+and redistribute the Software for any non-commercial or commercial purpose,
+subject to the following conditions:
+
+1. The Software is provided free of charge. You may not sell the Software itself
+   as a paid product, but you may use it in paid client or ministry work.
+
+2. Donations to the authors are voluntary and do not grant extra rights or
+   unlock features.
+
+3. Redistributions must include this license and the third-party notices file
+   (NOTICE / website notices page).
+
+4. The Software is provided "AS IS", without warranty of any kind, express or
+   implied, including but not limited to the warranties of merchantability,
+   fitness for a particular purpose, and noninfringement. In no event shall the
+   authors be liable for any claim, damages, or other liability arising from use
+   of the Software.
+
+Optional AI models (Whisper, CLIP, MobileSAM, YuNet, and similar) are downloaded
+only with your consent and are subject to their own upstream licenses, listed in
+the third-party notices.
+
+ffmpeg and ffprobe are separate programs. If you install or bundle them, comply
+with their GPL (or other) license terms; they are not part of this license grant.

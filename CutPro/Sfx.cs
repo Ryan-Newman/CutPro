@@ -3,11 +3,34 @@ namespace CutPro;
 /// <summary>Whoosh, hit, flash and similar transition sounds, synthesised as 48 kHz mono WAV (cached in
 /// %LOCALAPPDATA%\CutPro\Library) so a transition can carry its own effect the way Sonduck packs do — preview and export both
 /// play the file as a normal audio clip.</summary>
-public enum SfxKind { None, Whoosh, WhooshAir, Hit, Punch, Flash, Scratch, Riser, Glitch, Boom, Tape, Paper, Swipe, Click }
+public enum SfxKind
+{
+    None, Whoosh, WhooshAir, Hit, Punch, Flash, Scratch, Riser, Glitch, Boom, Tape, Paper, Swipe, Click,
+    Chime, Choir, Reverse, SubDrop, Cymbal, SoftPad, ReverseWhoosh, Sparkle
+}
 
 public static class Sfx
 {
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CutPro", "Library");
+
+    /// <summary>Kinds the Library offers when swapping a transition's sound.</summary>
+    public static readonly SfxKind[] Swappable =
+    {
+        SfxKind.Whoosh, SfxKind.WhooshAir, SfxKind.Swipe, SfxKind.Hit, SfxKind.Punch, SfxKind.Flash, SfxKind.Click,
+        SfxKind.Scratch, SfxKind.Riser, SfxKind.Glitch, SfxKind.Boom, SfxKind.Tape, SfxKind.Paper,
+        SfxKind.Chime, SfxKind.Choir, SfxKind.Reverse, SfxKind.SubDrop, SfxKind.Cymbal, SfxKind.SoftPad,
+        SfxKind.ReverseWhoosh, SfxKind.Sparkle, SfxKind.None,
+    };
+
+    public static string Label(SfxKind k) => k switch
+    {
+        SfxKind.None => "No sound",
+        SfxKind.WhooshAir => "Air whoosh",
+        SfxKind.ReverseWhoosh => "Reverse whoosh",
+        SfxKind.SubDrop => "Sub drop",
+        SfxKind.SoftPad => "Soft pad",
+        _ => k.ToString()
+    };
 
     public static string Ensure(SfxKind kind, double seconds)
     {
@@ -60,6 +83,16 @@ public static class Sfx
             SfxKind.Boom => Hit(t, noise, 38) * 1.2 + Math.Sin(2 * Math.PI * 48 * t) * Math.Exp(-t * 6) * 0.5,
             SfxKind.Tape => (noise * 0.4 + Math.Sin(t * (700 + 9000 * u)) * 0.2) * env * (u < 0.2 ? u / 0.2 : 1),
             SfxKind.Paper => (noise * 0.7) * env * (0.3 + 0.7 * Math.Abs(Math.Sin(u * 40))),
+            SfxKind.Chime => Math.Sin(2 * Math.PI * 880 * t) * Math.Exp(-t * 3.2) * 0.55
+                          + Math.Sin(2 * Math.PI * 1320 * t) * Math.Exp(-t * 4) * 0.25,
+            SfxKind.Choir => (Math.Sin(2 * Math.PI * 220 * t) + Math.Sin(2 * Math.PI * 277 * t) * 0.7 + Math.Sin(2 * Math.PI * 330 * t) * 0.5)
+                             * (0.2 + 0.8 * Math.Sin(Math.PI * u)) * env * 0.35,
+            SfxKind.Reverse => Whoosh(dur - t, 1 - u, dur, noise, 2200, 280) * env,
+            SfxKind.ReverseWhoosh => Whoosh(dur - t, 1 - u, dur, noise, 1600, 200) * env,
+            SfxKind.SubDrop => Math.Sin(2 * Math.PI * (90 - 55 * u) * t) * Math.Exp(-t * 2.4) * (0.5 + 0.5 * (1 - u)),
+            SfxKind.Cymbal => noise * env * (0.35 + 0.65 * Math.Exp(-t * 5)) + Math.Sin(t * 7800) * Math.Exp(-t * 8) * 0.15,
+            SfxKind.SoftPad => Math.Sin(2 * Math.PI * 196 * t) * (0.15 + 0.55 * Math.Sin(Math.PI * u)) * env * 0.45,
+            SfxKind.Sparkle => Click(t % 0.07, 0.01, noise) * (0.4 + 0.6 * (1 - u)) + Math.Sin(2 * Math.PI * (1400 + 2600 * u) * t) * Math.Exp(-(t % 0.09) * 40) * 0.2,
             _ => 0
         };
     }

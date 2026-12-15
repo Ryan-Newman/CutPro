@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VEdiT — Premiere-style editing for gospel film and teaching</title>
+  <meta name="description" content="VEdiT is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported." />
+  <link rel="icon" href="assets/vedit.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <a class="brand-mark" href="#top" aria-label="VEdiT home">
+      <img src="assets/vedit.ico" width="28" height="28" alt="" />
+      <span>VEdiT</span>
+    </a>
+    <nav aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#upcoming">Upcoming</a>
+      <a href="#release">Release</a>
+      <a href="#donate">Donate</a>
+    </nav>
+    <a class="btn btn-sm" href="#download">Download</a>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-label="VEdiT">
+      <div class="hero-media" aria-hidden="true">
+        <img src="assets/hero.png" alt="" class="hero-img" />
+        <div class="hero-veil"></div>
+      </div>
+      <div class="hero-copy">
+        <p class="brand">VEdiT</p>
+        <h1>Cut sermons and gospel films like a broadcast desk.</h1>
+        <p class="lede">A free, native Windows editor where the preview matches the export — tracks, colour, captions, and a cinematic effect library for Bible teaching.</p>
+        <div class="cta">
+          <a class="btn" href="#download">Download for Windows</a>
+          <a class="btn btn-ghost" href="#donate">Support with a donation</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="strip" aria-label="Highlights">
+      <p><strong>Free forever</strong> — donate only if you want to</p>
+      <p><strong>Windows 10 / 11</strong> — native WPF, not a browser tab</p>
+      <p><strong>Preview = export</strong> — every effect checked by automated tests</p>
+    </section>
+
+    <section class="section" id="features">
+      <header class="section-head">
+        <h2>What ships today</h2>
+        <p>VEdiT is already a full Premiere-style NLE. These are the capabilities in the current build.</p>
+      </header>
+
+      <div class="feature-grid">
+        <article>
+          <h3>Timeline editing</h3>
+          <ul>
+            <li>Up to 32 video + 32 audio tracks (names, locks, heights, sync lock, targeting)</li>
+            <li>Select, razor, ripple, rolling, rate stretch, slip, slide</li>
+            <li>Overwrite / insert / replace drops; Fit to Fill; linked clips</li>
+            <li>Multiple sequences, nested sequences, source monitor with Insert / Overwrite / Match Frame</li>
+            <li>Markers and chapters for MP4 / YouTube; clip groups; Paste Attributes</li>
+            <li>JKL shuttle, audio scrubbing, proxies, sample-accurate audio edits</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Picture &amp; colour</h3>
+          <ul>
+            <li>Motion keyframes and formulas; opacity rubber bands</li>
+            <li>Blend modes including Darker / Lighter Color and Hue / Saturation / Color / Luminosity</li>
+            <li>Crop, flip, chroma / luma key, track mattes, garbage matte</li>
+            <li>Corner pin, lens distortion, twirl / wave / spherize / mesh / rolling shutter</li>
+            <li>Lumetri-style grade, .cube LUTs, HSL secondary, power windows, scopes</li>
+            <li>ACEScct filmic working space + ACES Cinema / Soft / Contrast looks</li>
+            <li>HDR tone-map in / HLG &amp; HDR10 out; 10-bit and DNxHR exports</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Titles, library &amp; gospel tools</h3>
+          <ul>
+            <li>Styled titles, themes, text masks, typewriter / word animation, roll &amp; crawl</li>
+            <li>Shape layers, stickers, graphic templates; Gospel verse graphics and Bible Page Turn</li>
+            <li>Library of cinematic transitions with layered / swappable whoosh · hit · flash · choir SFX</li>
+            <li>Custom theme creator (mix Glass / Stone / Metals / Nature chrome; upload panel photos)</li>
+            <li>Daily Bible verse on the status bar; first-run tutorial with “Do not show again”</li>
+            <li>Captions from speech (Whisper); SRT / VTT; CEA-608/708 embed</li>
+            <li>Thumbnail Studio and Intro &amp; Hook builders</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Audio</h3>
+          <ul>
+            <li>Track mixer with automation, submixes, peak meters</li>
+            <li>EQ, compressor, limiter, gate, de-esser, reverb, pitch shift</li>
+            <li>BS.1770 loudness with LRA; normalize for YouTube / broadcast; Match Clips</li>
+            <li>Auto-ducking, beat detection, cut to the beat</li>
+            <li>Channel maps; stereo / mono / 5.1 export; screen, webcam, and voice-over recording</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Smart &amp; AI helpers</h3>
+          <ul>
+            <li>Transcript panel for text-based editing</li>
+            <li>Scene edit detection; sync by sound; multi-camera switching</li>
+            <li>Auto reframe with push-in; colour match</li>
+            <li>Object masks (MobileSAM), face blur (YuNet), background removal</li>
+            <li>Object removal / clean plate without an inpainting model</li>
+            <li>Optional models download on consent — never forced</li>
+          </ul>
+        </article>
+        <article>
+          <h3>Export &amp; project</h3>
+          <ul>
+            <li>Platform presets: YouTube, Shorts, TikTok, Reels, LinkedIn, Vimeo, XDCAM, IMX, Podcast</li>
+            <li>H.264 / HEVC / AV1 / VP9 / ProRes / DNxHR; alpha exports; GPU encoders</li>
+            <li>Smart render, render previews, background render queue</li>
+            <li>Bins, ratings, keywords; auto-save and crash recovery</li>
+            <li>EDL / OTIO export; OTIO / Premiere XML / EDL import</li>
+            <li>Dockable workspaces with split right panels; EN / DE / ES / FR UI; editable shortcuts</li>
+          </ul>
+        </article>
+      </div>
+
+      <figure class="gallery">
+        <img src="assets/transitions.png" alt="VEdiT timeline with Nature theme and transitions" loading="lazy" />
+        <figcaption>Nature theme — daily verse, timeline, transitions, and program monitor</figcaption>
+      </figure>
+    </section>
+
+    <section class="section section-alt" id="upcoming">
+      <header class="section-head">
+        <h2>Upcoming</h2>
+        <p>Not required for a 1.0 donation release. These are the next product bets after the shipping checklist.</p>
+      </header>
+      <div class="upcoming">
+        <div>
+          <h3>Ask before starting</h3>
+          <ul>
+            <li>AI voice isolation / dialogue enhance (neural model download)</li>
+            <li>AI upscaling (Real-ESRGAN-class)</li>
+            <li>AI frame interpolation (RIFE-class)</li>
+            <li>AI inpainting for objects that never leave frame</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Roadmap (large)</h3>
+          <ul>
+            <li>Native VST3 audio processing (browser + placeholders ship today)</li>
+            <li>Full OCIO / wide-gamut ACES 1.3 (ACEScct filmic working space ships today)</li>
+            <li>Full GPU export for titles, effects, and transitions</li>
+            <li>Optional After Effects–lite compositor (live comps) — separate product-scale effort</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Polish inside shipping features</h3>
+          <ul>
+            <li>Adjustment-layer masks / looks / transforms</li>
+            <li>Reorderable video effect stack beyond looks</li>
+            <li>Chroma matte view; hue-vs-sat curves</li>
+            <li>Resumable uploads; hosted OAuth for Publish (or keep export-only)</li>
+            <li>macOS / Linux (would leave WPF)</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="release">
+      <header class="section-head">
+        <h2>Before production release</h2>
+        <p>Feature work is largely complete for a 1.0. These shipping tasks are what still blocks a public download.</p>
+      </header>
+      <ol class="checklist">
+        <li>
+          <strong>Self-contained Windows publish + installer scaffold</strong>
+          <span>Ready in-repo: <code>publish/publish.ps1</code> and <code>installer/vedit.iss</code> (Inno Setup). Compile and test on a clean PC.</span>
+        </li>
+        <li>
+          <strong>ffmpeg packaging story</strong>
+          <span>Documented as install-separately (<code>FFMPEG.txt</code> in publish output). Do not silently fold GPL ffmpeg into a closed binary without advice.</span>
+        </li>
+        <li>
+          <strong>Code signing</strong>
+          <span>Still needed: Authenticode certificate so SmartScreen does not scare first-run users.</span>
+        </li>
+        <li>
+          <strong>License + third-party notices</strong>
+          <span>Done: root <code>LICENSE</code> / <code>NOTICE</code> and site pages <a href="license.html">license</a> · <a href="notices.html">notices</a>.</span>
+        </li>
+        <li>
+          <strong>Privacy policy</strong>
+          <span>Done: <a href="privacy.html">privacy.html</a> (replace contact email before go-live).</span>
+        </li>
+        <li>
+          <strong>About / Help links in the app</strong>
+          <span>Done: Help → Website / License / Privacy / Notices / Donate (uses <code>AppInfo.Website</code>).</span>
+        </li>
+        <li>
+          <strong>Donation processor</strong>
+          <span>Still needed: PayPal / Stripe / Ko-fi / Sponsors. Optional, never paywalled.</span>
+        </li>
+        <li>
+          <strong>Publish feature decision</strong>
+          <span>Either export-only for 1.0, or a tiny backend for OAuth secrets — do not embed live API client secrets in a public exe.</span>
+        </li>
+        <li>
+          <strong>Clean-machine smoke test</strong>
+          <span>Fresh Windows 10/11 VM: install, open, import, play, export, optional model download. SHA-256 on the download page.</span>
+        </li>
+        <li>
+          <strong>Host this website</strong>
+          <span>HTTPS, current installer link, version, changelog. Point <code>AppInfo.Website</code> at the live URL.</span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section section-alt" id="download">
+      <header class="section-head">
+        <h2>Download</h2>
+        <p>The public installer is not published yet. When it is, this button will point at the signed build.</p>
+      </header>
+      <div class="download-panel">
+        <div>
+          <p class="dl-title">VEdiT for Windows</p>
+          <p class="dl-meta">Windows 10 / 11 · 64-bit · ffmpeg 7+ required · optional AI models on consent</p>
+          <a class="btn btn-disabled" href="#" aria-disabled="true">Installer coming soon</a>
+        </div>
+        <ul class="dl-reqs">
+          <li>Windows 10 or 11 (64-bit)</li>
+          <li>ffmpeg + ffprobe 7 or newer on PATH (or next to the app)</li>
+          <li>Disk space for media cache under LocalAppData</li>
+          <li>GPU optional; improves decode and some exports</li>
+        </ul>
+      </div>
+      <figure class="gallery twin">
+        <img src="assets/frosted.png" alt="VEdiT Frosted Glass theme" loading="lazy" />
+        <img src="assets/mixer.png" alt="VEdiT audio mixer in Nature theme" loading="lazy" />
+      </figure>
+    </section>
+
+    <section class="section donate" id="donate">
+      <header class="section-head">
+        <h2>Donate if you choose</h2>
+        <p>VEdiT stays completely free. Donations fund signing certificates, hosting, and continued development for gospel and teaching workflows.</p>
+      </header>
+      <div class="cta">
+        <a class="btn btn-disabled" href="#" aria-disabled="true">Donation link coming soon</a>
+        <a class="btn btn-ghost" href="mailto:hello@example.com">Email the author</a>
+      </div>
+      <p class="fine">Replace the email and donation URL before you go live. Donations are optional and do not unlock features.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div>
+      <strong>VEdiT</strong>
+      <span>Native Windows video editor · free · donation-supported</span>
+    </div>
+    <div class="foot-links">
+      <a href="#features">Features</a>
+      <a href="#release">Release checklist</a>
+      <a href="license.html">License</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="notices.html">Notices</a>
+    </div>
+    <p class="fine">VEdiT is independent software. Not affiliated with Adobe, Apple, Blackmagic, or Avid.</p>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>

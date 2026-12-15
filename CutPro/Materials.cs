@@ -6,14 +6,14 @@ using System.Windows.Media.Imaging;
 namespace CutPro;
 
 /// <summary>
-/// Procedural surface textures for the material themes (Frosted Glass, Stone, Metals, Nature): seamless 512 px tiles built
-/// from periodic gradient noise, Worley cells and drawn shapes (grass blades, leaves), plus full-size backdrops. Generated once
-/// (in parallel), then loaded from %LOCALAPPDATA%\CutPro\Textures. Palette values "tex:name" (tiled) / "img:name" (stretched)
+/// Surface textures for the material themes (Frosted Glass, Stone, Metals, Nature). Nature uses real photograph tiles
+/// embedded under <c>Assets/Textures/</c> (CC0 photogrammetry / capture photos); other themes stay procedural. Generated or
+/// photo caches live in %LOCALAPPDATA%\CutPro\Textures. Palette values "tex:name" (tiled) / "img:name" (stretched)
 /// become brushes through <see cref="ThemeManager.MakeBrush"/>.
 /// </summary>
 public static class Materials
 {
-    const int Size = 512, Version = 6;
+    const int Size = 512, Version = 8;
     static readonly Dictionary<string, BitmapSource> cache = new();
     static readonly object gate = new();
 
@@ -66,7 +66,7 @@ public static class Materials
         catch { bmp = null; }
         if (bmp == null)
         {
-            bmp = Make(name);
+            bmp = Photo(name) ?? Make(name);
             try
             {
                 Directory.CreateDirectory(dir);
@@ -93,7 +93,7 @@ public static class Materials
             for (int i = 0; i < Names.Length; i++)
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                var b = Brush((Names[i] is "aurora" or "sky" ? "img:" : "tex:") + Names[i]);
+                var b = Brush((Names[i] is "aurora" or "sky" or "forest" or "water" ? "img:" : "tex:") + Names[i]);
                 long ms = sw.ElapsedMilliseconds;
                 var r = new Rect(i % cols * cell + 6, i / cols * cell + 6, cell - 12, cell - 12);
                 dc.DrawRoundedRectangle(b, new Pen(Brushes.Black, 1), r, 12, 12);
@@ -108,6 +108,27 @@ public static class Materials
         using var fs = File.Create(path); enc.Save(fs);
     }
 
+    /// <summary>Nature theme: real photographs packed as <c>Assets/Textures/{name}.jpg</c> (CC0). Null if missing.</summary>
+    static BitmapSource? Photo(string name)
+    {
+        if (name is not ("grass" or "bark" or "dirt" or "moss" or "leaves" or "sand" or "water" or "forest")) return null;
+        try
+        {
+            var uri = new Uri($"pack://application:,,,/Assets/Textures/{name}.jpg", UriKind.Absolute);
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.UriSource = uri;
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            bi.EndInit();
+            BitmapSource src = bi;
+            if (src.Format != PixelFormats.Pbgra32) src = new FormatConvertedBitmap(src, PixelFormats.Pbgra32, null, 0);
+            src.Freeze();
+            return src;
+        }
+        catch { return null; }
+    }
+
     static BitmapSource Make(string name) => name switch
     {
         // glass
@@ -118,7 +139,7 @@ public static class Materials
         // metals (base, light)
         "gold" => Brushed(0xC4A04A, 0xF4DE8E, 3), "silver" => Brushed(0xB7BBC2, 0xF0F2F5, 5), "platinum" => Brushed(0xCFCFCB, 0xF6F6F3, 7),
         "copper" => Brushed(0x83462A, 0xC98458, 11), "bronze" => Brushed(0x6E5230, 0xAE8550, 13), "gunmetal" => Brushed(0x24272C, 0x4A505A, 17),
-        // nature
+        // nature (fallback if a photo resource is missing)
         "grass" => Grass(), "bark" => Bark(), "dirt" => Dirt(), "moss" => Moss(), "leaves" => Leaves(), "sand" => Sand(), "water" => Water(), "forest" => Forest(),
         _ => Pixels((u, v) => new C4(1, 0, 1)),
     };
@@ -413,159 +434,135 @@ public static class Materials
         return c;
     }, Size, Size, true);
 
-    // ======================= nature =======================
-    static BitmapSource Grass()
+    // ======================= nature (photo-real: noise / cellular only — no drawn cartoon blades or leaves) =======================
+    /// <summary>Lawn from a distance: dense vertical fibre, soft clumps, dew highlights — no drawn blades.</summary>
+    static BitmapSource Grass() => Pixels((x, y) =>
     {
-        var rnd = new Random(121);
-        Color[] greens = { Color.FromRgb(38, 74, 26), Color.FromRgb(52, 96, 32), Color.FromRgb(66, 116, 40), Color.FromRgb(86, 134, 48), Color.FromRgb(104, 146, 56), Color.FromRgb(46, 84, 30), Color.FromRgb(120, 140, 62) };
-        return Drawn(Color.FromRgb(22, 40, 16), (dc, wrap) =>
-        {
-            for (int i = 0; i < 3400; i++)
-            {
-                double x = rnd.NextDouble() * Size, y = rnd.NextDouble() * Size, h = 26 + rnd.NextDouble() * 58, wdt = 2.2 + rnd.NextDouble() * 3.2;
-                double bend = (rnd.NextDouble() - 0.5) * 30, lean = (rnd.NextDouble() - 0.5) * 10;
-                var col = greens[rnd.Next(greens.Length)];
-                double shade = 0.75 + rnd.NextDouble() * 0.4;
-                var brush = new LinearGradientBrush(Color.FromRgb((byte)(col.R * shade * 0.55), (byte)(col.G * shade * 0.55), (byte)(col.B * shade * 0.55)),
-                                                    Color.FromRgb((byte)Math.Min(255, col.R * shade), (byte)Math.Min(255, col.G * shade), (byte)Math.Min(255, col.B * shade)), 90) { MappingMode = BrushMappingMode.RelativeToBoundingBox };
-                brush.StartPoint = new Point(0, 1); brush.EndPoint = new Point(0, 0); brush.Freeze();
-                wrap((ox, oy) =>
-                {
-                    double bx = x + ox, by = y + oy;
-                    if (bx < -80 || bx > Size + 80 || by < -10 || by - h > Size + 10) return;
-                    var g = new StreamGeometry();
-                    using (var sc = g.Open())
-                    {
-                        sc.BeginFigure(new Point(bx - wdt / 2, by), true, true);
-                        sc.QuadraticBezierTo(new Point(bx + lean, by - h * 0.55), new Point(bx + bend, by - h), true, false);
-                        sc.QuadraticBezierTo(new Point(bx + lean + wdt * 0.3, by - h * 0.5), new Point(bx + wdt / 2, by), true, false);
-                    }
-                    g.Freeze();
-                    dc.DrawGeometry(brush, null, g);
-                });
-            }
-        }, (x, y, c) => Mul(c, 0.82f));
-    }
+        float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
+        float blade = Perlin(u * 90, v * 18, 90, 18, 121) * 0.55f + Perlin(u * 180, v * 40, 180, 40, 122) * 0.35f + Perlin(u * 40, v * 8, 40, 8, 123) * 0.2f;
+        float clump = Fbm(u, v, 3, 3, 4, 124);
+        float damp = Smooth(0.15f, 0.55f, Fbm(u, v, 2, 2, 3, 125));
+        var c = Mix(Hex(0x1A2E12), Hex(0x3F5C24), clump * 0.85f + 0.4f);
+        c = Mix(c, Hex(0x5A7A32), Smooth(-0.2f, 0.55f, blade) * 0.55f);
+        c = Mix(c, Hex(0x2A4018), damp * 0.35f);
+        c = Mul(c, 1 + blade * 0.12f + (Rand(x, y, 126) - 0.5f) * 0.04f);
+        float dew = MathF.Pow(Clamp01(0.55f + 0.5f * Perlin(u * 70, v * 70, 70, 70, 127)), 18) * 0.18f;
+        return Mix(c, Hex(0xC8DCA0), dew);
+    }, Size, Size, true);
 
-    /// <summary>Tree bark: broad vertical plates split by deep, branching fissures, fibrous grain, a few cross cracks.</summary>
+    /// <summary>Tree bark: broad vertical plates, branching fissures, fibrous grain — photographed oak/cedar feel.</summary>
     static BitmapSource Bark() => Pixels((x, y) =>
     {
         float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
-        float warp = Fbm(u, v, 2, 1, 3, 131);
-        float n1 = Perlin(u * 7 + warp * 2.2f, v * 1.5f, 7, 1, 133), n2 = Perlin(u * 14 + warp * 3f, v * 3, 14, 3, 135);
-        float fissure = MathF.Pow(1 - MathF.Abs(n1), 7) + 0.6f * MathF.Pow(1 - MathF.Abs(n2), 10);
-        float plate = Fbm(u, v, 4, 2, 3, 137) * 0.5f + 0.5f;
-        float fibre = Perlin(u * 96, v * 6, 96, 6, 139) * 0.07f + Perlin(u * 48, v * 3, 48, 3, 141) * 0.05f;
-        var c = Mix(Hex(0x4E3828), Hex(0x86664A), plate * 0.85f);
+        float warp = Fbm(u, v, 2, 1, 4, 131);
+        float n1 = Perlin(u * 6 + warp * 2.4f, v * 1.4f, 6, 1, 133), n2 = Perlin(u * 13 + warp * 3.2f, v * 2.8f, 13, 3, 135);
+        float fissure = MathF.Pow(1 - MathF.Abs(n1), 8) + 0.55f * MathF.Pow(1 - MathF.Abs(n2), 12);
+        float plate = Fbm(u, v, 3, 2, 4, 137) * 0.5f + 0.5f;
+        float fibre = Perlin(u * 110, v * 5, 110, 5, 139) * 0.08f + Perlin(u * 55, v * 2.5f, 55, 3, 141) * 0.05f;
+        var c = Mix(Hex(0x3A2818), Hex(0x6E5238), plate * 0.9f);
+        c = Mix(c, Hex(0x8A6A48), Smooth(0.35f, 0.75f, plate) * 0.25f);
         c = Mul(c, 1 + fibre);
-        // plates are lit on their left, shadowed towards the fissure on the right
-        float slope = Perlin(u * 7 + 0.02f + warp * 2.2f, v * 1.5f, 7, 1, 133) - n1;
-        c = Mul(c, 1 + Math.Clamp(slope * 6, -0.25f, 0.25f));
-        float crack = MathF.Pow(1 - MathF.Abs(Perlin(u * 5, v * 18 + warp * 2, 5, 18, 143)), 24) * Smooth(0.15f, 0.5f, Fbm(u, v, 3, 3, 2, 145));
-        c = Mix(c, Hex(0x150E09), Clamp01(fissure * 0.9f + crack * 0.6f));
-        return Add(c, (Rand(x, y, 147) - 0.5f) * 0.03f);
+        float slope = Perlin(u * 6 + 0.015f + warp * 2.4f, v * 1.4f, 6, 1, 133) - n1;
+        c = Mul(c, 1 + Math.Clamp(slope * 5.5f, -0.22f, 0.22f));
+        float crack = MathF.Pow(1 - MathF.Abs(Perlin(u * 4, v * 20 + warp * 2, 4, 20, 143)), 26) * Smooth(0.12f, 0.48f, Fbm(u, v, 3, 3, 2, 145));
+        float lichen = Smooth(0.55f, 0.85f, Fbm(u, v, 5, 5, 3, 146)) * Smooth(0.0f, 0.25f, fissure);
+        c = Mix(c, Hex(0x120C08), Clamp01(fissure * 0.92f + crack * 0.55f));
+        c = Mix(c, Hex(0x5A6A38), lichen * 0.22f);
+        return Add(c, (Rand(x, y, 147) - 0.5f) * 0.025f);
     }, Size, Size, true);
 
-    /// <summary>Rich soil: crumbly dark earth, darker damp patches, scattered small flat stones and grit.</summary>
+    /// <summary>Rich soil: crumbly dark earth, damp patches, grit and flat stones.</summary>
     static BitmapSource Dirt() => Pixels((x, y) =>
     {
         float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
-        var c = Mix(Hex(0x261A12), Hex(0x4A3424), Fbm(u, v, 4, 4, 6, 151) * 0.9f + 0.5f);
-        c = Mul(c, 1 - 0.25f * Smooth(0.1f, 0.5f, Fbm(u, v, 2, 2, 4, 152)));
-        float crumb = Fbm(u, v, 48, 48, 2, 153);
-        c = Mul(c, 1 + crumb * 0.18f + (Rand(x, y, 154) - 0.5f) * 0.12f);
-        float wu = u + 0.02f * Fbm(u, v, 8, 8, 2, 156), wv = v + 0.02f * Fbm(u, v, 8, 8, 2, 157);
-        var w = Worley(wu - MathF.Floor(wu), wv - MathF.Floor(wv), 18, 155);
-        float r = 0.14f + ((w.id >> 4) & 15) / 15f * 0.12f;
-        if ((w.id & 7) == 0 && w.f1 < r)
+        var c = Mix(Hex(0x1C120C), Hex(0x3E2A1C), Fbm(u, v, 4, 4, 6, 151) * 0.9f + 0.5f);
+        c = Mul(c, 1 - 0.28f * Smooth(0.08f, 0.5f, Fbm(u, v, 2, 2, 4, 152)));
+        float crumb = Fbm(u, v, 56, 56, 2, 153);
+        c = Mul(c, 1 + crumb * 0.2f + (Rand(x, y, 154) - 0.5f) * 0.1f);
+        float wu = u + 0.025f * Fbm(u, v, 8, 8, 2, 156), wv = v + 0.025f * Fbm(u, v, 8, 8, 2, 157);
+        var w = Worley(wu - MathF.Floor(wu), wv - MathF.Floor(wv), 20, 155);
+        float r = 0.12f + ((w.id >> 4) & 15) / 15f * 0.11f;
+        if ((w.id & 7) <= 1 && w.f1 < r)
         {
-            float t = w.f1 / r, light = Clamp01(0.5f - (w.dx * 0.6f + w.dy * 0.8f) / r * 0.6f);
-            var stone = Mix(Hex(0x544638), Hex(0x6E6252), ((w.id >> 8) & 255) / 255f);
-            stone = Mul(stone, 0.85f + 0.25f * light);
-            c = Mix(stone, c, Smooth(0.7f, 1f, t));
+            float t = w.f1 / r, light = Clamp01(0.5f - (w.dx * 0.55f + w.dy * 0.75f) / r * 0.55f);
+            var stone = Mix(Hex(0x4A4034), Hex(0x6A6054), ((w.id >> 8) & 255) / 255f);
+            stone = Mul(stone, 0.82f + 0.28f * light);
+            c = Mix(stone, c, Smooth(0.65f, 1f, t));
         }
-        if (Rand(x, y, 158) > 0.994f) c = Add(c, 0.08f);
+        if (Rand(x, y, 158) > 0.993f) c = Add(c, 0.06f);
         return c;
     }, Size, Size, true);
 
+    /// <summary>Close-up moss: soft clumps, shadowed pockets, sunlit tips.</summary>
     static BitmapSource Moss() => Pixels((x, y) =>
     {
         float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
-        float n = Fbm(u, v, 22, 22, 5, 161), m = Fbm(u, v, 3, 3, 4, 163);
-        var w = Worley(u, v, 14, 164);
-        var c = Mix(Hex(0x162410), Hex(0x4E7028), Smooth(-0.35f, 0.55f, n + m * 0.5f));
-        c = Mix(c, Hex(0x8BA64A), Smooth(0.4f, 0.8f, n) * 0.5f);
-        c = Mix(c, Hex(0x2A4018), Smooth(0.22f, 0.08f, w.f1) * 0.35f);          // clump shadows
-        c = Mix(c, Hex(0xA4C45C), MathF.Exp(-w.f1 * 10) * 0.22f);               // sunlit tips
-        return Add(c, (Rand(x, y, 165) - 0.5f) * 0.04f);
+        float n = Fbm(u, v, 18, 18, 5, 161), m = Fbm(u, v, 3, 3, 4, 163);
+        var w = Worley(u, v, 11, 164);
+        var c = Mix(Hex(0x101C0C), Hex(0x3A5420), Smooth(-0.3f, 0.5f, n + m * 0.45f));
+        c = Mix(c, Hex(0x6A8438), Smooth(0.35f, 0.75f, n) * 0.45f);
+        c = Mix(c, Hex(0x1E3014), Smooth(0.28f, 0.06f, w.f1) * 0.4f);
+        c = Mix(c, Hex(0x8EAA4A), MathF.Exp(-w.f1 * 9) * 0.2f);
+        float fibre = Perlin(u * 60, v * 60, 60, 60, 166) * 0.04f;
+        return Add(Mul(c, 1 + fibre), (Rand(x, y, 165) - 0.5f) * 0.03f);
     }, Size, Size, true);
 
-    static BitmapSource Leaves()
+    /// <summary>Fallen leaf litter / forest floor — overlapping soft flakes via Worley, not drawn leaf cartoons.</summary>
+    static BitmapSource Leaves() => Pixels((x, y) =>
     {
-        var rnd = new Random(171);
-        Color[] cols = { Color.FromRgb(47, 90, 30), Color.FromRgb(62, 122, 42), Color.FromRgb(79, 143, 51), Color.FromRgb(106, 158, 60), Color.FromRgb(138, 154, 58),
-                         Color.FromRgb(156, 122, 46), Color.FromRgb(56, 104, 36), Color.FromRgb(92, 130, 44) };
-        return Drawn(Color.FromRgb(24, 36, 18), (dc, wrap) =>
-        {
-            for (int i = 0; i < 520; i++)
-            {
-                double x = rnd.NextDouble() * Size, y = rnd.NextDouble() * Size, len = 24 + rnd.NextDouble() * 26, wd = len * (0.36 + rnd.NextDouble() * 0.14), ang = rnd.NextDouble() * 360;
-                var col = cols[rnd.Next(cols.Length)]; double sh = 0.7 + rnd.NextDouble() * 0.45;
-                var fill = new SolidColorBrush(Color.FromRgb((byte)Math.Min(255, col.R * sh), (byte)Math.Min(255, col.G * sh), (byte)Math.Min(255, col.B * sh))); fill.Freeze();
-                var rib = new Pen(new SolidColorBrush(Color.FromArgb(110, 20, 30, 10)), 1); rib.Freeze();
-                var edge = new Pen(new SolidColorBrush(Color.FromArgb(90, 10, 16, 6)), 0.8); edge.Freeze();
-                wrap((ox, oy) =>
-                {
-                    double bx = x + ox, by = y + oy;
-                    if (bx < -60 || bx > Size + 60 || by < -60 || by > Size + 60) return;
-                    dc.PushTransform(new RotateTransform(ang, bx, by));
-                    var g = new StreamGeometry();
-                    using (var sc = g.Open())
-                    {
-                        sc.BeginFigure(new Point(bx - len / 2, by), true, true);
-                        sc.QuadraticBezierTo(new Point(bx, by - wd), new Point(bx + len / 2, by), true, false);
-                        sc.QuadraticBezierTo(new Point(bx, by + wd), new Point(bx - len / 2, by), true, false);
-                    }
-                    g.Freeze();
-                    dc.DrawGeometry(fill, edge, g);
-                    dc.DrawLine(rib, new Point(bx - len / 2, by), new Point(bx + len / 2 - 2, by));
-                    dc.Pop();
-                });
-            }
-        }, (x, y, c) => Mul(c, 0.72f));
-    }
+        float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
+        float warp = 0.04f * Fbm(u, v, 3, 3, 3, 171);
+        var w = Worley(u + warp, v - warp * 0.6f, 8, 172);
+        var w2 = Worley(u * 1.4f, v * 1.4f, 14, 173);
+        float id = (w.id & 255) / 255f;
+        var flake = Mix(Mix(Hex(0x2A4018), Hex(0x4A6828), id), Mix(Hex(0x6A5A28), Hex(0x3A2814), ((w.id >> 8) & 255) / 255f), Smooth(0.35f, 0.7f, id));
+        float edge = Smooth(0.35f, 0.05f, w.f1);
+        float layer = MathF.Exp(-(w.f2 - w.f1) * 10);
+        var c = Mix(Hex(0x14180E), flake, edge * 0.85f);
+        c = Mix(c, Hex(0x1C2410), MathF.Exp(-w2.f1 * 8) * 0.25f);
+        c = Mul(c, 1 - layer * 0.12f + 0.08f * Fbm(u, v, 6, 6, 3, 174));
+        float vein = MathF.Pow(1 - MathF.Abs(Perlin(u * 12 + id, v * 4, 12, 4, 175 + (w.id & 31))), 16) * edge;
+        c = Mix(c, Hex(0x1A1408), vein * 0.35f);
+        return Add(c, (Rand(x, y, 176) - 0.5f) * 0.025f);
+    }, Size, Size, true);
 
+    /// <summary>Beach / path sand with soft wind ripples and grit.</summary>
     static BitmapSource Sand() => Pixels((x, y) =>
     {
         float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
-        float ripple = MathF.Sin(MathF.PI * 2 * (v * 9 + u * 1 + 0.7f * Fbm(u, v, 2, 2, 3, 181)));
-        var c = Mix(Hex(0xD9C69E), Hex(0xE8DAB8), Fbm(u, v, 3, 3, 4, 183) * 0.8f + 0.5f);
-        c = Mul(c, 1 + ripple * 0.035f + (Rand(x, y, 185) - 0.5f) * 0.09f);
-        if (Rand(x, y, 187) > 0.992f) c = Mul(c, 0.72f);
-        return c;
+        float ripple = MathF.Sin(MathF.PI * 2 * (v * 8 + u * 0.8f + 0.65f * Fbm(u, v, 2, 2, 3, 181)));
+        var c = Mix(Hex(0xC4B08A), Hex(0xE2D2B0), Fbm(u, v, 3, 3, 4, 183) * 0.85f + 0.5f);
+        c = Mul(c, 1 + ripple * 0.04f + (Rand(x, y, 185) - 0.5f) * 0.07f);
+        if (Rand(x, y, 187) > 0.991f) c = Mul(c, 0.7f);
+        float speck = Smooth(0.92f, 0.995f, Rand(x, y, 188));
+        return Mix(c, Hex(0x6A5A40), speck * 0.4f);
     }, Size, Size, true);
 
+    /// <summary>Clear stream: deep teal, soft caustics, gentle depth falloff.</summary>
     static BitmapSource Water() => Pixels((u, v) =>
     {
-        float wu = u + 0.08f * Fbm(u, v, 3, 3, 3, 191), wv = v + 0.08f * Fbm(u, v, 3, 3, 3, 193);
-        var w = Worley(wu - MathF.Floor(wu), wv - MathF.Floor(wv), 7, 195);
-        var w2 = Worley(wu * 1.7f - MathF.Floor(wu * 1.7f), wv * 1.7f - MathF.Floor(wv * 1.7f), 11, 196);
-        float caustic = MathF.Exp(-(w.f2 - w.f1) * 8) + 0.45f * MathF.Exp(-(w2.f2 - w2.f1) * 14);
-        var c = Mix(Hex(0x082830), Hex(0x1A6A78), Fbm(u, v, 2, 2, 4, 197) * 0.9f + 0.5f);
-        c = Mix(c, Hex(0x0A4050), Smooth(0.2f, 0.8f, v) * 0.25f);
-        return Mix(c, Hex(0x7EE8F0), Clamp01(caustic) * 0.42f);
+        float wu = u + 0.07f * Fbm(u, v, 3, 3, 3, 191), wv = v + 0.07f * Fbm(u, v, 3, 3, 3, 193);
+        var w = Worley(wu - MathF.Floor(wu), wv - MathF.Floor(wv), 6, 195);
+        var w2 = Worley(wu * 1.6f - MathF.Floor(wu * 1.6f), wv * 1.6f - MathF.Floor(wv * 1.6f), 10, 196);
+        float caustic = MathF.Exp(-(w.f2 - w.f1) * 9) + 0.4f * MathF.Exp(-(w2.f2 - w2.f1) * 15);
+        var c = Mix(Hex(0x061C24), Hex(0x145A68), Fbm(u, v, 2, 2, 4, 197) * 0.9f + 0.5f);
+        c = Mix(c, Hex(0x083848), Smooth(0.15f, 0.85f, v) * 0.3f);
+        float gloss = MathF.Pow(Clamp01(0.5f + 0.5f * MathF.Sin(MathF.PI * 2 * (u * 1.5f + v + Fbm(u, v, 2, 2, 2, 198) * 0.5f))), 8) * 0.12f;
+        return Mix(Add(c, gloss), Hex(0x6AD0D8), Clamp01(caustic) * 0.38f);
     });
 
+    /// <summary>Deep woods backdrop: canopy density, soft leaf clusters, god-ray shafts.</summary>
     static BitmapSource Forest() => Pixels((x, y) =>
     {
         float u = (x + 0.5f) / Size, v = (y + 0.5f) / Size;
-        float canopy = Fbm(u, v, 4, 3, 5, 201);
-        var leaf = Worley(u, v, 9, 202);
-        var c = Mix(Hex(0x061008), Hex(0x1A2E18), canopy * 0.9f + 0.5f);
-        c = Mix(c, Hex(0x2E4A22), Smooth(0.15f, 0.55f, canopy) * 0.55f);
-        c = Mix(c, Hex(0x142214), MathF.Exp(-leaf.f1 * 6) * 0.25f);
-        float shaft = MathF.Pow(Clamp01(0.55f + 0.5f * MathF.Sin(MathF.PI * 2 * (u * 2.2f - v * 0.8f + Fbm(u, v, 2, 2, 2, 204) * 0.4f))), 10) * (1 - v);
-        c = Mix(c, Hex(0xC8E89A), shaft * 0.35f);
-        return Add(c, (Rand(x, y, 203) - 0.5f) * 0.025f);
+        float canopy = Fbm(u, v, 3, 2, 5, 201);
+        var leaf = Worley(u, v, 7, 202);
+        var c = Mix(Hex(0x040A04), Hex(0x142418), canopy * 0.9f + 0.5f);
+        c = Mix(c, Hex(0x243C1C), Smooth(0.12f, 0.5f, canopy) * 0.5f);
+        c = Mix(c, Hex(0x0C180C), MathF.Exp(-leaf.f1 * 5.5f) * 0.28f);
+        float shaft = MathF.Pow(Clamp01(0.52f + 0.5f * MathF.Sin(MathF.PI * 2 * (u * 2 - v * 0.75f + Fbm(u, v, 2, 2, 2, 204) * 0.35f))), 11) * (1 - v);
+        c = Mix(c, Hex(0xB8D888), shaft * 0.28f);
+        float mist = Smooth(0.55f, 1f, v) * 0.08f;
+        return Add(Mul(c, 1 - mist * 0.4f), mist * 0.06f + (Rand(x, y, 203) - 0.5f) * 0.02f);
     }, Size, Size, true);
 }

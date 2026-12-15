@@ -8,8 +8,8 @@ using System.Windows.Media.Imaging;
 namespace CutPro;
 
 /// <summary>CutPro.exe --compositetest dir: blend modes, crop / flip, chroma key.
-/// - blend formulas: ffmpeg lut2 (export) = the C# definition on all 256×256 value pairs, and the preview's pixel shader (rendered by WPF)
-///   within 1 level, opaque and half transparent;</summary>
+/// - blend formulas: ffmpeg lut2 / joint geq (export) = the C# definition on all 256×256 value pairs, and the preview's pixel shader (rendered by WPF)
+///   within 1 level, opaque and half transparent; joint modes also on a colourful pair;</summary>
 public static class CompositeTest
 {
     public static async Task<int> Run(string dir)
@@ -35,23 +35,56 @@ public static class CompositeTest
             bool pinOnly = Environment.GetEnvironmentVariable("CUTPRO_PINONLY") == "1";     // (calibrating the pin shader: section 1b only)
             foreach (var (mode, name, _) in Blend.Modes.Skip(1).Where(_ => !pinOnly))
             {
-                // export: lut2
+                // export: lut2 (per-channel) or hstack+geq (joint RGB)
                 var outRaw = Path.Combine(dir, $"lut2_{mode}.raw");
-                var e = Blend.Expr(mode);
-                Run(ff, $"-y -v error -i \"{top}\" -i \"{bot}\" -filter_complex \"[0]format=gbrp[a];[1]format=gbrp[b];[a][b]lut2=c0='{e}':c1='{e}':c2='{e}',format=gbrp\" -frames:v 1 -f rawvideo \"{outRaw}\"");
+                string mix = Blend.Filter(mode, "a", "b", "o");
+                Graph(ff, dir, $"fc_{mode}", $"[0]format=gbrp[a];[1]format=gbrp[b];{mix}", top, bot, outRaw);
                 var lut = File.Exists(outRaw) ? File.ReadAllBytes(outRaw) : Array.Empty<byte>();
-                int lutBad = 0, lutMax = 0;
+                int lutBad = 0, lutMax = 0, tol = Blend.Joint(mode) ? 1 : 0;
                 if (lut.Length >= 256 * 256 * 3)
                     for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++)
                     {
-                        int d = Math.Abs(lut[y * 256 + x] - Blend.Reference(mode, x, y));
-                        if (d > 0) lutBad++; lutMax = Math.Max(lutMax, d);
+                        int d = Math.Abs(lut[y * 256 + x] - Blend.MixRgb(mode, x, x, x, y, y, y).g);
+                        if (d > tol) lutBad++; lutMax = Math.Max(lutMax, d);
                     }
                 else lutBad = -1;
                 // preview: the pixel shader, rendered by WPF (software, like every RenderTargetBitmap)
                 var (shMax, shBad) = ShaderDiff(mode, topPx, botPx, 255);
                 var (hMax, hBad) = ShaderDiff(mode, halfPx, botPx, 128);
-                Check(lutBad == 0 && shMax <= 1 && hMax <= 1, $"{name}: lut2 = formula on {(lutBad < 0 ? "NO OUTPUT" : $"{65536 - lutBad}/65536 pairs (max off {lutMax})")}; shader max off {shMax} ({shBad} pairs off by 1+), half transparent max off {hMax}");
+                Check(lutBad == 0 && shMax <= 1 && hMax <= 1, $"{name}: export = formula on {(lutBad < 0 ? "NO OUTPUT" : $"{65536 - lutBad}/65536 pairs (max off {lutMax})")}; shader max off {shMax} ({shBad} pairs off by 1+), half transparent max off {hMax}");
+            }
+            if (!pinOnly)
+            {
+                string cTop = Path.Combine(dir, "grad_rgb_top.ppm"), cBot = Path.Combine(dir, "grad_rgb_bot.ppm");
+                PpmRgb(cTop, (x, y) => ((byte)x, (byte)((x * 3 + y) % 256), (byte)y));
+                PpmRgb(cBot, (x, y) => ((byte)y, (byte)x, (byte)((y * 5 + x) % 256)));
+                var cTopPx = new byte[256 * 256 * 4]; var cBotPx = new byte[256 * 256 * 4];
+                for (int y = 0; y < 256; y++)
+                    for (int x = 0; x < 256; x++)
+                    {
+                        int o = (y * 256 + x) * 4;
+                        cTopPx[o] = (byte)y; cTopPx[o + 1] = (byte)((x * 3 + y) % 256); cTopPx[o + 2] = (byte)x; cTopPx[o + 3] = 255;
+                        cBotPx[o] = (byte)((y * 5 + x) % 256); cBotPx[o + 1] = (byte)x; cBotPx[o + 2] = (byte)y; cBotPx[o + 3] = 255;
+                    }
+                foreach (var (mode, name, _) in Blend.Modes.Where(x => Blend.Joint(x.mode)))
+                {
+                    var outRaw = Path.Combine(dir, $"joint_{mode}.raw");
+                    string mix = Blend.Filter(mode, "a", "b", "o");
+                    Graph(ff, dir, $"fcj_{mode}", $"[0]format=gbrp[a];[1]format=gbrp[b];{mix}", cTop, cBot, outRaw);
+                    var lut = File.Exists(outRaw) ? File.ReadAllBytes(outRaw) : Array.Empty<byte>();
+                    int n = 256 * 256, lutBad = 0, lutMax = 0;
+                    if (lut.Length >= n * 3)
+                        for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++)
+                        {
+                            int i = y * 256 + x;
+                            var (wr, wg, wb) = Blend.MixRgb(mode, x, (x * 3 + y) % 256, y, y, x, (y * 5 + x) % 256);
+                            int d = Math.Max(Math.Abs(lut[2 * n + i] - wr), Math.Max(Math.Abs(lut[i] - wg), Math.Abs(lut[n + i] - wb)));
+                            if (d > 1) lutBad++; lutMax = Math.Max(lutMax, d);
+                        }
+                    else lutBad = -1;
+                    var (shMax, shBad) = ShaderDiff(mode, cTopPx, cBotPx, 255);
+                    Check(lutBad == 0 && shMax <= 1, $"{name} on colour: export {(lutBad < 0 ? "NO OUTPUT" : $"{65536 - lutBad}/65536 (max off {lutMax})")}; shader max off {shMax} ({shBad} pairs off by 1+)");
+                }
             }
             if (Blend.CompileError != null) Check(false, "shader compile: " + Blend.CompileError);
             // ---------- 1b. the preview's corner pin shader vs ffmpeg perspective (the export's warp) on a still: geometry, interpolation, edges ----------
@@ -123,7 +156,7 @@ public static class CompositeTest
                 var c = V(mFg, 1, t0, 1, t0 % 6); c.Blend = mode; c.Scale = 80; c.X = 6; c.Opacity = 85;
                 // (the export composites in 4:2:0: Normal reaches ~33 dB on this hard-edged pattern; modes that double the clip's contrast double
                 //  that error, and Hard Mix's threshold flips pixels on it — the formulas themselves are exact, part 1)
-                double min = mode switch { BlendMode.HardMix => 19, BlendMode.HardLight or BlendMode.VividLight or BlendMode.LinearLight or BlendMode.PinLight => 27.5, BlendMode.Difference => 28, _ => 30 };
+                double min = mode switch { BlendMode.HardMix => 19, BlendMode.HardLight or BlendMode.VividLight or BlendMode.LinearLight or BlendMode.PinLight => 27.5, BlendMode.Difference => 28, BlendMode.DarkerColor or BlendMode.LighterColor => 26, BlendMode.Hue or BlendMode.Saturation => 26, _ => 30 };
                 cases.Add(($"blend {name}", t0 + 0.5, min));
                 t0 += 1;
             }
@@ -448,15 +481,27 @@ public static class CompositeTest
                 int o = (y * 256 + x) * 4;
                 // (half transparent: WPF hands the shader premultiplied 8-bit pixels, so the clip's own colour comes back ±1 — threshold modes
                 // such as Hard Mix may flip there; compare with the range over t ± 1)
-                int t = alpha == 255 ? x : (int)Math.Round(topPx[o] * 255.0 / alpha), dt = alpha == 255 ? 0 : 1;
-                double lo = double.MaxValue, hi = double.MinValue;
-                for (int tt = Math.Max(0, t - dt); tt <= Math.Min(255, t + dt); tt++)
+                int dt = alpha == 255 ? 0 : 1;
+                int Un(int v) => alpha == 255 ? v : (int)Math.Round(v * 255.0 / alpha);
+                int tR = Un(topPx[o + 2]), tG = Un(topPx[o + 1]), tB = Un(topPx[o]);
+                int bR = botPx[o + 2], bG = botPx[o + 1], bB = botPx[o];
+                int Chan(int gotC, int tC, int bC, Func<int, int> mix)
                 {
-                    double w = y + (Blend.Reference(mode, tt, y) - y) * alpha / 255.0;
-                    lo = Math.Min(lo, w); hi = Math.Max(hi, w);
+                    double lo = double.MaxValue, hi = double.MinValue;
+                    for (int tt = Math.Max(0, tC - dt); tt <= Math.Min(255, tC + dt); tt++)
+                    {
+                        double w = bC + (mix(tt) - bC) * alpha / 255.0;
+                        lo = Math.Min(lo, w); hi = Math.Max(hi, w);
+                    }
+                    return gotC < lo ? (int)Math.Ceiling(lo - gotC - 0.5001) : gotC > hi ? (int)Math.Ceiling(gotC - hi - 0.5001) : 0;
                 }
-                double g = got[o + 1];
-                int d = g < lo ? (int)Math.Ceiling(lo - g - 0.5001) : g > hi ? (int)Math.Ceiling(g - hi - 0.5001) : 0;
+                int dG = Chan(got[o + 1], tG, bG, tt => Blend.MixRgb(mode, tR, tt, tB, bR, bG, bB).g);
+                int d = dG;
+                if (Blend.Joint(mode) && dt == 0)
+                {
+                    d = Math.Max(d, Chan(got[o + 2], tR, bR, tt => Blend.MixRgb(mode, tt, tG, tB, bR, bG, bB).r));
+                    d = Math.Max(d, Chan(got[o], tB, bB, tt => Blend.MixRgb(mode, tR, tG, tt, bR, bG, bB).b));
+                }
                 if (d > 0) bad++; max = Math.Max(max, d);
             }
         return (max, bad);
@@ -484,14 +529,21 @@ public static class CompositeTest
         return n / (double)all;
     }
 
-    static void Ppm(string file, Func<int, int, byte> v)
+    static void Ppm(string file, Func<int, int, byte> v) => PpmRgb(file, (x, y) => { byte b = v(x, y); return (b, b, b); });
+    static void PpmRgb(string file, Func<int, int, (byte r, byte g, byte b)> v)
     {
         using var fs = File.Create(file);
         var head = System.Text.Encoding.ASCII.GetBytes("P6\n256 256\n255\n"); fs.Write(head);
         var px = new byte[256 * 256 * 3];
-        for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) { byte b = v(x, y); int o = (y * 256 + x) * 3; px[o] = px[o + 1] = px[o + 2] = b; }
+        for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++) { var (r, g, b) = v(x, y); int o = (y * 256 + x) * 3; px[o] = r; px[o + 1] = g; px[o + 2] = b; }
         fs.Write(px);
     }
 
+    static void Graph(string ff, string dir, string name, string filter, string a, string b, string outRaw)
+    {
+        string scr = Path.Combine(dir, name + ".txt");
+        File.WriteAllText(scr, filter);
+        Run(ff, $"-y -v error -i \"{a}\" -i \"{b}\" -/filter_complex \"{scr}\" -map [o] -frames:v 1 -f rawvideo -pix_fmt gbrp \"{outRaw}\"");
+    }
     static void Run(string ff, string args) { using var p = Process.Start(new ProcessStartInfo(ff, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true })!; p.StandardError.ReadToEnd(); p.WaitForExit(); }
 }

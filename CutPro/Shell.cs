@@ -52,13 +52,35 @@ public partial class MainWindow
         InitScopes();
         InitAmbience();
         UpdatePlayArt();
-        ThemeManager.Changed += () => { ApplyCards(); UpdatePlayArt(); amb?.Apply(ThemeManager.Current.Name, S.ThemeEffects); Tl.ReloadTheme(); Ph.InvalidateVisual(); Kfe.InvalidateVisual(); BuildInspector(); BuildThemeCards(); UpdateStatus(); };
+        InitThemeDrop();
+        ThemeManager.Changed += () => { ApplyCards(); UpdatePlayArt(); amb?.Apply(ThemeManager.Current.Name, S.ThemeEffects); Tl.ReloadTheme(); Ph.InvalidateVisual(); Kfe.InvalidateVisual(); BuildInspector(); BuildThemeCards(); SyncThemeDrop(); UpdateStatus(); };
         PreviewMouseDown += (_, e) =>
         {
             if (Palette.Visibility == Visibility.Visible && e.OriginalSource is DependencyObject d && !Palette.IsAncestorOf(d)) ClosePalette();
         };
         UpdateStatus();
+        Tutorial.MaybeStart(this);
     }
+
+    bool themeDropBusy;
+    void InitThemeDrop()
+    {
+        ThemeDrop.Items.Clear();
+        foreach (var th in ThemeManager.All) ThemeDrop.Items.Add(th.Name);
+        SyncThemeDrop();
+    }
+    void SyncThemeDrop()
+    {
+        themeDropBusy = true;
+        ThemeDrop.SelectedItem = ThemeManager.Current.Name;
+        themeDropBusy = false;
+    }
+    void ThemeDrop_Changed(object s, SelectionChangedEventArgs e)
+    {
+        if (themeDropBusy || ThemeDrop.SelectedItem is not string name) return;
+        SetEditorTheme(name);
+    }
+    void Ministry_Click(object s, RoutedEventArgs e) => OpenUrl(AppInfo.MinistryUrl);
 
     // ---------------- window chrome ----------------
     void Min_Click(object s, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -270,13 +292,27 @@ public partial class MainWindow
                     MI("Effect Controls", "Ctrl+Alt+B", () => { if (DockOf("Inspector") is { Zone: "Right" }) SetInspector(!inspVisible); else ShowDock("Inspector"); }, Showing("Inspector")), "-",
                     new MenuItem { Header = "Color Theme", IsEnabled = false });
                 foreach (var th in ThemeManager.All) Add(MI(th.Name, "", () => SetEditorTheme(th.Name), ThemeManager.Current == th));
+                Add("-",
+                    MI("Nature Backgrounds…", "", () => NatureBgUi.Show(this)),
+                    MI("Customize Theme…", "", () => CustomThemeUi.Show(this)));
                 break;
             case "Window":
                 WindowMenu(items => Add(items), (h, k, a, c, en) => MI(h, k, a, c, en));
                 break;
             case "Help":
-                Add(MI("Keyboard Shortcuts", "", () => ShowSideView("Settings")), MI("Command Palette…", K("view.palette"), () => OpenPalette()), "-",
-                    MI("About " + AppInfo.Name, "", () => Alert.Show(this, "A Premiere-style video editor for gospel films, sermons and Bible teaching.\nWPF · .NET 9 · ffmpeg · ONNX Runtime (MobileSAM)", "About " + AppInfo.Name)));
+                Add(MI("Keyboard Shortcuts", "", () => ShowSideView("Settings")), MI("Command Palette…", K("view.palette"), () => OpenPalette()),
+                    MI("Tutorial…", "", () => Tutorial.Show(this, force: true)),
+                    MI("VST3 Plug-ins…", "", () => Vst3.Show(this)),
+                    MI(AppInfo.MinistryName + "…", "", () => OpenUrl(AppInfo.MinistryUrl)), "-",
+                    MI("Website", "", () => OpenUrl(AppInfo.Website)),
+                    MI("License", "", () => OpenUrl(AppInfo.LicenseUrl)),
+                    MI("Privacy", "", () => OpenUrl(AppInfo.PrivacyUrl)),
+                    MI("Third-party Notices", "", () => OpenUrl(AppInfo.NoticesUrl)),
+                    MI("Donate…", "", () => OpenUrl(AppInfo.DonateUrl)), "-",
+                    MI("About " + AppInfo.Name, "", () => Alert.Show(this,
+                        "A Premiere-style video editor for gospel films, sermons and Bible teaching.\nWPF · .NET 9 · ffmpeg · ONNX Runtime (MobileSAM)\n\n"
+                        + AppInfo.Website + "\nHelp → License / Privacy / Notices for legal details.",
+                        "About " + AppInfo.Name)));
                 break;
         }
         m.IsOpen = true;
@@ -483,12 +519,20 @@ public partial class MainWindow
         StatusResText.Text = "Playback: " + ((ResCombo.SelectedItem as ComboBoxItem)?.Content ?? "Full");
         StatusThemeText.Text = ThemeManager.Current.Name;
         StatusTimeText.Text = $"{TimeUtil.Format(ed.Time)} / {TimeUtil.Format(ed.End)}";
+        var day = Gospel.Daily();
+        StatusVerseText.Text = $"{day.Ref} — {day.Text}";
+        StatusVerseBtn.ToolTip = day.Ref + "\n\n" + day.Text + "\n\nClick for the full verse";
         BinEmpty.Visibility = ed.Media.Count == 0 && ed.Sequences.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
     }
     void StatusSel_Click(object s, RoutedEventArgs e) { if (ed.Selected is { } c) ed.Seek(c.Start); }
     void StatusSnap_Click(object s, RoutedEventArgs e) => SnapChk.IsChecked = SnapChk.IsChecked != true;
     void StatusRes_Click(object s, RoutedEventArgs e) => ResCombo.SelectedIndex = (ResCombo.SelectedIndex + 1) % 3;
     void StatusTheme_Click(object s, RoutedEventArgs e) => OpenPalette(PaletteMode.Theme);
+    void StatusVerse_Click(object s, RoutedEventArgs e)
+    {
+        var v = Gospel.Daily();
+        Alert.Show(this, v.Text + "\n\n— " + v.Ref, "Verse of the day");
+    }
 
     // ---------------- command palette ----------------
     void CommandCenter_Click(object s, RoutedEventArgs e) => OpenPalette();
@@ -565,6 +609,9 @@ public partial class MainWindow
         list.Add(new("Clip: Media Properties…", "", () => { if (ed.Selected is { } c && ed.MediaOf(c) is { Seq: null } m) ShowProperties(m); }));
         foreach (var w in BuiltInWorkspaces.Concat(S.Workspaces.Keys)) list.Add(new($"Window: Workspace — {w}", "", () => UseWorkspace(w)));
         foreach (var th in ThemeManager.All) list.Add(new($"Preferences: Color Theme: {th.Name}", "", () => SetEditorTheme(th.Name)));
+        list.Add(new("Preferences: Nature Backgrounds…", "", () => NatureBgUi.Show(this)));
+        list.Add(new("Preferences: Customize Theme…", "", () => CustomThemeUi.Show(this)));
+        list.Add(new("Help: Tutorial…", "", () => Tutorial.Show(this, force: true)));
         foreach (var t in Themes.All) list.Add(new($"Title Theme: {t.Name}", "", () => ThemeCombo.SelectedItem = t.Name));
         foreach (var g in GraphicLibrary.All) list.Add(new($"Graphic: {g.Name}", "", () => AddGraphic(g)));
         list.Add(new("Sequence: Duplicate", "", () => ed.DuplicateSequence(ed.Seq)));
@@ -667,5 +714,11 @@ public partial class MainWindow
         palCommitted = true;
         ClosePalette();
         c.Run();
+    }
+
+    static void OpenUrl(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception ex) { Alert.Show(null, "Could not open the link:\n" + ex.Message, "Help", AlertKind.Warning); }
     }
 }

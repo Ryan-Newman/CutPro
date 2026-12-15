@@ -21,6 +21,21 @@ public partial class MainWindow
     static List<string>? fontNames;
     static readonly Dictionary<string, BitmapSource> styleThumbs = new();
 
+    /// <summary>Curated title fonts first (system fonts that read well on sermon slides), then the full list.</summary>
+    static List<string> PreferFonts(IEnumerable<string> all)
+    {
+        string[] prefer =
+        {
+            "Georgia", "Palatino Linotype", "Book Antiqua", "Garamond", "Cambria", "Constantia",
+            "Segoe UI", "Calibri", "Candara", "Corbel", "Verdana", "Trebuchet MS",
+            "Arial", "Arial Narrow", "Helvetica", "Bahnschrift", "Impact", "Franklin Gothic Medium",
+            "Comic Sans MS", "Ink Free", "Segoe Print", "Cascadia Code", "Consolas", "Courier New",
+        };
+        var set = all.ToList();
+        var head = prefer.Where(p => set.Any(s => s.Equals(p, StringComparison.OrdinalIgnoreCase))).Select(p => set.First(s => s.Equals(p, StringComparison.OrdinalIgnoreCase))).Distinct().ToList();
+        return head.Concat(set.Where(s => !head.Contains(s))).ToList();
+    }
+
     /// <summary>A collapsible inspector section; remembers whether it was open.</summary>
     StackPanel Section(string name, bool open = false)
     {
@@ -123,7 +138,7 @@ public partial class MainWindow
 
         // ---- font ----
         var font = Section("Font", true);
-        fontNames ??= Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().OrderBy(n => n).ToList();
+        fontNames ??= PreferFonts(Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().OrderBy(n => n));
         var fonts = new ComboBox { ItemsSource = fontNames, SelectedItem = fontNames.Contains(st.Font) ? st.Font : null, MaxDropDownHeight = 420, IsTextSearchEnabled = true };
         fonts.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
         var ft = new DataTemplate();

@@ -24,6 +24,8 @@ public sealed class DockLayout
     public double PanelH { get; set; } = 300;
     public bool SideOpen { get; set; } = true;
     public bool RightOpen { get; set; } = true;
+    /// <summary>Show two right-docked panels side by side instead of tabbing them.</summary>
+    public bool SplitRight { get; set; }
     public DockLayout Clone() => JsonSerializer.Deserialize<DockLayout>(JsonSerializer.Serialize(this))!;
 }
 
@@ -179,13 +181,56 @@ public partial class MainWindow
         SettingsView.Visibility = sideView == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         foreach (var d in docks) if (d.Act != null) d.Act.Visibility = d.Zone == "Left" ? Visibility.Visible : Visibility.Collapsed;
         if (sideVisible) CheckActivity();
-        // right: tabs when there are several
+        // right: tabs when there are several, or a split view of the first two
         var right = In("Right").ToList();
         if (right.All(d => d.Id != rightActive)) rightActive = right.FirstOrDefault()?.Id ?? "";
-        foreach (var d in right) d.El.Visibility = d.Id == rightActive ? Visibility.Visible : Visibility.Collapsed;
+        bool split = S.SplitRight && right.Count >= 2;
+        RightHost.ColumnDefinitions.Clear();
+        RightHost.RowDefinitions.Clear();
+        foreach (var d in right) { d.El.ClearValue(Grid.ColumnProperty); d.El.ClearValue(Grid.RowProperty); }
+        if (split)
+        {
+            RightHost.ColumnDefinitions.Add(new ColumnDefinition());
+            RightHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            RightHost.ColumnDefinitions.Add(new ColumnDefinition());
+            var a = right.FirstOrDefault(d => d.Id == rightActive) ?? right[0];
+            var b = right.FirstOrDefault(d => d.Id != a.Id) ?? right[1];
+            foreach (var d in right) d.El.Visibility = d.Id == a.Id || d.Id == b.Id ? Visibility.Visible : Visibility.Collapsed;
+            Grid.SetColumn(a.El, 0); Grid.SetColumn(b.El, 2);
+            if (RightHost.Children.OfType<GridSplitter>().All(x => x.Tag as string != "split"))
+            {
+                var sash = new GridSplitter
+                {
+                    Tag = "split", Width = 4, HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch, ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+                };
+                sash.SetResourceReference(FrameworkElement.StyleProperty, "Sash");
+                Grid.SetColumn(sash, 1);
+                RightHost.Children.Add(sash);
+            }
+            else foreach (var sash in RightHost.Children.OfType<GridSplitter>().Where(x => x.Tag as string == "split"))
+                Grid.SetColumn(sash, 1);
+        }
+        else
+        {
+            foreach (var sash in RightHost.Children.OfType<GridSplitter>().Where(x => x.Tag as string == "split").ToList())
+                RightHost.Children.Remove(sash);
+            foreach (var d in right) d.El.Visibility = d.Id == rightActive ? Visibility.Visible : Visibility.Collapsed;
+        }
         RightTabs.Children.Clear();
         RightTabsBar.Visibility = right.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        if (right.Count > 1) foreach (var d in right) RightTabs.Children.Add(DockTab(d, d.Id == rightActive, () => ShowDock(d.Id)));
+        if (right.Count > 1)
+        {
+            foreach (var d in right) RightTabs.Children.Add(DockTab(d, d.Id == rightActive || (split && d.El.Visibility == Visibility.Visible), () => ShowDock(d.Id)));
+            var splitBtn = new Button
+            {
+                Content = split ? "Tabs" : "Split", Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(8, 0, 4, 0),
+                ToolTip = split ? "Show one panel at a time (tabs)" : "Show two panels side by side",
+                Style = (Style)FindResource("Flat"), VerticalAlignment = VerticalAlignment.Center,
+            };
+            splitBtn.Click += (_, _) => { S.SplitRight = !S.SplitRight; AppSettings.Save(); RefreshDock(); SaveLayout(); };
+            RightTabs.Children.Add(splitBtn);
+        }
         if (right.Count == 0 && inspVisible && !dockApplying) SetInspector(false);
         // bottom: extra tabs after TIMELINE / KEYFRAMES
         var bottom = In("Bottom").Where(d => !d.Fixed).ToList();
@@ -345,7 +390,8 @@ public partial class MainWindow
     DockLayout CaptureLayout()
     {
         var l = new DockLayout { Left = sideView == "Settings" ? (In("Left").FirstOrDefault()?.Id ?? "Project") : sideView, Right = rightActive, Bottom = bottomActive,
-                                 SideW = S.SideBarWidth, RightW = S.InspectorWidth, PanelH = S.TimelineHeight, SideOpen = sideVisible, RightOpen = inspVisible };
+                                 SideW = S.SideBarWidth, RightW = S.InspectorWidth, PanelH = S.TimelineHeight, SideOpen = sideVisible, RightOpen = inspVisible,
+                                 SplitRight = S.SplitRight };
         foreach (var d in docks)
         {
             l.Zones[d.Id] = d.Zone;
@@ -391,6 +437,7 @@ public partial class MainWindow
             if (DockOf("Timeline")!.Zone == "Bottom") PanelRow.Height = new GridLength(S.TimelineHeight);
             SetSideBar(l.SideOpen, animate: false);
             SetInspector(l.RightOpen && In("Right").Any(), animate: false);
+            S.SplitRight = l.SplitRight;
         }
         finally { dockApplying = false; }
         if (save) SaveLayout();

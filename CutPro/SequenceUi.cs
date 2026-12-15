@@ -167,9 +167,11 @@ public partial class MainWindow
         rate.SelectedIndex = Array.FindIndex(TimeUtil.Standard, f => Math.Abs(TimeUtil.Exact(f) - TimeUtil.Fps) < 0.001);
         var layout = new ComboBox { ItemsSource = new[] { "Fill (crop to the frame)", "Fit + blurred background", "Fit (black bars)" },
                                     SelectedIndex = Editor.Reframe switch { ReframeMode.Fill => 0, ReframeMode.FitBlur => 1, _ => 2 } };
+        var colour = new ComboBox { ItemsSource = Aces.Spaces.ToList(), SelectedIndex = Aces.SpaceIndex };
         Row("Frame size", preset); Row("Width × height", size); Row("Frame rate", rate); Row("Other shapes", layout);
+        Row("Colour", colour);
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
-                                   Text = "Titles, blur and positions keep their look at any size (they scale with the frame). A new frame rate moves clip edges, keyframes and mask frames to its frame grid. Ctrl+Z undoes the change." };
+                                   Text = "Titles, blur and positions keep their look at any size (they scale with the frame). A new frame rate moves clip edges, keyframes and mask frames to its frame grid. ACEScct applies a filmic working look (preview = export). Ctrl+Z undoes size / rate changes." };
         note.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
         form.Children.Add(note);
         void SyncPreset()
@@ -192,8 +194,14 @@ public partial class MainWindow
         { Alert.Show(this, "Width and height must be whole numbers between 16 and 16384.", "Sequence settings", AlertKind.Warning); return; }
         double fps = rate.SelectedIndex >= 0 ? TimeUtil.Standard[rate.SelectedIndex] : TimeUtil.Fps;
         var mode = layout.SelectedIndex switch { 0 => ReframeMode.Fill, 1 => ReframeMode.FitBlur, _ => ReframeMode.Fit };
+        if (colour.SelectedIndex >= 0 && colour.SelectedIndex != Aces.SpaceIndex)
+        {
+            Aces.SpaceIndex = colour.SelectedIndex;
+            Grade.Forget();
+            ed.Touch();
+        }
         ed.ApplySequence(nw, nh, fps, mode);
-        SetTask($"Sequence: {Editor.OutW}×{Editor.OutH} · {TimeUtil.Label(TimeUtil.Fps)} fps (Ctrl+Z undoes)", 5000);
+        SetTask($"Sequence: {Editor.OutW}×{Editor.OutH} · {TimeUtil.Label(TimeUtil.Fps)} fps · {Aces.Spaces[Aces.SpaceIndex]} (Ctrl+Z undoes)", 5000);
     }
 
     /// <summary>Premiere's clip-mismatch warning: the first clip on an empty timeline can set the sequence format.</summary>

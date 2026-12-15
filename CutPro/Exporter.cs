@@ -468,12 +468,12 @@ public static class Exporter
             }
             int bmn = 0;
             // blend mode: the clip's layer (timeline times; alpha = fades, opacity, key, crop, masks) is placed on a frame-sized transparent canvas,
-            // mixed with the composite below over the clip's frames only (lut2 = Blend.Expr, the preview shader's formula) and alpha-mixed over
-            // it — b + (B(t, b) − b)·α — then put back into the composite
+            // mixed with the composite below over the clip's frames only (Blend.Filter = lut2 or joint geq, the preview shader's formula) and
+            // alpha-mixed over it — b + (B(t, b) − b)·α — then put back into the composite
             void BlendInto(string bse, string top, string x, string y, Clip c, string next)
             {
                 int k0 = (int)Math.Round(c.Start * TimeUtil.Fps), k1 = Math.Max(k0 + 1, (int)Math.Round(c.End * TimeUtil.Fps));
-                string b = $"bm{bmn++}", e = Blend.Expr(c.Blend);
+                string b = $"bm{bmn++}";
                 sb.AppendLine($"color=c=black@0:s={W}x{H}:r={fps}:d={F((k1 - k0 + 1) / TimeUtil.Fps)},format=rgba,trim=end_frame={k1 - k0},setpts=PTS+round({F(c.Start)}/TB)[{b}c]");
                 // (overlay on a transparent canvas leaves premultiplied colour: un-premultiply, as the layer path does)
                 sb.AppendLine($"[{b}c][{top}]overlay=x='{x}':y='{y}':format=rgb:eof_action=pass,format=gbrap,unpremultiply=inplace=1,setpts=PTS-STARTPTS,split[{b}t][{b}u]");
@@ -487,7 +487,7 @@ public static class Exporter
                     if (k0 > 0) sb.AppendLine($"[{b}m]trim=end_frame={k0},setpts=PTS-STARTPTS[{b}s1]"); else sb.AppendLine($"[{b}m]nullsink");
                     sb.AppendLine($"[{b}p]trim=start_frame={k0}:end_frame={k1},setpts=PTS-STARTPTS,format=gbrap,split[{b}g0][{b}h]");
                     sb.AppendLine($"[{b}g0]premultiply=inplace=1,format=gbrp[{b}g]");
-                    sb.AppendLine($"[{b}tg][{b}g]lut2=c0='{e}':c1='{e}':c2='{e}'[{b}x]");
+                    sb.AppendLine(Blend.Filter(c.Blend, $"{b}tg", $"{b}g", $"{b}x"));
                     sb.AppendLine($"[{b}x][{b}a]alphamerge[{b}xa]");
                     sb.AppendLine($"[{b}h][{b}xa]overlay=format=gbrp,format={PA}[{b}s2]");
                     sb.AppendLine($"[{b}n]trim=start_frame={k1},setpts=PTS-STARTPTS[{b}s3]");
@@ -496,7 +496,7 @@ public static class Exporter
                 }
                 sb.AppendLine($"[{bse}]split[{b}m][{b}p]");
                 sb.AppendLine($"[{b}p]trim=start_frame={k0}:end_frame={k1},setpts=PTS-STARTPTS,format=gbrp,split[{b}g][{b}h]");
-                sb.AppendLine($"[{b}tg][{b}g]lut2=c0='{e}':c1='{e}':c2='{e}'[{b}x]");
+                sb.AppendLine(Blend.Filter(c.Blend, $"{b}tg", $"{b}g", $"{b}x"));
                 sb.AppendLine($"[{b}x][{b}a]alphamerge[{b}xa]");
                 // the blended frames, led by transparent padding up to the clip's first frame: the composite's overlay below gets a frame for
                 // every time straight away, so neither branch of the split waits (re-attaching a trimmed part held every earlier frame in memory)

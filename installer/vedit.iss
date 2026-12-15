@@ -1,0 +1,54 @@
+; Inno Setup script skeleton for VEdiT.
+; 1. Run ../publish/publish.ps1
+; 2. Install Inno Setup 6
+; 3. Open this file and compile (adjust Source paths if needed)
+; 4. Sign Setup.exe with your Authenticode certificate
+
+#define MyAppName "VEdiT"
+#define MyAppExe "CutPro.exe"
+#define MyAppVersion "1.0.0"
+#define PublishDir "..\artifacts\publish\win-x64"
+
+[Setup]
+AppId={{A7C3E9F1-4B2D-4E8A-9C1F-6D5E8B0A2F31}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher=VEdiT
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+LicenseFile=..\LICENSE
+InfoBeforeFile=..\NOTICE
+OutputDir=..\artifacts\installer
+OutputBaseFilename=VEdiT-Setup-{#MyAppVersion}
+Compression=lzma2
+SolidCompression=yes
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=lowest
+WizardStyle=modern
+; Uncomment after you have a code-signing certificate:
+; SignTool=signtool
+; SignedUninstaller=yes
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional icons:"
+
+[Files]
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Do not silently merge GPL ffmpeg into this tree without legal review — see FFMPEG.txt in the publish output.
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\.cutpro"; ValueType: string; ValueData: "VEdiT.Project"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\VEdiT.Project"; ValueType: string; ValueData: "VEdiT Project"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\VEdiT.Project\DefaultIcon"; ValueType: string; ValueData: "{app}\{#MyAppExe},0"
+Root: HKCU; Subkey: "Software\Classes\VEdiT.Project\shell\open\command"; ValueType: string; ValueData: """{app}\{#MyAppExe}"" ""%1"""
+
+[Run]
+Filename: "{app}\{#MyAppExe}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent

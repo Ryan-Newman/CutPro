@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy — VEdiT</title>
+  <meta name="description" content="Privacy policy for the VEdiT desktop app and website." />
+  <link rel="icon" href="assets/vedit.ico" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand-mark" href="index.html" aria-label="VEdiT home">
+      <img src="assets/vedit.ico" width="28" height="28" alt="" />
+      <span>VEdiT</span>
+    </a>
+    <nav aria-label="Primary">
+      <a href="index.html#features">Features</a>
+      <a href="license.html">License</a>
+      <a href="notices.html">Notices</a>
+    </nav>
+    <a class="btn btn-sm" href="index.html#download">Download</a>
+  </header>
+  <main id="main" class="section legal">
+    <header class="section-head">
+      <h1>Privacy</h1>
+      <p>Last updated: 14 December 2026. This policy covers the VEdiT Windows app and this marketing site.</p>
+    </header>
+    <article class="prose">
+      <h2>Summary</h2>
+      <p>VEdiT is a local desktop editor. Editing, preview, and export happen on your PC. We do not operate a cloud that receives your media by default.</p>
+
+      <h2>Data on your computer</h2>
+      <ul>
+        <li><strong>Projects and settings</strong> — under your Documents / AppData folders (paths historically named CutPro).</li>
+        <li><strong>Crash logs</strong> — written locally to help diagnose failures; they are not uploaded unless you choose to send them manually.</li>
+        <li><strong>Media cache and textures</strong> — generated under LocalAppData for performance.</li>
+        <li><strong>Optional AI models</strong> — downloaded from public hosts (for example Hugging Face) only after you consent in the app. Model files stay on your machine.</li>
+        <li><strong>Publish accounts</strong> — if you use Publish, OAuth tokens are stored locally. Do not embed live API client secrets in public builds; prefer export-only until a hosted OAuth backend exists.</li>
+      </ul>
+
+      <h2>What we do not collect by default</h2>
+      <p>The app does not phone home with your footage, transcripts, or project files. Optional features that contact the network (model download, Publish APIs, opening this website) do so only when you trigger them.</p>
+
+      <h2>This website</h2>
+      <p>A static host may log standard HTTP access (IP, user agent, path). If you replace donation or email links with a payment processor, that processor’s privacy policy also applies to payments.</p>
+
+      <h2>Microphone and camera</h2>
+      <p>Screen, webcam, and voice-over capture use Windows permissions. Recordings are saved where you choose on disk; they are not uploaded by VEdiT unless you publish them yourself.</p>
+
+      <h2>Contact</h2>
+      <p>Questions: <a href="mailto:hello@example.com">hello@example.com</a> (replace before going live).</p>
+      <p><a href="index.html">← Back to VEdiT</a></p>
+    </article>
+  </main>
+  <footer class="foot">
+    <div><strong>VEdiT</strong> <span>Free · donation-supported</span></div>
+    <div class="foot-links">
+      <a href="license.html">License</a>
+      <a href="notices.html">Notices</a>
+      <a href="index.html#donate">Donate</a>
+    </div>
+  </footer>
+</body>
+</html>

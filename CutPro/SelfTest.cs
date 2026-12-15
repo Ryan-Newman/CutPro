@@ -273,6 +273,14 @@ public static class SelfTest
         es.AddFrameHold(sv, 0);
         Check("Add Frame Hold at the clip's start freezes the whole clip (no cut)", es.Clips.Count == 2 && es.Clips.First(c => c.Kind == ClipKind.Video).Hold && TimeMap.Label(es.Clips.First(c => c.Kind == ClipKind.Video)).Contains("hold"));
 
+        Check("Darker Color / Hue mix the whole RGB triple",
+              Blend.Modes.Length == 26 && Blend.Joint(BlendMode.Hue) && !Blend.Joint(BlendMode.Screen)
+              && Blend.MixRgb(BlendMode.DarkerColor, 255, 0, 0, 0, 255, 0) == (255, 0, 0)
+              && Blend.MixRgb(BlendMode.LighterColor, 255, 0, 0, 0, 255, 0) == (0, 255, 0)
+              && Blend.MixRgb(BlendMode.Hue, 255, 0, 0, 0, 0, 255).b < 40 && Blend.MixRgb(BlendMode.Hue, 255, 0, 0, 0, 0, 255).r > 50);
+        bool hueOk = Blend.Shader(BlendMode.Hue) != null, satOk = Blend.Shader(BlendMode.Saturation) != null, colOk = Blend.Shader(BlendMode.Color) != null;
+        Check("Hue / Saturation / Color shaders compile" + (Blend.CompileError != null ? ": " + Blend.CompileError : ""), hueOk && satOk && colOk);
+
         // blend mode / key / crop / flip ride along with the clip: razor cut, undo, project file (preview / export checks are in --compositetest)
         var ek = new Editor(); ek.Media.Add(sm);
         ek.AddMedia(sm, 1, 0);
@@ -363,6 +371,7 @@ public static class SelfTest
             var lv = liveM.Live();
             Check($"live LUFS M/S/I of −23 dBFS 1 kHz: M {lv.Momentary:0.00} S {lv.ShortTerm:0.00} I {lv.Integrated:0.00}",
                   Math.Abs(lv.Momentary + 23) <= 0.25 && Math.Abs(lv.ShortTerm + 23) <= 0.25 && Math.Abs(lv.Integrated + 23) <= 0.25);
+            Check($"live LRA of −23 dBFS 1 kHz: {lv.Range:0.00} LU", double.IsFinite(lv.Range) && Math.Abs(lv.Range) <= 0.3);
         }
         {
             string? filmWhy = TransTest.FilmLookProbe();
@@ -374,6 +383,7 @@ public static class SelfTest
               ng.Contains("concat=n=") && ng.Contains("unsharp=") && ng.Contains("lutrgb=r=0:g=0:b=0") && ng.Contains("perspective=") && ngTemps.Any(t => t.Contains("cutpro_tmask_")));
         Check("VHS / glitch look graphs", Looks.Graph(new LookFx { Vhs = 60 }, 720).Contains("geq=lum=") && Looks.Graph(new LookFx { Glitch = 50 }, 720).Contains("rgbashift="));
         Check("product name is VEdiT", AppInfo.Name == "VEdiT");
+        Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license"));
         var glass = ThemeManager.All.First(t => t.Name == "Frosted Glass");
         Check("Frosted Glass is Apple-style light glass over sky", !glass.Dark && glass.P["Surf.Win"] == "img:sky" && glass.Radius >= 20);
         Check("theme animations off by default", !new AppSettings().ThemeEffects);

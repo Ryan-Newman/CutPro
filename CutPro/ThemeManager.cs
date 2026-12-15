@@ -190,18 +190,19 @@ public static class ThemeManager
         ["Glass.Tint"] = "#D9202328", ["Glass.Footer"] = "#33000000", ["Glass.Edge"] = "v:#B3F2D27A>#33000000", ["Glass.Sheen"] = "v:#26FFFFFF>#00FFFFFF", ["Scrim"] = "#66000000",
     });
 
-    // ---- Nature: moss, tree bark, fallen leaves, rich soil, grass, sand, a stream ----
-    static readonly Dictionary<string, string> NatureP = Merge(MaterialBase("#3E8E2A", "#A8E06C"), new()
+    // ---- Nature: assignable CC0 landscape photos (see NatureScenes) with a dark veil for text readability ----
+    static readonly Dictionary<string, string> NatureP = Merge(MaterialBase("#3F5C24", "#8EAA4A"), new()
     {
-        ["Win.Bg"] = "#0B130B", ["Surf.Win"] = "tex:forest",
+        ["Win.Bg"] = "#0B130B", ["Surf.Win"] = "img:forest",
         ["Surf.Title"] = "tex:moss", ["Surf.Activity"] = "tex:bark", ["Surf.Side"] = "tex:leaves", ["Surf.Editor"] = "tex:dirt",
-        ["Surf.Panel"] = "tex:grass", ["Surf.Insp"] = "tex:sand", ["Surf.Status"] = "tex:water",
-        ["Card.Edge"] = "v:#40FFFFFF>#14FFFFFF>#59000000", ["Card.Sheen"] = "r:#00000000>#00000000>#47000000",
-        ["Fg"] = "#F3F5EC", ["Fg.Dim"] = "#BFC8B0", ["Header.Fg"] = "#E2EAD2", ["Input.Bg"] = "#73000000",
-        ["Popup.Bg"] = "#F21A2416", ["Popup.Border"] = "#4DA8E06C", ["StatusBar.Bg"] = "#125466",
-        ["Tl.Bg"] = "#33000000", ["Tl.LaneV"] = "#26000000", ["Tl.LaneA"] = "#1F001A10", ["Tl.Ruler"] = "#40000000", ["Tl.Header"] = "#33000000",
+        ["Surf.Panel"] = "tex:grass", ["Surf.Insp"] = "tex:sand", ["Surf.Status"] = "img:water",
+        ["Card.Edge"] = "v:#40FFFFFF>#14FFFFFF>#59000000", ["Card.Sheen"] = "v:#66000000>#99000000",
+        ["Fg"] = "#F5F7F0", ["Fg.Dim"] = "#C5CEB8", ["Header.Fg"] = "#EEF2E4", ["Input.Bg"] = "#B3000000",
+        ["Popup.Bg"] = "#F2141C12", ["Popup.Border"] = "#4D8EAA4A", ["StatusBar.Bg"] = "#125466",
+        ["Button.Bg"] = "#59000000", ["Selected"] = "#733F5C24",
+        ["Tl.Bg"] = "#59000000", ["Tl.LaneV"] = "#33000000", ["Tl.LaneA"] = "#2E001A10", ["Tl.Ruler"] = "#59000000", ["Tl.Header"] = "#4D000000",
         ["Tl.RulerText"] = "#D8E6C6", ["Tl.HeaderText"] = "#F3F5EC",
-        ["Glass.Tint"] = "#D9172014", ["Glass.Footer"] = "#33000000", ["Glass.Edge"] = "v:#59A8E06C>#1AFFFFFF", ["Glass.Sheen"] = "v:#1AFFFFFF>#00FFFFFF", ["Scrim"] = "#66000000",
+        ["Glass.Tint"] = "#E0101810", ["Glass.Footer"] = "#66000000", ["Glass.Edge"] = "v:#598EAA4A>#1AFFFFFF", ["Glass.Sheen"] = "v:#1AFFFFFF>#00FFFFFF", ["Scrim"] = "#88000000",
     });
 
     public static readonly EditorTheme[] All =
@@ -219,9 +220,10 @@ public static class ThemeManager
         new() { Name = "Metals", Dark = true, P = MetalP, Radius = 6, Gap = 7, Edge = 1.6, Shadow = 12, LightCards = new() { "Title", "Side", "Panel", "Status" },
                 OnLight = Ink("#1F1A10", "#4F4636", "#A87410"),
                 Description = "Brushed gold, bronze, silver, platinum and copper with anisotropic grain" },
-        new() { Name = "Nature", Dark = true, P = NatureP, Radius = 16, Gap = 9, Edge = 1, Shadow = 14, LightCards = new() { "Insp" },
-                OnLight = Ink("#2A2114", "#5E5240", "#3E8E2A"),
-                Description = "Photographed moss, bark, leaves, soil, grass, sand and water" },
+        new() { Name = "Nature", Dark = true, P = NatureP, Radius = 16, Gap = 9, Edge = 1, Shadow = 14, LightCards = new() { },
+                Description = "CC0 landscape photos (beach, jungle, mountain…) — View ▸ Nature Backgrounds…" },
+        new() { Name = "Custom", Dark = true, P = NatureP, Radius = 14, Gap = 9, Edge = 1, Shadow = 14, LightCards = new() { },
+                Description = "Your mix: chrome, accents, and panels — View ▸ Customize Theme…" },
     };
 
     /// <summary>A card's own palette (local resources) — dark ink on light surfaces; null = the theme's main colours.</summary>
@@ -242,6 +244,8 @@ public static class ThemeManager
             res["B." + k] = MakeBrush(v);
             res["C." + k] = FirstColor(v);
         }
+        if (th.Name == "Nature") NatureScenes.ApplyToResources(res);       // user photo → panel map (+ readability veil)
+        if (th.Name == "Custom") CustomTheme.ApplyToResources(res);
         // panel shape: flat themes 0 → the classic edge-to-edge layout
         double g = th.Gap;
         res["Th.Radius"] = th.Radius; res["Th.CardEdge"] = th.Edge; res["Th.Shadow"] = th.Shadow;
@@ -330,6 +334,20 @@ public class AppSettings
     public string Language { get; set; } = "en";
     /// <summary>Larger interface text (accessibility): 1 = normal.</summary>
     public double TextScale { get; set; } = 1;
+    /// <summary>Nature theme: panel region → photo id (<see cref="NatureScenes"/>).</summary>
+    public Dictionary<string, string>? NatureSurfaces { get; set; }
+    /// <summary>Nature theme dark veil (80–220). Higher = easier text, less photo detail. 0 = use default 168.</summary>
+    public int NatureDim { get; set; }
+    /// <summary>First-run tutorial dismissed ("Do not show again").</summary>
+    public bool TutorialDone { get; set; }
+    /// <summary>Custom theme creator state (<see cref="CustomTheme"/>).</summary>
+    public CustomThemeState? CustomTheme { get; set; }
+    /// <summary>Colour working space: 0 = Rec.709 display, 1 = ACEScct filmic (<see cref="Aces"/>).</summary>
+    public int ColorSpace { get; set; }
+    /// <summary>Right side bar shows two panels side by side instead of tabs.</summary>
+    public bool SplitRight { get; set; }
+    /// <summary>Clip id → VST3 bundle path (placeholder until native hosting).</summary>
+    public Dictionary<string, string>? VstPlaceholders { get; set; }
 
     static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "settings.json");
     static AppSettings? current;

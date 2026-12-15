@@ -108,6 +108,7 @@ public static class Grade
     public static readonly string[] Looks =
     {
         "Teal & Orange", "Warm Film", "Golden Hour", "Cool Night", "Matte Cinema", "Vintage Fade", "Vivid Pop", "Bleach Bypass", "Black & White", "Sepia",
+        "ACES Cinema", "ACES Soft", "ACES Contrast",
     };
     public static bool IsCube(string? look) => look != null && look.EndsWith(".cube", StringComparison.OrdinalIgnoreCase);
 
@@ -116,13 +117,18 @@ public static class Grade
 
     /// <summary>A grade's identity (what the LUT depends on). Cheap enough per frame (no disk access); <see cref="Forget"/> after a .cube
     /// file changes on disk.</summary>
-    public static string Signature(ColorGrade g) => JsonSerializer.Serialize(g);
+    public static string Signature(ColorGrade g) => JsonSerializer.Serialize(g) + "|cs" + AppSettings.Current.ColorSpace;
     public static void Forget() { lock (cache) cache.Clear(); }
 
     /// <summary>The LUT of a grade, or null when its colours pass through (cached by signature).</summary>
     public static Lut? For(ColorGrade? g)
     {
-        if (g == null || g.ColorIdentity) return null;
+        if (g == null)
+        {
+            if (!Aces.FilmWorking) return null;
+            g = new ColorGrade();                                         // identity grade → ACEScct working remap
+        }
+        else if (g.ColorIdentity && !Aces.FilmWorking) return null;
         var sig = Signature(g);
         lock (cache)
         {
@@ -233,7 +239,7 @@ public static class Grade
             var (sr, sg, sb) = Secondary(hk, r, gg, b);
             r += (sr - r) * m; gg += (sg - gg) * m; b += (sb - b) * m;
         }
-        return (C01(r), C01(gg), C01(b));
+        return Aces.Working(C01(r), C01(gg), C01(b));
     }
 
     /// <summary>Hue (degrees), chroma and Rec. 709 luma of a colour (0…1).</summary>
@@ -330,6 +336,9 @@ public static class Grade
             case "Bleach Bypass": { var (a, c, d) = Mix(0.45, r, g, b); return (C01(S(S(a))), C01(S(S(c))), C01(S(S(d)))); }
             case "Black & White": { double y = S(L); return (y, y, y); }
             case "Sepia": { double y = L; return (C01(y * 1.07 + 0.05), C01(y * 0.90 + 0.04), C01(y * 0.68 + 0.02)); }
+            case "ACES Cinema": return Aces.Look(r, g, b, 1.05, 0.96, 0.08);
+            case "ACES Soft": return Aces.Look(r, g, b, 0.92, 1.05, -0.04);
+            case "ACES Contrast": return Aces.Look(r, g, b, 1.18, 0.90, 0.12);
             default: return (r, g, b);
         }
     }

@@ -12,6 +12,11 @@ public sealed class LibItem
     public string? TransKind;
     public double Dur = 1;
     public SfxKind Sfx;
+    /// <summary>Optional second sound layered under the primary (multi-layer packs).</summary>
+    public SfxKind SfxB;
+    /// <summary>Optional second visual engine applied after the primary (e.g. flash under a wipe).</summary>
+    public string? TransKindB;
+    public double DurB;
     public string? Graphic;
     public LookFx? Look;
     public string? Preset;
@@ -104,6 +109,30 @@ public static class Library
         list.Add(Tr("Morph Cut · Soft", "Dissolve", "Morph Cut", 1.2, SfxKind.WhooshAir, "A zoom-match dissolve"));
         list.Add(Tr("Bible Page · Soft", "Gospel", "Bible Page Turn", 1.1, SfxKind.Paper, "Scripture page turn with paper"));
 
+        // Multi-layer packs: primary visual + stacked SFX (and sometimes a second flash/dip layer on the cut).
+        void Layer(string name, string cat, string kind, double dur, SfxKind a, SfxKind b, string help, string? kindB = null, double durB = 0) =>
+            list.Add(new()
+            {
+                Id = Id("t"), Name = name, Category = cat, Kind = LibKind.Transition, TransKind = kind, Dur = dur,
+                Sfx = a, SfxB = b, TransKindB = kindB, DurB = durB > 0 ? durB : dur * 0.55,
+                Help = help + " — multi-layer (right-click to swap sounds)"
+            });
+        Layer("Flash Zoom Smash", "Multi-layer", "Zoom Punch", 0.5, SfxKind.Punch, SfxKind.Flash,
+            "Smash zoom with a punch and camera flash", "Dip to White", 0.28);
+        Layer("Whip + Boom", "Multi-layer", "Push Left", 0.4, SfxKind.Whoosh, SfxKind.Boom, "Whip pan with a low boom");
+        Layer("Glitch Hit Stack", "Multi-layer", "Block Glitch", 0.45, SfxKind.Glitch, SfxKind.Hit, "Block glitch with a hard hit");
+        Layer("Light Leak Choir", "Multi-layer", "Light Leak", 1.0, SfxKind.WhooshAir, SfxKind.Choir, "Gold leak with a soft choir pad");
+        Layer("Page + Chime", "Multi-layer", "Bible Page Turn", 1.1, SfxKind.Paper, SfxKind.Chime, "Scripture page with a chime");
+        Layer("Film Burn Sparkle", "Multi-layer", "Film Burn", 0.7, SfxKind.Scratch, SfxKind.Sparkle, "Warm burn with sparkle");
+        Layer("Cube Spin Riser", "Multi-layer", "Cube Spin", 0.95, SfxKind.Whoosh, SfxKind.Riser, "Cube turn with a rising tone");
+        Layer("Heart Iris Soft", "Multi-layer", "Heart Iris", 0.85, SfxKind.WhooshAir, SfxKind.SoftPad, "Heart open with a soft pad");
+        Layer("Radial + Sub", "Multi-layer", "Radial Wipe", 0.8, SfxKind.Whoosh, SfxKind.SubDrop, "Radial wipe with a sub drop");
+        Layer("Doorway Flash", "Multi-layer", "Doorway", 0.7, SfxKind.Whoosh, SfxKind.Flash, "Doorway open through white", "Dip to White", 0.3);
+        Layer("Fan Wipe Cymbal", "Multi-layer", "Fan Wipe", 0.75, SfxKind.Swipe, SfxKind.Cymbal, "Fan wipe with a cymbal");
+        Layer("Pixel Dissolve Reverse", "Multi-layer", "Pixel Wipe", 0.6, SfxKind.Glitch, SfxKind.ReverseWhoosh, "Pixel wipe with a reverse whoosh");
+        Layer("Cross Burst Hit", "Multi-layer", "Cross Burst", 0.55, SfxKind.Hit, SfxKind.Sparkle, "Star burst cut with sparkle");
+        Layer("Spin Away Boom", "Multi-layer", "Spin Away", 0.5, SfxKind.Whoosh, SfxKind.Boom, "Spin off with a boom");
+
         // Sonduck-style pack: every engine at four edit lengths, each with a sound (preview = export — the WAV is a real clip).
         foreach (var d in Transitions.VideoDefs)
             foreach (var (tag, dur) in new[] { ("Snap", 0.16), ("Beat", 0.33), ("Trailer", 0.6), ("Epic", 1.05) })
@@ -114,9 +143,12 @@ public static class Library
                     $"{d.Help} — {tag.ToLowerInvariant()} ({dur:0.##} s), with a built-in sound effect"));
             }
 
-        foreach (var (name, kind) in new[] { ("Whoosh", SfxKind.Whoosh), ("Air whoosh", SfxKind.WhooshAir), ("Hit", SfxKind.Hit),
+        foreach (var (name, kind) in new[] {
+                 ("Whoosh", SfxKind.Whoosh), ("Air whoosh", SfxKind.WhooshAir), ("Swipe", SfxKind.Swipe), ("Hit", SfxKind.Hit),
                  ("Punch", SfxKind.Punch), ("Flash", SfxKind.Flash), ("Riser", SfxKind.Riser), ("Glitch", SfxKind.Glitch),
-                 ("Boom", SfxKind.Boom), ("Tape rip", SfxKind.Tape), ("Paper", SfxKind.Paper), ("Scratch", SfxKind.Scratch), ("Click", SfxKind.Click) })
+                 ("Boom", SfxKind.Boom), ("Tape rip", SfxKind.Tape), ("Paper", SfxKind.Paper), ("Scratch", SfxKind.Scratch), ("Click", SfxKind.Click),
+                 ("Chime", SfxKind.Chime), ("Choir", SfxKind.Choir), ("Reverse", SfxKind.Reverse), ("Reverse whoosh", SfxKind.ReverseWhoosh),
+                 ("Sub drop", SfxKind.SubDrop), ("Cymbal", SfxKind.Cymbal), ("Soft pad", SfxKind.SoftPad), ("Sparkle", SfxKind.Sparkle) })
             foreach (var dur in new[] { 0.15, 0.25, 0.5, 1.0, 1.5 })
                 list.Add(new() { Id = Id("s"), Name = $"{name} {dur:0.##}s", Category = "Sound effects", Kind = LibKind.Sound, Sfx = kind, Dur = dur,
                                  Help = $"Drop a {name.ToLowerInvariant()} at the playhead ({dur:0.##} s)" });
@@ -153,10 +185,18 @@ public static class Library
         "Page Peel" or "Bible Page Turn" => SfxKind.Paper,
         "Film Dissolve" or "Film Burn" => SfxKind.Scratch,
         "Light Leak" => SfxKind.WhooshAir,
-        "Block Glitch" => SfxKind.Glitch,
-        "Shake Cut" => SfxKind.Hit,
+        "Block Glitch" or "Pixel Wipe" => SfxKind.Glitch,
+        "Shake Cut" or "Cross Burst" => SfxKind.Hit,
+        "Radial Wipe" or "Fan Wipe" or "Doorway" => SfxKind.Whoosh,
         _ => SfxKind.None
     };
+
+    /// <summary>Places primary + optional secondary SFX covering the window.</summary>
+    public static void PlaceSfxStack(Editor ed, LibItem item, double start, double dur)
+    {
+        PlaceSfx(ed, item.Sfx, start, dur);
+        if (item.SfxB != SfxKind.None) PlaceSfx(ed, item.SfxB, start, Math.Max(0.08, dur * 0.85));
+    }
 
     /// <summary>Places the sound on a free audio track covering [start, start+dur]. Call after the picture transition is on.</summary>
     public static Clip? PlaceSfx(Editor ed, SfxKind kind, double start, double dur)

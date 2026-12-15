@@ -25,7 +25,34 @@ public static class Gospel
         new("Isaiah 40:31", "They that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles."),
         new("Genesis 1:1", "In the beginning God created the heaven and the earth."),
         new("2 Timothy 3:16", "All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness."),
+        new("Proverbs 3:5", "Trust in the Lord with all thine heart; and lean not unto thine own understanding."),
+        new("Joshua 1:9", "Be strong and of a good courage; be not afraid, neither be thou dismayed: for the Lord thy God is with thee whithersoever thou goest."),
+        new("Psalm 46:10", "Be still, and know that I am God: I will be exalted among the heathen, I will be exalted in the earth."),
+        new("Matthew 5:16", "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."),
+        new("Galatians 5:22", "But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith."),
+        new("Hebrews 11:1", "Now faith is the substance of things hoped for, the evidence of things not seen."),
+        new("1 Corinthians 13:4", "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up."),
+        new("Psalm 119:105", "Thy word is a lamp unto my feet, and a light unto my path."),
+        new("Jeremiah 29:11", "For I know the thoughts that I think toward you, saith the Lord, thoughts of peace, and not of evil, to give you an expected end."),
+        new("Colossians 3:23", "And whatsoever ye do, do it heartily, as to the Lord, and not unto men."),
+        new("1 John 4:19", "We love him, because he first loved us."),
+        new("Psalm 27:1", "The Lord is my light and my salvation; whom shall I fear? the Lord is the strength of my life; of whom shall I be afraid?"),
+        new("Isaiah 41:10", "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee."),
+        new("Matthew 6:33", "But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you."),
+        new("Acts 1:8", "But ye shall receive power, after that the Holy Ghost is come upon you: and ye shall be witnesses unto me."),
+        new("Revelation 21:4", "And God shall wipe away all tears from their eyes; and there shall be no more death, neither sorrow, nor crying, neither shall there be any more pain."),
+        new("Luke 6:31", "And as ye would that men should do to you, do ye also to them likewise."),
+        new("James 1:17", "Every good gift and every perfect gift is from above, and cometh down from the Father of lights."),
+        new("Psalm 100:1", "Make a joyful noise unto the Lord, all ye lands."),
     };
+
+    /// <summary>Today's verse (stable for the calendar day in local time) — for the status-bar scripture strip.</summary>
+    public static Verse Daily(DateTime? day = null)
+    {
+        var d = day ?? DateTime.Today;
+        int i = Math.Abs(HashCode.Combine(d.Year, d.Month, d.Day)) % Verses.Length;
+        return Verses[i];
+    }
 
     public static Verse Of(string reference) => Verses.FirstOrDefault(v => v.Ref.Equals(reference, StringComparison.OrdinalIgnoreCase), Verses[0]);
 
