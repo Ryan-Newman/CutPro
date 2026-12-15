@@ -157,23 +157,15 @@ a:hover { color: #f0d08a; }
 }
 
 .brand {
-  margin: 0 0 0.85rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(3.8rem, 10vw, 7rem);
-  letter-spacing: -0.03em;
-  line-height: 0.92;
-  color: #fff;
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55);
+  margin: 0 0 1rem;
+  line-height: 0;
 }
-.brand::after {
-  content: "";
-  display: inline-block;
-  width: 0.55em;
-  height: 0.08em;
-  margin-left: 0.12em;
-  vertical-align: 0.22em;
-  background: var(--gold);
+.brand-wordmark {
+  display: block;
+  width: min(34rem, 88vw);
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 .hero h1 {

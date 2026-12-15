@@ -4,7 +4,7 @@ namespace CutPro;
 /// so existing projects, settings and models keep working.</summary>
 public static class AppInfo
 {
-    public const string Name = "VEdiT";
+    public const string Name = "V-Edit";
     /// <summary>Marketing site root (Help menu / About). Point this at your hosted <c>website/</c> folder.</summary>
     public const string Website = "https://vedit.app";
     public const string PrivacyUrl = Website + "/privacy.html";

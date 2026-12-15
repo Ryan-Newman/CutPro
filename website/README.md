@@ -1,4 +1,4 @@
-# VEdiT website
+﻿# V-Edit website
 
 Static marketing site for the public donation-supported release.
 
@@ -24,7 +24,7 @@ A simple alternative: drag `index.html` into Edge/Chrome.
 - `privacy.html` — privacy policy
 - `notices.html` — third-party notices (mirrors root `NOTICE`)
 
-Help in the app opens these via `AppInfo.Website` (`https://vedit.app` by default — change before release if your host differs).
+Help in the app opens these via `AppInfo.Website` (`https://V-Edit.app` by default — change before release if your host differs).
 
 ## Before going live
 

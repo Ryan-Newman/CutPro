@@ -51,6 +51,7 @@ public partial class MainWindow
         if (forceView != null) ShowSideView(forceView);
         InitScopes();
         InitAmbience();
+        InitTimelineProps();
         UpdatePlayArt();
         InitThemeDrop();
         ThemeManager.Changed += () => { ApplyCards(); UpdatePlayArt(); amb?.Apply(ThemeManager.Current.Name, S.ThemeEffects); Tl.ReloadTheme(); Ph.InvalidateVisual(); Kfe.InvalidateVisual(); BuildInspector(); BuildThemeCards(); SyncThemeDrop(); UpdateStatus(); };

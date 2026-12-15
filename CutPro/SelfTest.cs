@@ -337,7 +337,7 @@ public static class SelfTest
               && Transitions.Get("Cube Spin").Fx == Transitions.Fx.Move && Transitions.Get("Page Peel").Fx == Transitions.Fx.Mask
               && Transitions.Get("Bible Page Turn").Fx == Transitions.Fx.Mask && Transitions.GroupOf(Transitions.Get("Bible Page Turn")) == "3D"
               && TransPresets.BuiltIns.Length >= 7 && Transitions.FilmShader() != null);
-        Check("VEdiT name and Gospel verses", AppInfo.Name == "VEdiT" && Gospel.Verses.Length >= 8 && Gospel.Of("John 3:16").Text.Contains("loved the world")
+        Check("V-Edit name and Gospel verses", AppInfo.Name == "V-Edit" && Gospel.Verses.Length >= 8 && Gospel.Of("John 3:16").Text.Contains("loved the world")
               && GraphicLibrary.BuiltIn.Count(t => t.Category == "Gospel") >= 4 && Shapes.Stickers.Any(s => s.name == "Cross")
               && Gospel.PageBitmap(64, 36, Gospel.Verses[0]).PixelWidth == 64);
         Check("Film Dissolve shader compiles" + (Transitions.FilmShaderError != null ? ": " + Transitions.FilmShaderError : ""), Transitions.FilmShader() != null);
@@ -382,7 +382,7 @@ public static class SelfTest
         Check("export graph: shape transition (alphamerge through a mask video), look effects, drop shadow, corner pin, audio effects file",
               ng.Contains("concat=n=") && ng.Contains("unsharp=") && ng.Contains("lutrgb=r=0:g=0:b=0") && ng.Contains("perspective=") && ngTemps.Any(t => t.Contains("cutpro_tmask_")));
         Check("VHS / glitch look graphs", Looks.Graph(new LookFx { Vhs = 60 }, 720).Contains("geq=lum=") && Looks.Graph(new LookFx { Glitch = 50 }, 720).Contains("rgbashift="));
-        Check("product name is VEdiT", AppInfo.Name == "VEdiT");
+        Check("product name is V-Edit", AppInfo.Name == "V-Edit");
         Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license"));
         var glass = ThemeManager.All.First(t => t.Name == "Frosted Glass");
         Check("Frosted Glass is Apple-style light glass over sky", !glass.Dark && glass.P["Surf.Win"] == "img:sky" && glass.Radius >= 20);

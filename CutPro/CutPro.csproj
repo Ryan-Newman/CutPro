@@ -18,6 +18,11 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <Resource Include="Assets/CutPro.ico" />
     <Resource Include="Assets/agtgm-qr.png" />
+    <Resource Include="Assets/Fonts/VEditSans.ttf" />
+    <Resource Include="Assets/Fonts/VEditDisplay-Regular.ttf" />
+    <Resource Include="Assets/Fonts/VEditDisplay-SemiBold.ttf" />
+    <Resource Include="Assets/Fonts/VEditDisplay-Bold.ttf" />
+    <Content Include="Assets/Fonts/OFL-PlayfairDisplay.txt" CopyToOutputDirectory="PreserveNewest" />
     <Resource Include="Assets/Textures/*.jpg" />
     <Resource Include="Assets/Textures/Scenes/*.jpg" />
   </ItemGroup>

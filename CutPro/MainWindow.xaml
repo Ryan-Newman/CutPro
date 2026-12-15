@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:CutPro"
-        Title="VEdiT" Icon="Assets/CutPro.ico" Width="1560" Height="940" MinWidth="1000" MinHeight="650"
+        Title="V-Edit" Icon="Assets/CutPro.ico" Width="1560" Height="940" MinWidth="1000" MinHeight="650"
         Background="{DynamicResource B.Surf.Win}" Foreground="{DynamicResource B.Fg}" FontFamily="Segoe UI" FontSize="12.5"
         AllowDrop="True" UseLayoutRounding="True"
         PreviewKeyDown="Window_PreviewKeyDown" PreviewKeyUp="Window_PreviewKeyUp" Closing="Window_Closing" StateChanged="Window_StateChanged">
@@ -29,7 +29,16 @@
             <Border Grid.ColumnSpan="3" BorderBrush="{DynamicResource B.Divider}" BorderThickness="0,0,0,1"/>
             <StackPanel x:Name="MenuBar" Orientation="Horizontal" VerticalAlignment="Stretch">
                 <Image x:Name="TitleLogo" Width="20" Height="20" Margin="10,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock Text="VEdiT" FontWeight="SemiBold" Foreground="{DynamicResource B.TitleBar.Fg}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Text="V-Edit" FontFamily="pack://application:,,,/Assets/Fonts/VEditSans.ttf#V-Edit Display" FontSize="15"
+                           VerticalAlignment="Center" Margin="0,0,10,0">
+                    <TextBlock.Foreground>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#FFF8E1A0" Offset="0"/>
+                            <GradientStop Color="#FFE0B84A" Offset="0.45"/>
+                            <GradientStop Color="#FFC9A227" Offset="1"/>
+                        </LinearGradientBrush>
+                    </TextBlock.Foreground>
+                </TextBlock>
                 <Button Style="{StaticResource MenuBtn}" Content="File" Tag="File" Click="Menu_Click"/>
                 <Button Style="{StaticResource MenuBtn}" Content="Edit" Tag="Edit" Click="Menu_Click"/>
                 <Button Style="{StaticResource MenuBtn}" Content="View" Tag="View" Click="Menu_Click"/>
@@ -44,7 +53,7 @@
             <Button x:Name="CommandCenterBtn" Grid.Column="1" Style="{StaticResource CommandCenter}" Width="440" Height="24" Click="CommandCenter_Click" ToolTip="Command Palette (Ctrl+Shift+P)">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="12" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="CommandCenterText" Text="VEdiT — Untitled"/>
+                    <TextBlock x:Name="CommandCenterText" Text="V-Edit — Untitled"/>
                 </StackPanel>
             </Button>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
@@ -204,15 +213,51 @@
                         </ListBox>
                     </DockPanel>
 
-                    <!-- LIBRARY (was Effects): cinematic transitions with sound, graphics, looks -->
+                    <!-- LIBRARY (MotionDuck-style pack browser): visual grid, icon filters, hover preview -->
                     <DockPanel x:Name="EffectsView" Visibility="Collapsed">
-                        <Grid DockPanel.Dock="Top" Height="35"><TextBlock Text="LIBRARY · MARKETPLACE" Style="{StaticResource PaneHeader}"/></Grid>
-                        <StackPanel DockPanel.Dock="Top" Margin="12,0,10,6">
-                            <TextBox x:Name="LibrarySearch" Margin="0,0,0,6" Padding="6,4" TextChanged="LibraryFilter_Changed" ToolTip="Search the library"/>
-                            <ComboBox x:Name="LibraryCat" Margin="0,0,0,4"/>
-                        </StackPanel>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="EffectsList" Margin="8,0,6,12"/>
+                        <Border x:Name="LibraryBanner" DockPanel.Dock="Top" Padding="12,10" Margin="0,0,0,0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#FF5B2A9E" Offset="0"/>
+                                    <GradientStop Color="#FF9B2D6E" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <DockPanel>
+                                <Border Width="28" Height="28" CornerRadius="14" Background="#33FFFFFF" Margin="0,0,10,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE8AB;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Effects Pack" FontWeight="SemiBold" FontSize="13" Foreground="White"/>
+                                    <TextBlock Text="by V-Edit" FontSize="10" Foreground="#CCFFFFFF" Margin="0,1,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <DockPanel DockPanel.Dock="Top" Margin="10,8,10,4" LastChildFill="True">
+                            <StackPanel x:Name="LibraryPackTabs" Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Border CornerRadius="14" BorderThickness="1" Padding="8,0" Height="28" VerticalAlignment="Center"
+                                    Background="{DynamicResource B.Input.Bg}" BorderBrush="{DynamicResource B.Border}">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Opacity="0.55"
+                                               VerticalAlignment="Center" Margin="0,0,6,0" DockPanel.Dock="Left"/>
+                                    <TextBox x:Name="LibrarySearch" BorderThickness="0" Background="Transparent" VerticalAlignment="Center"
+                                             Padding="0,2" TextChanged="LibraryFilter_Changed" ToolTip="Find items…"/>
+                                </DockPanel>
+                            </Border>
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="12,2,10,6">
+                            <TextBlock x:Name="LibraryCountLabel" VerticalAlignment="Center" FontSize="11" Opacity="0.75" DockPanel.Dock="Left" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="LibraryCat" Height="26" FontSize="11"/>
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="10,4,10,8">
+                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="12" Opacity="0.5"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Preview size"/>
+                            <Slider x:Name="LibraryZoom" Minimum="96" Maximum="200" Value="132" VerticalAlignment="Center"
+                                    TickFrequency="12" IsSnapToTickEnabled="False" ToolTip="Thumbnail size"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0">
+                            <StackPanel x:Name="EffectsList" Margin="6,0,4,8"/>
                         </ScrollViewer>
                     </DockPanel>
 

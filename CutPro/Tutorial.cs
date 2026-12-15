@@ -1,12 +1,17 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using ShapePath = System.Windows.Shapes.Path;
 
 namespace CutPro;
 
-/// <summary>First-run coach-mark tour of the editor and themes. Honours <see cref="AppSettings.TutorialDone"/>.</summary>
+/// <summary>
+/// First-run spotlight tour (Atlassian Spotlight / coach-mark style): short steps, cutout focus,
+/// compact card with progress, optional “Don’t show again”. Honours <see cref="AppSettings.TutorialDone"/>.
+/// </summary>
 public static class Tutorial
 {
     public static void MaybeStart(MainWindow win)
@@ -25,150 +30,275 @@ public static class Tutorial
 sealed class TutorialHost
 {
     readonly MainWindow win;
-    readonly Grid overlay;
+    readonly Canvas stage;
+    readonly ShapePath dimPath = new() { IsHitTestVisible = true };
+    readonly Border glow = new() { IsHitTestVisible = false, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2) };
     readonly Border card;
-    readonly TextBlock title, body;
-    readonly CheckBox skipChk;
-    readonly Button nextBtn;
+    readonly TextBlock stepLabel, title, body;
+    readonly StackPanel dots = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 14) };
+    readonly Button nextBtn, backBtn;
+    readonly TranslateTransform cardShift = new();
     int step;
+    Rect hole;
+    bool dismissForever;
 
+    // Keep it short: modern tours aim for ≤5 focused steps (Atlassian: ideally ≤3).
     static readonly (string Title, string Body, Func<MainWindow, FrameworkElement?>? Target)[] Steps =
     {
-        ("Welcome to VEdiT",
-         "A Premiere-style editor for gospel films, sermons, and Bible teaching. This short tour shows the desk — you can skip it anytime.",
+        ("Meet your desk",
+         "Import, preview, cut, and export — all on one screen. This takes under a minute.",
          null),
-        ("Project & media",
-         "Import footage with File ▸ Import Media (Ctrl+I). Clips land in the Project panel on the left. Drag them onto the timeline below.",
+        ("Bring in your media",
+         "Import with Ctrl+I. Clips land here; drag them onto the timeline below.",
          w => w.SideCard),
-        ("Program monitor",
-         "The centre monitor is your picture. Space plays and pauses. J / K / L shuttle. The Source tab (Effect Controls area) opens a clip for Insert / Overwrite.",
+        ("Watch and cut",
+         "Space plays. J / K / L shuttle. Select (V) and Razor (C) live on the timeline.",
          w => w.EditorCard),
-        ("Timeline",
-         "Edit on the timeline: razor (C), select (V), ripple / roll tools in the Trim menu. Snap with S. Markers with M.",
+        ("Shape the cut",
+         "Edit on the timeline. Click the Properties chip for a quick edit of the selected clip.",
          w => w.PanelCard),
-        ("Themes & Nature photos",
-         "View ▸ Color Theme picks Dark, Glass, Stone, Metals, or Nature. On Nature, View ▸ Nature Backgrounds… assigns beach, jungle, mountain photos to each panel.",
+        ("Make it yours",
+         "Theme menu (top right) restyles the desk. Library previews effects on your selected clip. Help → Tutorial reopens this anytime.",
          w => w.StatusCard),
-        ("Customize Theme",
-         "View ▸ Customize Theme… mixes control chrome (Glass / Stone / Metals / Nature) with any panel photo — including images you upload.",
-         null),
-        ("Today's verse",
-         "A daily Bible verse sits in the status bar (centre). Click it for the full text. Gospel graphics and Bible Page Turn live in Titles ▸ Graphics.",
-         w => w.StatusCard),
-        ("Library & export",
-         "The Library (side bar) has cinematic transitions with sound. Right-click a pack to swap its sound effect. Export with Ctrl+E. Help opens the website, license, and privacy pages.",
-         null),
-        ("You're ready",
-         "Check “Do not show again” if you do not want this tour next launch. You can reopen it anytime from Help ▸ Tutorial…",
-         null),
     };
 
     public TutorialHost(MainWindow win)
     {
         this.win = win;
-        overlay = new Grid { Background = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)) };
-        Panel.SetZIndex(overlay, 20000);
-        if (win.Content is Grid root) { Grid.SetRowSpan(overlay, 99); Grid.SetColumnSpan(overlay, 99); root.Children.Add(overlay); }
-        else if (win.Content is Panel p) p.Children.Add(overlay);
+        stage = new Canvas { Background = Brushes.Transparent, ClipToBounds = true };
+        Panel.SetZIndex(stage, 20000);
+        if (win.Content is Grid root) { Grid.SetRowSpan(stage, 99); Grid.SetColumnSpan(stage, 99); root.Children.Add(stage); }
+        else if (win.Content is Panel p) p.Children.Add(stage);
+
+        dimPath.Fill = new SolidColorBrush(Color.FromArgb(152, 8, 10, 14));
+        glow.BorderBrush = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255));
+        glow.Effect = new System.Windows.Media.Effects.DropShadowEffect
+        {
+            Color = Colors.White, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.55,
+        };
+        stage.Children.Add(dimPath);
+        stage.Children.Add(glow);
 
         card = new Border
         {
-            Width = 420, MaxWidth = 480, Padding = new Thickness(20), CornerRadius = new CornerRadius(12),
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            BorderThickness = new Thickness(1),
+            Width = 340, Padding = new Thickness(20, 18, 20, 16), CornerRadius = new CornerRadius(14),
+            BorderThickness = new Thickness(1), SnapsToDevicePixels = true,
+            RenderTransform = cardShift,
         };
         card.SetResourceReference(Border.BackgroundProperty, "B.Popup.Bg");
         card.SetResourceReference(Border.BorderBrushProperty, "B.Popup.Border");
-        card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 28, ShadowDepth = 6, Opacity = 0.45 };
+        card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 32, ShadowDepth = 8, Opacity = 0.38 };
 
-        title = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
-        body = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 20, Opacity = 0.92, Margin = new Thickness(0, 0, 0, 16) };
-        skipChk = new CheckBox { Content = "Do not show again", Margin = new Thickness(0, 0, 0, 12) };
+        stepLabel = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, Opacity = 0.55, Margin = new Thickness(0, 0, 0, 6) };
+        title = new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+        body = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 18, FontSize = 13, Opacity = 0.88, Margin = new Thickness(0, 0, 0, 4) };
 
-        var nav = new DockPanel();
-        nextBtn = new Button { Content = "Next", Padding = new Thickness(16, 7, 16, 7), FontWeight = FontWeights.SemiBold, MinWidth = 88 };
+        nextBtn = new Button
+        {
+            Content = "Next", Padding = new Thickness(18, 8, 18, 8), FontWeight = FontWeights.SemiBold,
+            MinWidth = 84, Cursor = Cursors.Hand,
+        };
         nextBtn.SetResourceReference(Button.BackgroundProperty, "B.Accent");
         nextBtn.SetResourceReference(Button.ForegroundProperty, "B.Accent.Fg");
         nextBtn.Click += (_, _) => Advance();
+
+        backBtn = new Button
+        {
+            Content = "Back", Padding = new Thickness(12, 8, 12, 8), MinWidth = 64, Opacity = 0.85,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
+        };
+        backBtn.Click += (_, _) => { if (step > 0) { step--; Paint(animate: true); } };
+
+        var skipLink = new Button
+        {
+            Content = "Skip", Padding = new Thickness(8, 8, 8, 8), Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0), Opacity = 0.55, Cursor = Cursors.Hand, FontSize = 12,
+        };
+        skipLink.Click += (_, _) => Finish(dismissForever);
+
+        var neverLink = new Button
+        {
+            Content = "Don’t show again", Padding = new Thickness(0, 0, 0, 0), Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0), Opacity = 0.5, Cursor = Cursors.Hand, FontSize = 11,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0),
+        };
+        neverLink.Click += (_, _) => Finish(true);
+
+        var nav = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
         DockPanel.SetDock(nextBtn, Dock.Right);
-        var back = new Button { Content = "Back", Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0), MinWidth = 72 };
-        back.Click += (_, _) => { if (step > 0) { step--; Paint(); } };
-        var skip = new Button { Content = "Skip tour", Padding = new Thickness(12, 7, 12, 7), Opacity = 0.85 };
-        skip.Click += (_, _) => Finish(saveSkip: skipChk.IsChecked == true);
-        DockPanel.SetDock(skip, Dock.Left);
-        nav.Children.Add(skip);
+        DockPanel.SetDock(skipLink, Dock.Left);
+        nav.Children.Add(skipLink);
         nav.Children.Add(nextBtn);
-        nav.Children.Add(back);
+        nav.Children.Add(backBtn);
 
         var stack = new StackPanel();
+        stack.Children.Add(stepLabel);
+        stack.Children.Add(dots);
         stack.Children.Add(title);
         stack.Children.Add(body);
-        stack.Children.Add(skipChk);
         stack.Children.Add(nav);
+        stack.Children.Add(neverLink);
         card.Child = stack;
-        overlay.Children.Add(card);
+        stage.Children.Add(card);
 
-        overlay.Opacity = 0;
-        overlay.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(280)));
-        Paint();
+        BuildDots();
+        stage.Focusable = true;
+        stage.PreviewKeyDown += Stage_KeyDown;
+        stage.SizeChanged += (_, _) => Paint(animate: false);
+        win.SizeChanged += OnWinSized;
+        win.LocationChanged += OnWinSized;
+
+        stage.Opacity = 0;
+        stage.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(260))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        });
+        stage.Loaded += (_, _) => { stage.Focus(); Paint(animate: false); };
+        if (stage.IsLoaded) { stage.Focus(); Paint(animate: false); }
     }
 
     public void Start() { }
 
-    void Paint()
+    void OnWinSized(object? s, EventArgs e) => Paint(animate: false);
+
+    void BuildDots()
     {
+        dots.Children.Clear();
+        for (int i = 0; i < Steps.Length; i++)
+        {
+            var d = new Ellipse
+            {
+                Width = 7, Height = 7, Margin = new Thickness(3, 0, 3, 0),
+                Fill = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
+            };
+            dots.Children.Add(d);
+        }
+    }
+
+    void Stage_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { Finish(dismissForever); e.Handled = true; }
+        else if (e.Key is Key.Right or Key.Enter or Key.Space) { Advance(); e.Handled = true; }
+        else if (e.Key == Key.Left && step > 0) { step--; Paint(animate: true); e.Handled = true; }
+    }
+
+    void Paint(bool animate)
+    {
+        double sw = Math.Max(1, stage.ActualWidth), sh = Math.Max(1, stage.ActualHeight);
         var s = Steps[step];
+        stepLabel.Text = $"{step + 1} of {Steps.Length}";
         title.Text = s.Title;
         body.Text = s.Body;
         bool last = step == Steps.Length - 1;
-        skipChk.Visibility = last ? Visibility.Visible : Visibility.Collapsed;
-        nextBtn.Content = last ? "Finish" : "Next";
+        nextBtn.Content = last ? "Done" : "Next";
+        backBtn.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        foreach (var child in overlay.Children.OfType<Rectangle>().ToList()) overlay.Children.Remove(child);
-        var target = s.Target?.Invoke(win);
-        if (target is { IsVisible: true, ActualWidth: > 20, ActualHeight: > 20 })
+        for (int i = 0; i < dots.Children.Count; i++)
+        {
+            if (dots.Children[i] is Ellipse el)
+                el.Fill = new SolidColorBrush(i == step ? Color.FromRgb(255, 255, 255) : Color.FromArgb(55, 255, 255, 255));
+        }
+
+        FrameworkElement? target = null;
+        try { target = s.Target?.Invoke(win); } catch { }
+        bool hasHole = target is { IsVisible: true, ActualWidth: > 24, ActualHeight: > 24 };
+        if (hasHole)
         {
             try
             {
-                var r = target.TransformToVisual(overlay).TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
-                var ring = new Rectangle
-                {
-                    Width = r.Width + 8, Height = r.Height + 8,
-                    Stroke = new SolidColorBrush(Color.FromRgb(168, 224, 108)), StrokeThickness = 2.5,
-                    RadiusX = 10, RadiusY = 10, IsHitTestVisible = false,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(r.Left - 4, r.Top - 4, 0, 0),
-                };
-                overlay.Children.Insert(0, ring);
-                bool high = r.Top > overlay.ActualHeight * 0.45;
-                card.VerticalAlignment = high ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-                card.Margin = new Thickness(0, high ? 48 : 0, 0, high ? 0 : 48);
+                hole = target!.TransformToVisual(stage).TransformBounds(new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+                hole.Inflate(6, 6);
+                hole = Rect.Intersect(hole, new Rect(8, 8, sw - 16, sh - 16));
+                if (hole.IsEmpty) hasHole = false;
             }
-            catch { card.VerticalAlignment = VerticalAlignment.Center; card.Margin = new Thickness(0); }
+            catch { hasHole = false; }
         }
-        else { card.VerticalAlignment = VerticalAlignment.Center; card.Margin = new Thickness(0); }
+
+        if (!hasHole)
+            hole = new Rect(sw / 2 - 1, sh / 2 - 1, 2, 2); // degenerate: full dim
+
+        // Spotlight cutout (dim everywhere except the hole)
+        var full = new RectangleGeometry(new Rect(0, 0, sw, sh));
+        Geometry cut = hasHole
+            ? new CombinedGeometry(GeometryCombineMode.Exclude, full, new RectangleGeometry(hole, 10, 10))
+            : full;
+        dimPath.Data = cut;
+        Canvas.SetLeft(dimPath, 0); Canvas.SetTop(dimPath, 0);
+
+        if (hasHole)
+        {
+            glow.Visibility = Visibility.Visible;
+            glow.Width = hole.Width; glow.Height = hole.Height;
+            Canvas.SetLeft(glow, hole.Left); Canvas.SetTop(glow, hole.Top);
+        }
+        else glow.Visibility = Visibility.Collapsed;
+
+        PlaceCard(sw, sh, hasHole, animate);
+    }
+
+    void PlaceCard(double sw, double sh, bool hasHole, bool animate)
+    {
+        card.Measure(new Size(340, sh));
+        double cw = 340, ch = Math.Max(160, card.DesiredSize.Height);
+        double x, y;
+        if (!hasHole)
+        {
+            x = (sw - cw) / 2; y = (sh - ch) / 2;
+        }
+        else
+        {
+            // Prefer below the hole; flip above if needed. Keep 16px margin.
+            bool below = hole.Bottom + 16 + ch < sh - 16;
+            x = Math.Clamp(hole.Left + hole.Width / 2 - cw / 2, 16, Math.Max(16, sw - cw - 16));
+            y = below ? hole.Bottom + 14 : Math.Max(16, hole.Top - ch - 14);
+            // If still overlaps badly (very tall hole), pin to opposite side of screen
+            if (hole.Height > sh * 0.55)
+            {
+                y = hole.Top > sh * 0.4 ? 24 : sh - ch - 24;
+                x = (sw - cw) / 2;
+            }
+        }
+
+        if (animate)
+        {
+            var ax = new DoubleAnimation(x, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            var ay = new DoubleAnimation(y, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            // Canvas position via Left/Top animations
+            card.BeginAnimation(Canvas.LeftProperty, ax);
+            card.BeginAnimation(Canvas.TopProperty, ay);
+            card.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(180)));
+        }
+        else
+        {
+            card.BeginAnimation(Canvas.LeftProperty, null);
+            card.BeginAnimation(Canvas.TopProperty, null);
+            Canvas.SetLeft(card, x); Canvas.SetTop(card, y);
+            card.Opacity = 1;
+        }
     }
 
     void Advance()
     {
-        if (step >= Steps.Length - 1) { Finish(saveSkip: skipChk.IsChecked == true); return; }
+        if (step >= Steps.Length - 1) { Finish(dismissForever); return; }
         step++;
-        Paint();
+        Paint(animate: true);
     }
 
     void Finish(bool saveSkip)
     {
-        if (saveSkip)
+        dismissForever = saveSkip || dismissForever;
+        if (dismissForever)
         {
             AppSettings.Current.TutorialDone = true;
             AppSettings.Save();
         }
+        win.SizeChanged -= OnWinSized;
+        win.LocationChanged -= OnWinSized;
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200));
         fade.Completed += (_, _) =>
         {
-            if (overlay.Parent is Panel p) p.Children.Remove(overlay);
+            if (stage.Parent is Panel p) p.Children.Remove(stage);
         };
-        overlay.BeginAnimation(UIElement.OpacityProperty, fade);
+        stage.BeginAnimation(UIElement.OpacityProperty, fade);
     }
 }

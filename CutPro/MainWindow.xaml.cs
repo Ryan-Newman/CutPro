@@ -135,6 +135,7 @@ public partial class MainWindow : Window
     void Play()
     {
         if (playing || ed.Clips.Count == 0) return;
+        StopProgramHover();                                                  // clear Effects-panel Program sample
         SrcPause();                                                          // (one monitor plays at a time)
         if (ed.Time >= ed.End - 0.01) ed.Time = 0;
         playRate = 1;

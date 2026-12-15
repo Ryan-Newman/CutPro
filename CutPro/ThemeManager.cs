@@ -340,6 +340,8 @@ public class AppSettings
     public int NatureDim { get; set; }
     /// <summary>First-run tutorial dismissed ("Do not show again").</summary>
     public bool TutorialDone { get; set; }
+    /// <summary>Starred library item ids (Effects pack favorites).</summary>
+    public List<string>? LibraryFavorites { get; set; }
     /// <summary>Custom theme creator state (<see cref="CustomTheme"/>).</summary>
     public CustomThemeState? CustomTheme { get; set; }
     /// <summary>Colour working space: 0 = Rec.709 display, 1 = ACEScct filmic (<see cref="Aces"/>).</summary>
