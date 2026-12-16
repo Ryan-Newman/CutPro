@@ -1,0 +1,16 @@
+﻿{
+    "product":  "V-Edit",
+    "version":  "1.0.0",
+    "channel":  "stable",
+    "updated":  "2026-12-15T23:20:00Z",
+    "installer":  "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.0.exe",
+    "sha256":  "c84b9d37d0d426b75b6561eda0f503115449987a13a2cb60fc72ceeefdca4a26",
+    "sizeBytes":  66101310,
+    "requirements":  [
+                         "Windows 10 or 11 (64-bit)",
+                         "ffmpeg + ffprobe 7 or newer on PATH (or next to the app)",
+                         "Disk space for media cache under LocalAppData"
+                     ],
+    "notes":  "Unsigned local build until Authenticode is configured. ffmpeg is not bundled."
+}
+

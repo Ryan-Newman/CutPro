@@ -179,16 +179,12 @@
       </header>
       <ol class="checklist">
         <li>
-          <strong>Self-contained Windows publish + installer scaffold</strong>
-          <span>Ready in-repo: <code>publish/publish.ps1</code> and <code>installer/vedit.iss</code> (Inno Setup). Compile and test on a clean PC.</span>
+          <strong>Self-contained Windows publish + installer</strong>
+          <span>Done in-repo: <code>publish/publish.ps1 -Installer -StageWebsite</code> + <code>installer/vedit.iss</code>. Smoke-test on a clean PC before calling it public.</span>
         </li>
         <li>
           <strong>ffmpeg packaging story</strong>
           <span>Documented as install-separately (<code>FFMPEG.txt</code> in publish output). Do not silently fold GPL ffmpeg into a closed binary without advice.</span>
-        </li>
-        <li>
-          <strong>Code signing</strong>
-          <span>Still needed: Authenticode certificate so SmartScreen does not scare first-run users.</span>
         </li>
         <li>
           <strong>License + third-party notices</strong>
@@ -196,7 +192,7 @@
         </li>
         <li>
           <strong>Privacy policy</strong>
-          <span>Done: <a href="privacy.html">privacy.html</a> (replace contact email before go-live).</span>
+          <span>Done: <a href="privacy.html">privacy.html</a>.</span>
         </li>
         <li>
           <strong>About / Help links in the app</strong>
@@ -204,7 +200,7 @@
         </li>
         <li>
           <strong>Donation processor</strong>
-          <span>Still needed: PayPal / Stripe / Ko-fi / Sponsors. Optional, never paywalled.</span>
+          <span>Done: PayPal donate (All Glory To God Ministries). Optional, never paywalled.</span>
         </li>
         <li>
           <strong>Publish feature decision</strong>
@@ -212,11 +208,15 @@
         </li>
         <li>
           <strong>Clean-machine smoke test</strong>
-          <span>Fresh Windows 10/11 VM: install, open, import, play, export, optional model download. SHA-256 on the download page.</span>
+          <span>Checklist in <code>installer/SMOKE.md</code>. SHA-256 lands in <code>release.json</code> after <code>publish.ps1 -StageWebsite</code>.</span>
         </li>
         <li>
           <strong>Host this website</strong>
-          <span>HTTPS, current installer link, version, changelog. Point <code>AppInfo.Website</code> at the live URL.</span>
+          <span>Still needed: HTTPS host for <code>website/</code> + staged Setup.exe. <code>AppInfo.Website</code> already points at <code>https://vedit.app</code>.</span>
+        </li>
+        <li>
+          <strong>Code signing</strong>
+          <span>Still needed: Authenticode so SmartScreen stays quiet on first run.</span>
         </li>
       </ol>
     </section>
@@ -224,13 +224,14 @@
     <section class="section section-alt" id="download">
       <header class="section-head">
         <h2>Download</h2>
-        <p>The public installer is not published yet. When it is, this button will point at the signed build.</p>
+        <p id="download-note">Windows installer for V-Edit. The button enables once <code>release.json</code> carries a SHA-256 from a staged build.</p>
       </header>
       <div class="download-panel">
         <div>
           <p class="dl-title">V-Edit for Windows</p>
-          <p class="dl-meta">Windows 10 / 11 · 64-bit · ffmpeg 7+ required · optional AI models on consent</p>
-          <a class="btn btn-disabled" href="#" aria-disabled="true">Installer coming soon</a>
+          <p class="dl-meta" id="download-meta">Windows 10 / 11 · 64-bit · ffmpeg 7+ required · optional AI models on consent</p>
+          <a class="btn btn-disabled" id="download-btn" href="#" aria-disabled="true">Installer pending build</a>
+          <p class="fine" id="download-sha" hidden></p>
         </div>
         <ul class="dl-reqs">
           <li>Windows 10 or 11 (64-bit)</li>
@@ -248,13 +249,13 @@
     <section class="section donate" id="donate">
       <header class="section-head">
         <h2>Donate if you choose</h2>
-        <p>V-Edit stays completely free. Donations fund signing certificates, hosting, and continued development for gospel and teaching workflows.</p>
+        <p>V-Edit stays completely free. Donations to All Glory To God Ministries fund signing certificates, hosting, and continued development for gospel and teaching workflows.</p>
       </header>
       <div class="cta">
-        <a class="btn btn-disabled" href="#" aria-disabled="true">Donation link coming soon</a>
-        <a class="btn btn-ghost" href="mailto:hello@example.com">Email the author</a>
+        <a class="btn" id="donate-btn" href="https://www.paypal.com/donate/?business=AllGloryToGod.Ministries%40Outlook.com&amp;no_recurring=0&amp;item_name=V-Edit%20%28All%20Glory%20To%20God%20Ministries%29&amp;currency_code=USD" rel="noopener noreferrer" target="_blank">Donate with PayPal</a>
+        <a class="btn btn-ghost" id="contact-mail" href="mailto:AllGloryToGod.Ministries@Outlook.com">AllGloryToGod.Ministries@Outlook.com</a>
       </div>
-      <p class="fine">Replace the email and donation URL before you go live. Donations are optional and do not unlock features.</p>
+      <p class="fine">Donations are optional and do not unlock features. PayPal opens in a new tab.</p>
     </section>
   </main>
 

@@ -1,25 +1,80 @@
 (() => {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;
+  if (!reduce) {
+    const nodes = document.querySelectorAll(
+      ".section-head, .feature-grid article, .upcoming > div, .checklist li, .download-panel, .gallery"
+    );
+    nodes.forEach((el) => el.classList.add("reveal"));
 
-  const nodes = document.querySelectorAll(
-    ".section-head, .feature-grid article, .upcoming > div, .checklist li, .download-panel, .gallery"
-  );
-  nodes.forEach((el) => el.classList.add("reveal"));
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-in");
+          io.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+    );
 
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-in");
-        io.unobserve(entry.target);
-      });
-    },
-    { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
-  );
+    nodes.forEach((el, i) => {
+      el.style.transitionDelay = `${Math.min(i % 4, 3) * 60}ms`;
+      io.observe(el);
+    });
+  }
 
-  nodes.forEach((el, i) => {
-    el.style.transitionDelay = `${Math.min(i % 4, 3) * 60}ms`;
-    io.observe(el);
-  });
+  const donate = document.getElementById("donate-btn");
+  if (donate) {
+    donate.href =
+      "https://www.paypal.com/donate/?business=AllGloryToGod.Ministries%40Outlook.com&no_recurring=0&item_name=V-Edit%20%28All%20Glory%20To%20God%20Ministries%29&currency_code=USD";
+    donate.removeAttribute("aria-disabled");
+    donate.classList.remove("btn-disabled");
+    donate.textContent = "Donate with PayPal";
+  }
+
+  const mail = document.getElementById("contact-mail");
+  if (mail) {
+    mail.href = "mailto:AllGloryToGod.Ministries@Outlook.com";
+    mail.textContent = "AllGloryToGod.Ministries@Outlook.com";
+  }
+
+  const dlBtn = document.getElementById("download-btn");
+  const dlMeta = document.getElementById("download-meta");
+  const dlHash = document.getElementById("download-sha");
+  const dlNote = document.getElementById("download-note");
+
+  fetch("release.json", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rel) => {
+      if (!rel || !dlBtn) return;
+      const ver = rel.version || "1.0.0";
+      const href = rel.installer || `downloads/V-Edit-Setup-${ver}.exe`;
+      const hasHash = !!(rel.sha256 && String(rel.sha256).length >= 32);
+
+      if (dlMeta) {
+        dlMeta.textContent = `Version ${ver} · Windows 10 / 11 · 64-bit · ffmpeg 7+ required · optional AI models on consent`;
+      }
+
+      if (hasHash) {
+        dlBtn.href = href;
+        dlBtn.removeAttribute("aria-disabled");
+        dlBtn.classList.remove("btn-disabled");
+        dlBtn.textContent = `Download V-Edit ${ver}`;
+        if (dlNote) {
+          dlNote.textContent =
+            rel.notes ||
+            "Verify the SHA-256 below after download. Authenticode signing lands with the public certificate.";
+        }
+        if (dlHash) {
+          dlHash.hidden = false;
+          dlHash.innerHTML = `<strong>SHA-256</strong> <code>${rel.sha256}</code>`;
+        }
+      } else if (dlNote) {
+        dlNote.textContent =
+          "Installer binary is built with publish/publish.ps1 -Installer -StageWebsite. Until the Setup.exe is hosted next to this site, the button stays disabled.";
+      }
+    })
+    .catch(() => {
+      /* file:// or missing release.json — leave markup defaults */
+    });
 })();
