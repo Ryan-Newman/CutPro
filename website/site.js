@@ -23,16 +23,21 @@
     });
   }
 
+  const payUrl = "https://buy.stripe.com/4gMdR86XFgfvgos4MngUM00";
   const prayer = document.getElementById("support-prayer");
-  const showPrayer = () => {
+  const chooseSupport = () => {
     if (!prayer) return;
-    prayer.hidden = false;
-    prayer.scrollIntoView({ block: "nearest" });
+    if (prayer.hidden) {
+      prayer.hidden = false;
+      prayer.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    window.open(payUrl, "_blank", "noopener,noreferrer");
   };
   const support = document.getElementById("support-btn");
   const donate = document.getElementById("donate-btn");
-  if (support) support.addEventListener("click", showPrayer);
-  if (donate) donate.addEventListener("click", showPrayer);
+  if (support) support.addEventListener("click", chooseSupport);
+  if (donate) donate.addEventListener("click", chooseSupport);
 
   const dlBtn = document.getElementById("download-btn");
   const dlMeta = document.getElementById("download-meta");

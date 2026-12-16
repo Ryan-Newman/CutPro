@@ -399,7 +399,7 @@ a:hover { color: #f0d08a; }
   background: rgba(201, 147, 58, 0.08);
 }
 .support-prayer p { margin: 0 0 0.75rem; }
-.support-prayer p:last-child { margin: 0; }
+.support-prayer p:last-child { margin: 0.25rem 0 0; }
 
 .fine {
   color: #7f8b97;
