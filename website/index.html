@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>V-Edit — Premiere-style editing for gospel film and teaching</title>
+  <title>V-Edit — video editing for gospel film and teaching</title>
   <meta name="description" content="V-Edit is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported." />
   <link rel="icon" href="assets/vedit.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,7 +22,6 @@
     <nav aria-label="Primary">
       <a href="#features">Features</a>
       <a href="#upcoming">Upcoming</a>
-      <a href="#release">Release</a>
       <a href="#donate">Donate</a>
     </nav>
     <a class="btn btn-sm" href="#download">Download</a>
@@ -56,7 +55,7 @@
     <section class="section" id="features">
       <header class="section-head">
         <h2>What ships today</h2>
-        <p>V-Edit is already a full Premiere-style NLE. These are the capabilities in the current build.</p>
+        <p>V-Edit is a full editor. These are the capabilities in the current build.</p>
       </header>
 
       <div class="feature-grid">
@@ -67,7 +66,7 @@
             <li>Select, razor, ripple, rolling, rate stretch, slip, slide</li>
             <li>Overwrite / insert / replace drops; Fit to Fill; linked clips</li>
             <li>Multiple sequences, nested sequences, source monitor with Insert / Overwrite / Match Frame</li>
-            <li>Markers and chapters for MP4 / YouTube; clip groups; Paste Attributes</li>
+            <li>Markers and chapters; clip groups; paste attributes</li>
             <li>JKL shuttle, audio scrubbing, proxies, sample-accurate audio edits</li>
           </ul>
         </article>
@@ -78,9 +77,9 @@
             <li>Blend modes including Darker / Lighter Color and Hue / Saturation / Color / Luminosity</li>
             <li>Crop, flip, chroma / luma key, track mattes, garbage matte</li>
             <li>Corner pin, lens distortion, twirl / wave / spherize / mesh / rolling shutter</li>
-            <li>Lumetri-style grade, .cube LUTs, HSL secondary, power windows, scopes</li>
-            <li>ACEScct filmic working space + ACES Cinema / Soft / Contrast looks</li>
-            <li>HDR tone-map in / HLG &amp; HDR10 out; 10-bit and DNxHR exports</li>
+            <li>Color grade, .cube LUTs, HSL secondary, power windows, scopes</li>
+            <li>Filmic color working space, plus cinema, soft, and contrast looks</li>
+            <li>HDR in and out; 10-bit and high-quality intermediate exports</li>
           </ul>
         </article>
         <article>
@@ -91,7 +90,7 @@
             <li>Library of cinematic transitions with layered / swappable whoosh · hit · flash · choir SFX</li>
             <li>Custom theme creator (mix Glass / Stone / Metals / Nature chrome; upload panel photos)</li>
             <li>Daily Bible verse on the status bar; first-run tutorial with “Do not show again”</li>
-            <li>Captions from speech (Whisper); SRT / VTT; CEA-608/708 embed</li>
+            <li>Captions from speech; subtitle files; closed-caption embed</li>
             <li>Thumbnail Studio and Intro &amp; Hook builders</li>
           </ul>
         </article>
@@ -100,7 +99,7 @@
           <ul>
             <li>Track mixer with automation, submixes, peak meters</li>
             <li>EQ, compressor, limiter, gate, de-esser, reverb, pitch shift</li>
-            <li>BS.1770 loudness with LRA; normalize for YouTube / broadcast; Match Clips</li>
+            <li>Loudness metering; normalize for web and broadcast; match clips</li>
             <li>Auto-ducking, beat detection, cut to the beat</li>
             <li>Channel maps; stereo / mono / 5.1 export; screen, webcam, and voice-over recording</li>
           </ul>
@@ -111,7 +110,7 @@
             <li>Transcript panel for text-based editing</li>
             <li>Scene edit detection; sync by sound; multi-camera switching</li>
             <li>Auto reframe with push-in; colour match</li>
-            <li>Object masks (MobileSAM), face blur (YuNet), background removal</li>
+            <li>Object masks, face blur, background removal</li>
             <li>Object removal / clean plate without an inpainting model</li>
             <li>Optional models download on consent — never forced</li>
           </ul>
@@ -119,11 +118,11 @@
         <article>
           <h3>Export &amp; project</h3>
           <ul>
-            <li>Platform presets: YouTube, Shorts, TikTok, Reels, LinkedIn, Vimeo, XDCAM, IMX, Podcast</li>
-            <li>H.264 / HEVC / AV1 / VP9 / ProRes / DNxHR; alpha exports; GPU encoders</li>
+            <li>Export presets for web, vertical video, broadcast, and podcast</li>
+            <li>Common delivery and intermediate codecs; alpha exports; GPU encoders</li>
             <li>Smart render, render previews, background render queue</li>
             <li>Bins, ratings, keywords; auto-save and crash recovery</li>
-            <li>EDL / OTIO export; OTIO / Premiere XML / EDL import</li>
+            <li>Edit-decision and timeline interchange import and export</li>
             <li>Dockable workspaces with split right panels; EN / DE / ES / FR UI; editable shortcuts</li>
           </ul>
         </article>
@@ -138,25 +137,25 @@
     <section class="section section-alt" id="upcoming">
       <header class="section-head">
         <h2>Upcoming</h2>
-        <p>Not required for a 1.0 donation release. These are the next product bets after the shipping checklist.</p>
+        <p>Ideas for later. Not part of this download.</p>
       </header>
       <div class="upcoming">
         <div>
           <h3>Ask before starting</h3>
           <ul>
             <li>AI voice isolation / dialogue enhance (neural model download)</li>
-            <li>AI upscaling (Real-ESRGAN-class)</li>
-            <li>AI frame interpolation (RIFE-class)</li>
+            <li>AI upscaling</li>
+            <li>AI frame interpolation</li>
             <li>AI inpainting for objects that never leave frame</li>
           </ul>
         </div>
         <div>
           <h3>Roadmap (large)</h3>
           <ul>
-            <li>Native VST3 audio processing (browser + placeholders ship today)</li>
-            <li>Full OCIO / wide-gamut ACES 1.3 (ACEScct filmic working space ships today)</li>
+            <li>Native third-party audio plug-ins (browser and placeholders ship today)</li>
+            <li>Full wide-gamut color management (a filmic working space ships today)</li>
             <li>Full GPU export for titles, effects, and transitions</li>
-            <li>Optional After Effects–lite compositor (live comps) — separate product-scale effort</li>
+            <li>Optional layered compositor for live comps — a separate effort</li>
           </ul>
         </div>
         <div>
@@ -170,55 +169,6 @@
           </ul>
         </div>
       </div>
-    </section>
-
-    <section class="section" id="release">
-      <header class="section-head">
-        <h2>Before production release</h2>
-        <p>Feature work is largely complete for a 1.0. These shipping tasks are what still blocks a public download.</p>
-      </header>
-      <ol class="checklist">
-        <li>
-          <strong>Self-contained Windows publish + installer</strong>
-          <span>Done in-repo: <code>publish/publish.ps1 -Installer -StageWebsite</code> + <code>installer/vedit.iss</code>. Smoke-test on a clean PC before calling it public.</span>
-        </li>
-        <li>
-          <strong>ffmpeg packaging story</strong>
-          <span>Documented as install-separately (<code>FFMPEG.txt</code> in publish output). Do not silently fold GPL ffmpeg into a closed binary without advice.</span>
-        </li>
-        <li>
-          <strong>License + third-party notices</strong>
-          <span>Done: root <code>LICENSE</code> / <code>NOTICE</code> and site pages <a href="license.html">license</a> · <a href="notices.html">notices</a>.</span>
-        </li>
-        <li>
-          <strong>Privacy policy</strong>
-          <span>Done: <a href="privacy.html">privacy.html</a>.</span>
-        </li>
-        <li>
-          <strong>About / Help links in the app</strong>
-          <span>Done: Help → Website / License / Privacy / Notices / Donate (uses <code>AppInfo.Website</code>).</span>
-        </li>
-        <li>
-          <strong>Donation processor</strong>
-          <span>Done: PayPal donate (All Glory To God Ministries). Optional, never paywalled.</span>
-        </li>
-        <li>
-          <strong>Publish feature decision</strong>
-          <span>Either export-only for 1.0, or a tiny backend for OAuth secrets — do not embed live API client secrets in a public exe.</span>
-        </li>
-        <li>
-          <strong>Clean-machine smoke test</strong>
-          <span>Checklist in <code>installer/SMOKE.md</code>. SHA-256 lands in <code>release.json</code> after <code>publish.ps1 -StageWebsite</code>.</span>
-        </li>
-        <li>
-          <strong>Host this website</strong>
-          <span>Still needed: HTTPS host for <code>website/</code> + staged Setup.exe. <code>AppInfo.Website</code> already points at <code>https://vedit.app</code>.</span>
-        </li>
-        <li>
-          <strong>Code signing</strong>
-          <span>Still needed: Authenticode so SmartScreen stays quiet on first run.</span>
-        </li>
-      </ol>
     </section>
 
     <section class="section section-alt" id="download">
@@ -290,12 +240,11 @@
     </div>
     <div class="foot-links">
       <a href="#features">Features</a>
-      <a href="#release">Release checklist</a>
       <a href="license.html">License</a>
       <a href="privacy.html">Privacy</a>
       <a href="notices.html">Notices</a>
     </div>
-    <p class="fine">V-Edit is independent software. Not affiliated with Adobe, Apple, Blackmagic, or Avid.</p>
+    <p class="fine">V-Edit is independent software.</p>
   </footer>
 
   <script src="site.js"></script>
