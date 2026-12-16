@@ -23,20 +23,16 @@
     });
   }
 
+  const prayer = document.getElementById("support-prayer");
+  const showPrayer = () => {
+    if (!prayer) return;
+    prayer.hidden = false;
+    prayer.scrollIntoView({ block: "nearest" });
+  };
+  const support = document.getElementById("support-btn");
   const donate = document.getElementById("donate-btn");
-  if (donate) {
-    donate.href =
-      "https://www.paypal.com/donate/?business=AllGloryToGod.Ministries%40Outlook.com&no_recurring=0&item_name=V-Edit%20%28All%20Glory%20To%20God%20Ministries%29&currency_code=USD";
-    donate.removeAttribute("aria-disabled");
-    donate.classList.remove("btn-disabled");
-    donate.textContent = "Donate with PayPal";
-  }
-
-  const mail = document.getElementById("contact-mail");
-  if (mail) {
-    mail.href = "mailto:AllGloryToGod.Ministries@Outlook.com";
-    mail.textContent = "AllGloryToGod.Ministries@Outlook.com";
-  }
+  if (support) support.addEventListener("click", showPrayer);
+  if (donate) donate.addEventListener("click", showPrayer);
 
   const dlBtn = document.getElementById("download-btn");
   const dlMeta = document.getElementById("download-meta");

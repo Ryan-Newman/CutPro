@@ -91,9 +91,11 @@ a:hover { color: #f0d08a; }
   border-radius: 8px;
   background: var(--gold);
   color: var(--ink);
+  font: inherit;
   font-weight: 700;
   text-decoration: none;
   border: 1px solid transparent;
+  cursor: pointer;
   transition: transform 0.25s ease, background 0.25s ease;
 }
 .btn:hover { background: var(--gold-bright); color: var(--ink); transform: translateY(-1px); }
@@ -387,6 +389,17 @@ a:hover { color: #f0d08a; }
 .trust .fine { margin-top: 1.1rem; }
 
 .donate .fine { margin-top: 1rem; }
+.donate .section-head p + p { margin-top: 0.85rem; }
+.support-prayer {
+  margin-top: 1.25rem;
+  max-width: 42rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(201, 147, 58, 0.08);
+}
+.support-prayer p { margin: 0 0 0.75rem; }
+.support-prayer p:last-child { margin: 0; }
 
 .fine {
   color: #7f8b97;
