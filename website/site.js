@@ -2,7 +2,7 @@
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduce) {
     const nodes = document.querySelectorAll(
-      ".section-head, .feature-grid article, .upcoming > div, .checklist li, .download-panel, .gallery"
+      ".section-head, .feature-grid article, .upcoming > div, .checklist li, .download-panel, .trust, .gallery"
     );
     nodes.forEach((el) => el.classList.add("reveal"));
 
