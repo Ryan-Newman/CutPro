@@ -20,7 +20,7 @@ captions/hashtags suggested from speech (Whisper) + scenes (CLIP) + titles + Bib
 ## Suggested order (most value for the effort first)
 1. AI voice isolation / upscaling / interpolation models (ask first). Native VST3 audio processing done for stereo inserts (Help ▸ VST3 Plug-ins… → in-process host on clip FX; no editor UI / instruments yet). (Every "extra high" item is done, face blur included. Sync lock, track targeting, live distort keyframes, the Markers list, HDR output, DNxHR, glitch / VHS and 4-point fit-to-fill are done.)
 2. **Max-effort items**: GPU export compositing, HDR output and DNxHR are done.
-3. Remaining S/M items: **ACES filmic working space + looks done** (full OCIO still L); **split right panels done**. Extra HSL blend modes and loudness range are done. Screen/webcam, look-effect reorder and the Library (cinematic transitions + layered / swappable SFX) are done.
+3. Remaining S/M items: **ACES filmic working space + looks done**; **OCIO config load + display/view + export LUT path done** (native OpenColorIO / full AP0 grade still L); **split right panels done**. Extra HSL blend modes and loudness range are done. Screen/webcam, look-effect reorder and the Library (cinematic transitions + layered / swappable SFX) are done.
 
 ## 1. Project, media and sequences
 | Feature | Who has it | Notes for CutPro | Effort |
@@ -102,7 +102,7 @@ captions/hashtags suggested from speech (Whisper) + scenes (CLIP) + titles + Bib
 | Curves (RGB, hue vs sat, luma vs sat), colour wheels (lift / gamma / gain) | all | done: RGB + R/G/B curves, lift / gamma / gain wheels; not yet hue vs sat / luma vs sat (need per-pixel HSL, outside a 3D LUT only partly) | M |
 | Secondary correction: HSL qualifier, power windows | P R F A V | done: Lumetri ▸ HSL Secondary (hue / saturation / luma ranges with softness, eyedropper, skin / sky / leaves, show mask, invert; correction baked into the LUT) and power windows (object mask effect "Colour-correct object / background" — tracked shapes) | M |
 | Scopes: waveform, vectorscope, histogram, RGB parade | all | done (Lumetri Scopes side view) | S–M |
-| HDR (PQ / HLG), colour management (Rec.709 / 2020, ACES), 10-bit pipeline | P R F A | done: HLG / PQ footage tone-mapped to SDR everywhere it is decoded (Hdr.cs: BT.2408 reference white, Mobius knee, PQ peak from HDR10 metadata; Show as is), 10-bit exports (10-bit composite; HEVC Main 10 / AV1 / VP9 / ProRes), HDR output (export dialog Colour: HLG / HDR10 — Rec.709 composite inverse-mapped, SDR white = 203 cd/m², tagged HEVC 10-bit); ACEScct filmic working space + ACES Cinema / Soft / Contrast looks (`Aces.cs`, Sequence settings ▸ Colour) — full OCIO / AP0 still L | L |
+| HDR (PQ / HLG), colour management (Rec.709 / 2020, ACES), 10-bit pipeline | P R F A | done: HLG / PQ footage tone-mapped to SDR everywhere it is decoded (Hdr.cs: BT.2408 reference white, Mobius knee, PQ peak from HDR10 metadata; Show as is), 10-bit exports (10-bit composite; HEVC Main 10 / AV1 / VP9 / ProRes), HDR output (export dialog Colour: HLG / HDR10 — Rec.709 composite inverse-mapped, SDR white = 203 cd/m², tagged HEVC 10-bit); ACEScct / ACEScg / ACES2065-1 working spaces + ACES looks (`Aces.cs`); OCIO config load (built-in or `.ocio` YAML), display/view (sRGB / Rec.709 / Display P3), grade LUT export path (`Ocio.cs`, Sequence settings ▸ Colour, `--ociotest`) — native OpenColorIO binding / full scene-linear grade still L | L |
 | Node-based grading, grade versions, stills gallery, shot matching | R | | L |
 
 ## 6. Audio

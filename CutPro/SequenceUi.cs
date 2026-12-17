@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 
 namespace CutPro;
 
@@ -170,11 +171,44 @@ public partial class MainWindow
         rate.SelectedIndex = Array.FindIndex(TimeUtil.Standard, f => Math.Abs(TimeUtil.Exact(f) - TimeUtil.Fps) < 0.001);
         var layout = new ComboBox { ItemsSource = new[] { "Fill (crop to the frame)", "Fit + blurred background", "Fit (black bars)" },
                                     SelectedIndex = Editor.Reframe switch { ReframeMode.Fill => 0, ReframeMode.FitBlur => 1, _ => 2 } };
-        var colour = new ComboBox { ItemsSource = Aces.Spaces.ToList(), SelectedIndex = Aces.SpaceIndex };
+        var colour = new ComboBox { ItemsSource = Ocio.WorkingSpaces.ToList(), SelectedIndex = Ocio.WorkingIndex };
+        var display = new ComboBox { ItemsSource = Ocio.Displays.ToList(), SelectedItem = Ocio.DisplayName };
+        var view = new ComboBox();
+        void SyncViews()
+        {
+            string d = display.SelectedItem as string ?? Ocio.DisplayName;
+            var views = Ocio.ViewsForDisplay(d).ToList();
+            view.ItemsSource = views;
+            string cur = Ocio.ViewName;
+            view.SelectedItem = views.FirstOrDefault(x => x.Equals(cur, StringComparison.OrdinalIgnoreCase)) ?? views.FirstOrDefault();
+        }
+        SyncViews();
+        display.SelectionChanged += (_, _) => SyncViews();
+        var cfgBox = new TextBox { Text = AppSettings.Current.OcioConfigPath ?? "", MinWidth = 180 };
+        var cfgRow = new StackPanel { Orientation = Orientation.Horizontal };
+        cfgRow.Children.Add(cfgBox);
+        var browse = new Button { Content = "Browse…", Margin = new Thickness(8, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        browse.Click += (_, _) =>
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "OCIO config",
+                Filter = "OCIO config (*.ocio;*.yml;*.yaml)|*.ocio;*.yml;*.yaml|All files|*.*",
+                CheckFileExists = true,
+            };
+            if (dlg.ShowDialog() == true) cfgBox.Text = dlg.FileName;
+        };
+        cfgRow.Children.Add(browse);
+        var clearCfg = new Button { Content = "Built-in", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+        clearCfg.Click += (_, _) => cfgBox.Text = "";
+        cfgRow.Children.Add(clearCfg);
         Row("Frame size", preset); Row("Width × height", size); Row("Frame rate", rate); Row("Other shapes", layout);
-        Row("Colour", colour);
+        Row("Working space", colour);
+        Row("Display", display);
+        Row("View", view);
+        Row("OCIO config", cfgRow);
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
-                                   Text = "Titles, blur and positions keep their look at any size (they scale with the frame). A new frame rate moves clip edges, keyframes and mask frames to its frame grid. ACEScct applies a filmic working look (preview = export). Ctrl+Z undoes size / rate changes." };
+                                   Text = "Titles, blur and positions keep their look at any size (they scale with the frame). A new frame rate moves clip edges, keyframes and mask frames to its frame grid. Colour: OCIO working space + display/view (preview = export via the grade LUT). Empty config = built-in ACES. Ctrl+Z undoes size / rate changes." };
         note.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
         form.Children.Add(note);
         void SyncPreset()
@@ -197,14 +231,28 @@ public partial class MainWindow
         { Alert.Show(this, "Width and height must be whole numbers between 16 and 16384.", "Sequence settings", AlertKind.Warning); return; }
         double fps = rate.SelectedIndex >= 0 ? TimeUtil.Standard[rate.SelectedIndex] : TimeUtil.Fps;
         var mode = layout.SelectedIndex switch { 0 => ReframeMode.Fill, 1 => ReframeMode.FitBlur, _ => ReframeMode.Fit };
-        if (colour.SelectedIndex >= 0 && colour.SelectedIndex != Aces.SpaceIndex)
+        string newCfg = (cfgBox.Text ?? "").Trim();
+        string newDisp = display.SelectedItem as string ?? Ocio.DisplayName;
+        string newView = view.SelectedItem as string ?? Ocio.ViewName;
+        int newSpace = colour.SelectedIndex >= 0 ? colour.SelectedIndex : Ocio.WorkingIndex;
+        bool colourChanged = newSpace != Ocio.WorkingIndex
+            || !string.Equals(newDisp, Ocio.DisplayName, StringComparison.Ordinal)
+            || !string.Equals(newView, Ocio.ViewName, StringComparison.Ordinal)
+            || !string.Equals(newCfg, AppSettings.Current.OcioConfigPath ?? "", StringComparison.OrdinalIgnoreCase);
+        if (colourChanged)
         {
-            Aces.SpaceIndex = colour.SelectedIndex;
+            AppSettings.Current.OcioConfigPath = string.IsNullOrEmpty(newCfg) ? null : newCfg;
+            Ocio.Reload();
+            Ocio.WorkingIndex = newSpace;
+            Ocio.DisplayName = newDisp;
+            Ocio.ViewName = newView;
             Grade.Forget();
             ed.Touch();
+            if (Ocio.Active.Error != null)
+                Alert.Show(this, $"OCIO config could not be fully loaded ({Ocio.Active.Error}). Using built-in displays and spaces.", "Colour management", AlertKind.Warning);
         }
         ed.ApplySequence(nw, nh, fps, mode);
-        SetTask($"Sequence: {Editor.OutW}×{Editor.OutH} · {TimeUtil.Label(TimeUtil.Fps)} fps · {Aces.Spaces[Aces.SpaceIndex]} (Ctrl+Z undoes)", 5000);
+        SetTask($"Sequence: {Editor.OutW}×{Editor.OutH} · {TimeUtil.Label(TimeUtil.Fps)} fps · {Ocio.Label} (Ctrl+Z undoes)", 5000);
     }
 
     /// <summary>Premiere's clip-mismatch warning: the first clip on an empty timeline can set the sequence format.</summary>

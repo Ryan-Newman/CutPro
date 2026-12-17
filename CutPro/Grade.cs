@@ -117,7 +117,7 @@ public static class Grade
 
     /// <summary>A grade's identity (what the LUT depends on). Cheap enough per frame (no disk access); <see cref="Forget"/> after a .cube
     /// file changes on disk.</summary>
-    public static string Signature(ColorGrade g) => JsonSerializer.Serialize(g) + "|cs" + AppSettings.Current.ColorSpace;
+    public static string Signature(ColorGrade g) => JsonSerializer.Serialize(g) + Ocio.Signature;
     public static void Forget() { lock (cache) cache.Clear(); }
 
     /// <summary>The LUT of a grade, or null when its colours pass through (cached by signature).</summary>
@@ -125,10 +125,10 @@ public static class Grade
     {
         if (g == null)
         {
-            if (!Aces.FilmWorking) return null;
-            g = new ColorGrade();                                         // identity grade → ACEScct working remap
+            if (!Ocio.NeedsLut) return null;
+            g = new ColorGrade();                                         // identity grade → OCIO working / display remap
         }
-        else if (g.ColorIdentity && !Aces.FilmWorking) return null;
+        else if (g.ColorIdentity && !Ocio.NeedsLut) return null;
         var sig = Signature(g);
         lock (cache)
         {
