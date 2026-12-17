@@ -383,7 +383,8 @@ public static class SelfTest
               ng.Contains("concat=n=") && ng.Contains("unsharp=") && ng.Contains("lutrgb=r=0:g=0:b=0") && ng.Contains("perspective=") && ngTemps.Any(t => t.Contains("cutpro_tmask_")));
         Check("VHS / glitch look graphs", Looks.Graph(new LookFx { Vhs = 60 }, 720).Contains("geq=lum=") && Looks.Graph(new LookFx { Glitch = 50 }, 720).Contains("rgbashift="));
         Check("product name is V-Edit", AppInfo.Name == "V-Edit");
-        Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license"));
+        Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license")
+              && AppInfo.SuggestUrl.EndsWith("/suggest.html"));
         Check("Support/Donate Stripe link matches the site", AppInfo.DonateUrl == SupportDonate.PayUrl
               && SupportDonate.PayUrl == "https://buy.stripe.com/4gMdR86XFgfvgos4MngUM00");
         Check("Support/Donate prayer wording matches the site",
