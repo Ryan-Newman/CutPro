@@ -312,11 +312,17 @@ public partial class MainWindow
                                           TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 4, 0, 0) });
     }
 
-    /// <summary>Look effects: sharpen, glow, film grain (run in the decoder like the drawn looks: applied once a slider rests).</summary>
+    /// <summary>Look effects: sharpen, glow, film grain (video/image: decoder; adjustment layer: Adjust.Graph, mixed by strength).</summary>
     void BuildLooksInspector(Clip c)
     {
-        if (c.Kind is not (ClipKind.Video or ClipKind.Image)) return;
+        if (c.Kind is not (ClipKind.Video or ClipKind.Image or ClipKind.Adjustment)) return;
         var body = Section("Look effects — sharpen, glow, grain", open: Looks.Active(c.Looks));
+        if (c.Kind == ClipKind.Adjustment)
+            body.Children.Add(new TextBlock
+            {
+                Text = "On an adjustment layer these run through the same export graph as colour (mixed by opacity). Grain’s pattern can differ from the preview’s colour/blur pass.",
+                TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 0, 0, 4)
+            });
         var targets = GradeTargets(c);
         var l = c.Looks ?? new LookFx();
         void Later(Action<LookFx> f)

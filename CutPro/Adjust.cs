@@ -9,12 +9,14 @@ using System.Windows.Media.Imaging;
 namespace CutPro;
 
 /// <summary>
-/// Adjustment layers: a clip with no picture of its own whose Lumetri colour (grade, look, curves, wheels, vignette) and Gaussian blur apply
-/// to everything on the tracks below it while it is on screen; its opacity, keyframes and fades are the strength. One rule both sides follow,
-/// at strength s: blur by radius·s, then colour mixed s of the way to the grade, then the vignette at s. Preview: the blur is a WPF BlurEffect
-/// on the tracks-below canvas, the colour a pixel shader (<see cref="LutEffect"/>: the grade's 33³ LUT as a 6×6 grid of slices, trilinear in
-/// the shader), the vignette a rectangle above. Export (<see cref="Graph"/>): the composite's frames under the clip → the same blur (transparent
-/// outside the frame, like WPF), lut3d trilinear, the vignette PNG, mixed by s per frame, back over the composite. On V1 it has nothing below.
+/// Adjustment layers: a clip with no picture of its own whose Lumetri colour (grade, look, curves, wheels, vignette), Gaussian blur,
+/// look effects (sharpen / glow / grain / VHS / glitch) and node comp apply to everything on the tracks below it while it is on screen;
+/// its opacity, keyframes and fades are the strength. Motion (scale / position / rotation) and object masks spatially gate the result
+/// (Premiere-style power window). One rule both sides follow, at strength s: blur by radius·s, then colour mixed s of the way to the grade,
+/// then look effects / node comp mixed by s, then the vignette at s; then lerp(original, adjusted, gate). Preview: full-frame path keeps
+/// blur on adjIn and LutEffect on below; gated path keeps the unadjusted tree visible and overlays a VisualBrush copy with the same
+/// effects under an OpacityMask. Export (<see cref="Graph"/>): the composite's frames under the clip → the same chain → optional
+/// maskedmerge with the gate. On V1 it has nothing below.
 /// </summary>
 public static class Adjust
 {
@@ -27,6 +29,29 @@ public static class Adjust
     /// <summary>Blur radius (logical px) at t: the clip's (keyframed) blur × strength.</summary>
     public static double Radius(Clip c, double t) => Math.Max(0, Anim.Value(c, AnimProp.Blur, t)) * Strength(c, t);
     public static bool Blurs(Clip c) => c.Blur > 0.05 || Anim.IsAnimated(c, AnimProp.Blur);
+
+    /// <summary>Look effects or an active node comp on this adjustment layer.</summary>
+    public static bool HasLooks(Clip c) => Looks.Active(c.Looks) || NodeComp.Active(c.Comp);
+
+    /// <summary>Non-default motion: the placed rectangle is smaller / moved / turned, so it acts as a spatial window.</summary>
+    public static bool HasTransform(Clip c, double t)
+    {
+        if (Math.Abs(Anim.Value(c, AnimProp.Scale, t) - 100) > 0.05) return true;
+        if (Math.Abs(Anim.Value(c, AnimProp.X, t)) > 0.05 || Math.Abs(Anim.Value(c, AnimProp.Y, t)) > 0.05) return true;
+        if (Math.Abs(Anim.Value(c, AnimProp.Rotation, t)) > 0.05) return true;
+        if (Math.Abs(Anim.Value(c, AnimProp.AnchorX, t)) > 0.05 || Math.Abs(Anim.Value(c, AnimProp.AnchorY, t)) > 0.05) return true;
+        return false;
+    }
+
+    /// <summary>Enabled object masks that gate where the adjustment applies.</summary>
+    public static List<ObjectMask> GateMasks(Clip c) => c.Masks.Where(m => m.Enabled).ToList();
+
+    /// <summary>True when the adjustment is spatially limited (transform window and/or object masks).</summary>
+    public static bool SpatiallyLimited(Clip c, double t) => HasTransform(c, t) || GateMasks(c).Count > 0;
+
+    /// <summary>Colour, blur, vignette or look effects worth applying (spatial gates only matter when one of these is on).</summary>
+    public static bool Effects(Clip c) =>
+        Grade.For(c.Grade) != null || c.Grade is { HasVignette: true } || Blurs(c) || HasLooks(c);
 
     // ---------------- preview ----------------
     // The preview's LUT is 17³ (every second entry of the grade's 33³ — no interpolation lost making it), laid out as 5×4 cells of 17×17
@@ -78,6 +103,75 @@ public static class Adjust
     }
     static byte Q(float v) => (byte)Math.Clamp((int)Math.Round(v * 255), 0, 255);
 
+    /// <summary>Preview OpacityMask for the adjustment gate at t (white = apply). Null = full frame (no spatial limit).</summary>
+    public static Brush? GateBrush(Editor ed, Clip c, double t)
+    {
+        if (!SpatiallyLimited(c, t)) return null;
+        int w = Editor.W, h = Editor.H;
+        var full = new Rect(0, 0, w, h);
+        Geometry? area = null;
+        var masks = GateMasks(c);
+        if (masks.Count > 0)
+        {
+            int frame = Editor.SourceFrame(c, t);
+            foreach (var m in masks)
+            {
+                var polys = ed.MaskTracks.GetValueOrDefault(m.Id)?.At(frame);
+                var outline = MaskGeometry.Outline(polys, w, h, m.Expand);
+                var piece = MaskGeometry.Area(outline, w, h, m.Invert, m.Feather);
+                if (piece == null) continue;
+                area = area == null ? piece : new CombinedGeometry(GeometryCombineMode.Union, area, piece);
+            }
+        }
+        if (HasTransform(c, t))
+        {
+            var (x, y, pw, ph, rot) = Editor.Placement(null, c, t);
+            Transform? rt = Math.Abs(rot) > 1e-6 ? new RotateTransform(rot, x + pw / 2, y + ph / 2) : null;
+            var rect = new RectangleGeometry(new Rect(x, y, Math.Max(1, pw), Math.Max(1, ph)), 0, 0, rt);
+            area = area == null ? rect : new CombinedGeometry(GeometryCombineMode.Intersect, area, rect);
+        }
+        if (area == null) return null;   // masks empty and no transform → full frame
+        // feather: soft edge via a blurred white fill (same idea as MaskExport / MaskFxHost)
+        double feather = masks.Count > 0 ? masks.Max(m => m.Feather) : 0;
+        var canvas = new System.Windows.Controls.Canvas { Width = w, Height = h, Background = Brushes.Black };
+        var path = new System.Windows.Shapes.Path { Data = area, Fill = Brushes.White, Effect = TitleVisual.Blur(feather) };
+        canvas.Children.Add(path);
+        canvas.Measure(new Size(w, h)); canvas.Arrange(new Rect(0, 0, w, h)); canvas.UpdateLayout();
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(canvas);
+        var brush = new ImageBrush(rtb)
+        {
+            Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = full,
+            ViewportUnits = BrushMappingMode.Absolute, Viewport = full
+        };
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>One grey frame (255 = apply) for the transform window at t, w×h output pixels.</summary>
+    public static byte[] TransformGateFrame(Clip c, double t, int w, int h, double scale)
+    {
+        var g = new byte[w * h];
+        if (!HasTransform(c, t)) { Array.Fill(g, (byte)255); return g; }
+        var (x, y, pw, ph, rot) = Editor.Placement(null, c, t);
+        var root = new System.Windows.Controls.Grid { Width = w, Height = h, Background = Brushes.Black };
+        var canvas = new System.Windows.Controls.Canvas { Width = w, Height = h };
+        Transform? rt = Math.Abs(rot) > 1e-6 ? new RotateTransform(rot, (x + pw / 2) * scale, (y + ph / 2) * scale) : null;
+        var rect = new System.Windows.Shapes.Rectangle
+        {
+            Width = Math.Max(1, pw * scale), Height = Math.Max(1, ph * scale), Fill = Brushes.White,
+            RenderTransform = rt, RenderTransformOrigin = new Point(0, 0)
+        };
+        System.Windows.Controls.Canvas.SetLeft(rect, x * scale); System.Windows.Controls.Canvas.SetTop(rect, y * scale);
+        canvas.Children.Add(rect); root.Children.Add(canvas);
+        root.Measure(new Size(w, h)); root.Arrange(new Rect(0, 0, w, h)); root.UpdateLayout();
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(root);
+        var px = new byte[w * h * 4]; rtb.CopyPixels(px, w * 4, 0);
+        for (int i = 0; i < g.Length; i++) g[i] = px[i * 4 + 1];
+        return g;
+    }
+
     const string Hlsl = @"
 sampler2D input : register(s0);
 sampler2D lut : register(s1);
@@ -128,8 +222,9 @@ float4 main(float2 uv : TEXCOORD) : COLOR
 
     // ---------------- export ----------------
     /// <summary>The filter chain from the composite's frames under the clip ([in], 0-based, the clip's length) to the adjusted frames ([out],
-    /// gbrap): blur (transparent outside the frame, strength-scaled radius per frame), the colour mixed by strength, the vignette at strength.
-    /// cmd: a sendcmd file for the per-frame values when they change; inputs: extra inputs (the vignette PNG) appended by the caller.</summary>
+    /// gbrap): blur (transparent outside the frame, strength-scaled radius per frame), the colour mixed by strength, look effects / node comp
+    /// mixed by strength, the vignette at strength. cmd: a sendcmd file for the per-frame values when they change; inputs: extra inputs
+    /// (the vignette PNG) appended by the caller.</summary>
     public static string Graph(Clip c, string tag, string inLabel, string outLabel, int w, int h, double scale, string? cube, string? vignettePng, int vignetteInput,
                                List<string> temps)
     {
@@ -143,6 +238,8 @@ float4 main(float2 uv : TEXCOORD) : COLOR
         string F(double d) => d.ToString("0.#####", CultureInfo.InvariantCulture);
         string cur = inLabel;
         string? cmdFile = null;
+        string looksGraph = Looks.ColourGraph(c, h, tag, w);   // (look effects + node comp — same as clip ColourGraph)
+        bool looks = looksGraph.Length > 0;
         if (varies)
         {
             var cmd = new StringBuilder();
@@ -151,6 +248,7 @@ float4 main(float2 uv : TEXCOORD) : COLOR
                 cmd.Append(F(k / fps)).Append(" [enter] colorchannelmixer@as").Append(tag).Append(" aa ").Append(F(s[k])).Append(';');
                 if (maxR > 0.05) cmd.Append(" gblur@ab").Append(tag).Append(" sigma ").Append(F(rad[k] > 0.05 ? Exporter.BlurSigma(rad[k] * scale) : 0.01)).Append(';');
                 if (vignettePng != null) cmd.Append(" colorchannelmixer@av").Append(tag).Append(" aa ").Append(F(s[k])).Append(';');
+                if (looks) cmd.Append(" colorchannelmixer@alk").Append(tag).Append(" aa ").Append(F(s[k])).Append(';');
                 cmd.Append('\n');
             }
             cmdFile = $"cutpro_adj_{Guid.NewGuid().ToString("N")[..8]}_{tag}.txt";
@@ -174,6 +272,14 @@ float4 main(float2 uv : TEXCOORD) : COLOR
             sb.Append($"[am{tag}][al{tag}]overlay=format=rgb[ac{tag}]\n");
             cur = $"ac{tag}";
         }
+        if (looks)
+        {
+            // look effects / node comp: mixed s of the way (same overlay pattern as colour)
+            sb.Append($"[{cur}]split[alm{tag}][alg{tag}]\n");
+            sb.Append($"[alg{tag}]{looksGraph},colorchannelmixer@alk{tag}=aa={F(s[0])}[alk{tag}]\n");
+            sb.Append($"[alm{tag}][alk{tag}]overlay=format=rgb[alc{tag}]\n");
+            cur = $"alc{tag}";
+        }
         if (vignettePng != null)
         {
             sb.Append($"[{vignetteInput}:v]format=rgba,colorchannelmixer@av{tag}=aa={F(s[0])}[avg{tag}]\n");
@@ -181,6 +287,62 @@ float4 main(float2 uv : TEXCOORD) : COLOR
             cur = $"avo{tag}";
         }
         sb.Append($"[{cur}]format=gbrap[{outLabel}]\n");
+        return sb.ToString();
+    }
+
+    /// <summary>Spatial gate merge after <see cref="Graph"/>: union of object-mask greys, intersect transform grey when both
+    /// exist, then maskedmerge(original, adjusted, gate). maskInputs: "clipId|maskId" → ffmpeg input index.</summary>
+    public static string BuildGateMerge(Clip c, string tag, string origLabel, string adjLabel, string outLabel,
+                                        Dictionary<string, int> maskInputs, int xfInput, bool useTransform)
+    {
+        var sb = new StringBuilder();
+        var masks = GateMasks(c);
+        var maskLabels = new List<string>();
+        int i = 0;
+        foreach (var mk in masks)
+        {
+            string key = $"{c.Id}|{mk.Id}";
+            if (!maskInputs.TryGetValue(key, out int mi)) continue;
+            string lab = $"agm{tag}_{i++}";
+            sb.AppendLine($"[{mi}:v]format=gray,settb={TimeUtil.Tb},setpts=N[{lab}]");
+            maskLabels.Add(lab);
+        }
+        string? xfLab = null;
+        if (useTransform && xfInput >= 0)
+        {
+            xfLab = $"agx{tag}";
+            sb.AppendLine($"[{xfInput}:v]format=gray,settb={TimeUtil.Tb},setpts=N[{xfLab}]");
+        }
+
+        string gate;
+        if (maskLabels.Count == 0 && xfLab == null)
+        {
+            sb.AppendLine($"[{adjLabel}]format=gbrap[{outLabel}]");
+            return sb.ToString();
+        }
+        if (maskLabels.Count == 0)
+            gate = xfLab!;
+        else
+        {
+            string u = maskLabels[0];
+            for (int k = 1; k < maskLabels.Count; k++)
+            {
+                string o = $"agu{tag}_{k}";
+                sb.AppendLine($"[{u}][{maskLabels[k]}]blend=all_mode=lighten[{o}]");
+                u = o;
+            }
+            if (xfLab != null)
+            {
+                string o = $"agi{tag}";
+                sb.AppendLine($"[{u}][{xfLab}]blend=all_mode=multiply[{o}]");
+                gate = o;
+            }
+            else gate = u;
+        }
+        sb.AppendLine($"[{gate}]format=gbrp[agk{tag}]");
+        sb.AppendLine($"[{origLabel}]format=gbrp[ago{tag}]");
+        sb.AppendLine($"[{adjLabel}]format=gbrp[aga{tag}]");
+        sb.AppendLine($"[ago{tag}][aga{tag}][agk{tag}]maskedmerge,format=gbrap[{outLabel}]");
         return sb.ToString();
     }
 }

@@ -43,8 +43,8 @@ public class MaskOverlay : FrameworkElement
 
     public MaskOverlay() { Width = Editor.W; Height = Editor.H; Focusable = false; Editor.SequenceChanged += () => { Width = Editor.W; InvalidateVisual(); }; }
 
-    /// <summary>Selected video/image clip under the playhead (the one selections apply to).</summary>
-    public Clip? Target => Ed.Selected is { Kind: ClipKind.Video or ClipKind.Image } c && Ed.Time >= c.Start - 1e-6 && Ed.Time < c.End ? c : null;
+    /// <summary>Selected video/image/adjustment clip under the playhead (the one selections apply to).</summary>
+    public Clip? Target => Ed.Selected is { Kind: ClipKind.Video or ClipKind.Image or ClipKind.Adjustment } c && Ed.Time >= c.Start - 1e-6 && Ed.Time < c.End ? c : null;
 
     /// <summary>Where the clip's picture sits on the 1280x720 canvas (same maths as Preview / export).</summary>
     public Rect ClipRect(Clip c)

@@ -311,7 +311,15 @@ public class Preview : Canvas
         {
             if (below[k].Effect != null) { below[k].Effect = null; below[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
             if (adjIn[k].Effect != null) adjIn[k].Effect = null;
+            if (adjOver.Length > k)
+            {
+                if (adjOver[k].Visibility != Visibility.Collapsed) adjOver[k].Visibility = Visibility.Collapsed;
+                if (adjOver[k].Effect != null) { adjOver[k].Effect = null; adjOver[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
+                if (adjOverBlur[k].Effect != null) adjOverBlur[k].Effect = null;
+                adjOver[k].OpacityMask = null;
+            }
             if (adjVig[k].Visibility != Visibility.Collapsed) adjVig[k].Visibility = Visibility.Collapsed;
+            adjVig[k].OpacityMask = null;
         }
         for (int k = 0; k < dipRect.Length; k++) if (dipRect[k] != null) Vis(dipRect[k]!, Visibility.Collapsed);
         for (int k = 0; k < biblePage.Length; k++) if (biblePage[k] != null) Vis(biblePage[k]!, Visibility.Collapsed);
@@ -571,58 +579,119 @@ public class Preview : Canvas
         Canvas Mk() => new() { Width = Editor.W, Height = Editor.H };
         trackCv = Enumerable.Range(0, n).Select(_ => Mk()).ToArray();
         int m = Math.Max(0, n - 1);
-        below = new Canvas[m]; adjIn = new Canvas[m]; adjVig = new System.Windows.Shapes.Rectangle[m];
+        below = new Canvas[m]; adjIn = new Canvas[m]; adjOver = new Canvas[m]; adjOverBlur = new Canvas[m];
+        adjVig = new System.Windows.Shapes.Rectangle[m];
         for (int k = 0; k < m; k++)
         {
-            below[k] = Mk(); adjIn[k] = Mk();
+            below[k] = Mk(); adjIn[k] = Mk(); adjOver[k] = Mk(); adjOverBlur[k] = Mk();
+            adjOver[k].IsHitTestVisible = false; adjOverBlur[k].IsHitTestVisible = false;
+            adjOver[k].Visibility = Visibility.Collapsed;
             adjVig[k] = new System.Windows.Shapes.Rectangle { Width = Editor.W, Height = Editor.H, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         }
-        // below[k] (adjustment colour shader, matte) > adjIn[k] (adjustment blur) > the tracks below; adjVig[k] (adjustment vignette) right
-        // above below[k] — built from the lowest track up
+        // below[k] (adjustment colour shader, matte) > adjIn[k] (adjustment blur) > the tracks below; adjOver[k] = gated
+        // VisualBrush copy of adjIn (LUT + blur) so the unadjusted picture stays under the OpacityMask; adjVig[k] right above below[k]
         for (int k = m - 1; k >= 0; k--)
         {
             if (k == m - 1) adjIn[k].Children.Add(trackCv[n - 1]);
             else { adjIn[k].Children.Add(below[k + 1]); adjIn[k].Children.Add(adjVig[k + 1]); adjIn[k].Children.Add(trackCv[k + 1]); }
+            adjOver[k].Children.Add(adjOverBlur[k]);
             below[k].Children.Add(adjIn[k]);
+            below[k].Children.Add(adjOver[k]);
         }
         if (m > 0) { treeRoots.Add(below[0]); treeRoots.Add(adjVig[0]); }
         treeRoots.Add(trackCv[0]);
         for (int i = 0; i < treeRoots.Count; i++) Children.Insert(i, treeRoots[i]);   // (under the nest badge)
         maskBmp = new BitmapSource?[m]; maskF = new double[m]; maskKey = Enumerable.Repeat("", m).ToArray();
-        adjVigCache = new (object?, string, Brush?)[m]; belowBrush = new VisualBrush?[m];
+        adjVigCache = new (object?, string, Brush?)[m]; adjGateKey = Enumerable.Repeat("", m).ToArray();
+        belowBrush = new VisualBrush?[m];
         dipRect = new System.Windows.Shapes.Rectangle?[n];
         biblePage = new Image?[n];
         foreach (var (e, bh) in blendHosts.ToList()) blendHosts[e] = (bh.Host, -1);   // (their shader samples the new tree: rebuilt by Place)
     }
 
-    // ---- adjustment layers (Adjust): the tracks below an adjustment clip (any track above V1) get its blur, colour and vignette at its strength ----
-    Canvas[] adjIn = Array.Empty<Canvas>();
+    // ---- adjustment layers (Adjust): the tracks below an adjustment clip (any track above V1) get its blur, colour and vignette at its strength;
+    //      motion + object masks gate via adjOver (VisualBrush of adjIn + OpacityMask) so the unadjusted picture stays underneath ----
+    Canvas[] adjIn = Array.Empty<Canvas>(), adjOver = Array.Empty<Canvas>(), adjOverBlur = Array.Empty<Canvas>();
     System.Windows.Shapes.Rectangle[] adjVig = Array.Empty<System.Windows.Shapes.Rectangle>();
     (object? grade, string sig, Brush? brush)[] adjVigCache = Array.Empty<(object?, string, Brush?)>();
+    string[] adjGateKey = Array.Empty<string>();
     void SyncAdjust(double t)
     {
         for (int k = 0; k < below.Length; k++)
         {
             var c = Ed.TrackOff[k] ? null : Ed.Clips.FirstOrDefault(x => Adjust.Is(x) && x.Track == k && Covers(x, t));
             double s = c != null ? Adjust.Strength(c, t) : 0;
-            var lut = c != null && s > 0 ? Grade.For(c.Grade) : null;
-            if (lut != null && Adjust.Shader() is { } ps)
+            bool on = c != null && s > 0 && Adjust.Effects(c);
+            bool gate = on && Adjust.SpatiallyLimited(c!, t);
+            var lut = on ? Grade.For(c!.Grade) : null;
+            double r = on ? Adjust.Radius(c!, t) : 0;
+
+            if (gate)
             {
-                if (below[k].Effect is not LutEffect le || le.Sig != lut.Sig)
+                // full-frame effects off — the overlay carries them under an OpacityMask
+                if (below[k].Effect != null) { below[k].Effect = null; below[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
+                if (adjIn[k].Effect != null) adjIn[k].Effect = null;
+
+                if (adjOverBlur[k].Background is not VisualBrush)
                 {
-                    below[k].Effect = new LutEffect(ps) { Lut = Adjust.Texture(lut), Sig = lut.Sig, Strength = s };
-                    // the LUT brush must reach the shader unsmoothed (WPF realises an effect's brush input with the element's scaling mode);
-                    // what is inside keeps the usual smooth scaling
-                    RenderOptions.SetBitmapScalingMode(below[k], BitmapScalingMode.NearestNeighbor);
-                    RenderOptions.SetBitmapScalingMode(adjIn[k], BitmapScalingMode.Linear);
+                    var vb = new VisualBrush(adjIn[k])
+                    {
+                        Stretch = Stretch.Fill, ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, Editor.W, Editor.H),
+                        ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, Editor.W, Editor.H)
+                    };
+                    adjOverBlur[k].Background = vb;
                 }
-                else if (Math.Abs(le.Strength - s) > 1e-6) le.Strength = s;
+                if (r > 0.05) { if (adjOverBlur[k].Effect is BlurEffect be) { if (Math.Abs(be.Radius - r) > 1e-6) be.Radius = r; } else adjOverBlur[k].Effect = new BlurEffect { Radius = r, KernelType = KernelType.Gaussian }; }
+                else if (adjOverBlur[k].Effect != null) adjOverBlur[k].Effect = null;
+
+                if (lut != null && Adjust.Shader() is { } ps)
+                {
+                    if (adjOver[k].Effect is not LutEffect le || le.Sig != lut.Sig)
+                    {
+                        adjOver[k].Effect = new LutEffect(ps) { Lut = Adjust.Texture(lut), Sig = lut.Sig, Strength = s };
+                        RenderOptions.SetBitmapScalingMode(adjOver[k], BitmapScalingMode.NearestNeighbor);
+                        RenderOptions.SetBitmapScalingMode(adjOverBlur[k], BitmapScalingMode.Linear);
+                    }
+                    else if (Math.Abs(le.Strength - s) > 1e-6) le.Strength = s;
+                }
+                else if (adjOver[k].Effect != null) { adjOver[k].Effect = null; adjOver[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
+
+                string gk = FormattableString.Invariant($"{c!.Id}|{Anim.Value(c, AnimProp.Scale, t):0.##}|{Anim.Value(c, AnimProp.X, t):0.##}|{Anim.Value(c, AnimProp.Y, t):0.##}|{Anim.Value(c, AnimProp.Rotation, t):0.##}|{string.Join(',', c.Masks.Where(m => m.Enabled).Select(m => m.Id + m.Invert + m.Feather + m.Expand))}|{Editor.SourceFrame(c, t)}|{Editor.W}");
+                if (gk != adjGateKey[k] || adjOver[k].OpacityMask == null)
+                {
+                    adjGateKey[k] = gk;
+                    adjOver[k].OpacityMask = Adjust.GateBrush(Ed, c, t);
+                    adjVig[k].OpacityMask = adjOver[k].OpacityMask;
+                }
+                if (adjOver[k].Visibility != Visibility.Visible) adjOver[k].Visibility = Visibility.Visible;
             }
-            else if (below[k].Effect != null) { below[k].Effect = null; below[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
-            double r = c != null ? Adjust.Radius(c, t) : 0;
-            if (r > 0.05) { if (adjIn[k].Effect is BlurEffect be) { if (Math.Abs(be.Radius - r) > 1e-6) be.Radius = r; } else adjIn[k].Effect = new BlurEffect { Radius = r, KernelType = KernelType.Gaussian }; }
-            else if (adjIn[k].Effect != null) adjIn[k].Effect = null;
-            if (c?.Grade is { HasVignette: true } g && s > 0)
+            else
+            {
+                if (adjOver[k].Visibility != Visibility.Collapsed) adjOver[k].Visibility = Visibility.Collapsed;
+                if (adjOver[k].Effect != null) { adjOver[k].Effect = null; adjOver[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
+                if (adjOverBlur[k].Effect != null) adjOverBlur[k].Effect = null;
+                if (adjOver[k].OpacityMask != null) adjOver[k].OpacityMask = null;
+                if (adjVig[k].OpacityMask != null) adjVig[k].OpacityMask = null;
+                adjGateKey[k] = "";
+
+                if (lut != null && Adjust.Shader() is { } ps)
+                {
+                    if (below[k].Effect is not LutEffect le || le.Sig != lut.Sig)
+                    {
+                        below[k].Effect = new LutEffect(ps) { Lut = Adjust.Texture(lut), Sig = lut.Sig, Strength = s };
+                        // the LUT brush must reach the shader unsmoothed (WPF realises an effect's brush input with the element's scaling mode);
+                        // what is inside keeps the usual smooth scaling
+                        RenderOptions.SetBitmapScalingMode(below[k], BitmapScalingMode.NearestNeighbor);
+                        RenderOptions.SetBitmapScalingMode(adjIn[k], BitmapScalingMode.Linear);
+                    }
+                    else if (Math.Abs(le.Strength - s) > 1e-6) le.Strength = s;
+                }
+                else if (below[k].Effect != null) { below[k].Effect = null; below[k].ClearValue(RenderOptions.BitmapScalingModeProperty); }
+                if (r > 0.05) { if (adjIn[k].Effect is BlurEffect be) { if (Math.Abs(be.Radius - r) > 1e-6) be.Radius = r; } else adjIn[k].Effect = new BlurEffect { Radius = r, KernelType = KernelType.Gaussian }; }
+                else if (adjIn[k].Effect != null) adjIn[k].Effect = null;
+            }
+
+            if (on && c!.Grade is { HasVignette: true } g)
             {
                 string sig = $"{g.Vignette}|{g.VigMidpoint}|{g.VigFeather}|{g.VigRoundness}|{Editor.W}";
                 if (!ReferenceEquals(adjVigCache[k].grade, g) || adjVigCache[k].sig != sig) adjVigCache[k] = (g, sig, Grade.VignetteBrush(g, Editor.W, Editor.H));
@@ -756,8 +825,10 @@ public class Preview : Canvas
         foreach (var cv in trackCv) cv.Width = Editor.W;
         foreach (var b in below) { b.Width = Editor.W; b.OpacityMask = null; }
         foreach (var a in adjIn) a.Width = Editor.W;
-        foreach (var v in adjVig) v.Width = Editor.W;
-        Array.Clear(adjVigCache);
+        foreach (var a in adjOver) { a.Width = Editor.W; a.OpacityMask = null; a.Visibility = Visibility.Collapsed; }
+        foreach (var a in adjOverBlur) a.Width = Editor.W;
+        foreach (var v in adjVig) { v.Width = Editor.W; v.OpacityMask = null; }
+        Array.Clear(adjVigCache); adjGateKey = Enumerable.Repeat("", adjGateKey.Length).ToArray();
         foreach (var vb in belowBrush) if (vb != null) vb.Viewbox = new Rect(0, 0, Editor.W, Editor.H);
         mattes.Clear(); Array.Clear(maskBmp);
         InvalidateMeasure();
