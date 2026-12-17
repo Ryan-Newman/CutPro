@@ -256,7 +256,7 @@ public class Preview : Canvas
     {
         bool pin = Warp.InDecoder(c);                                       // (otherwise the pin is the picture's shader: MaskFxHost.Pin)
         if (!Looks.InDecoder(c, pin)) return "";
-        var key = (Keyer.Sig(c.Key), Toon.Sig(c.Toon) + "/" + Looks.Sig(c.Looks) + "/" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + "/" + w + "/" + srcAlpha, h);
+        var key = (Keyer.Sig(c.Key), Toon.Sig(c.Toon) + "/" + Looks.Sig(c.Looks) + "/" + NodeComp.Sig(c.Comp) + "/" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + "/" + w + "/" + srcAlpha, h);
         if (!decGraphs.TryGetValue(key, out var g)) { if (decGraphs.Count > 64) decGraphs.Clear(); decGraphs[key] = g = Looks.DecoderGraph(c, w, h, srcAlpha, pin); }
         return g;
     }
@@ -858,7 +858,7 @@ public class Preview : Canvas
         bool pin = Warp.InDecoder(c), toon = Looks.InDecoder(c, pin);      // (key / drawn look / look effects / matte pin: through ffmpeg, the export's graph)
         if (lut == null && !toon) return L.Original;
         int pw = ExportSettings.Even(w), ph = ExportSettings.Even(h);
-        string key = (lut?.Sig ?? "") + "|" + (toon ? Toon.Sig(c.Toon) + "|" + Keyer.Sig(c.Key) + "|" + Looks.Sig(c.Looks) + "|" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + $"|{pw}x{ph}" : "");
+        string key = (lut?.Sig ?? "") + "|" + (toon ? Toon.Sig(c.Toon) + "|" + Keyer.Sig(c.Key) + "|" + Looks.Sig(c.Looks) + "|" + NodeComp.Sig(c.Comp) + "|" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + $"|{pw}x{ph}" : "");
         if (key == L.ProcKey) return L.Processed ?? L.Original;
         if (!toon) { L.Processed = Grade.ApplyTo(L.Original!, lut!); L.ProcKey = key; return L.Processed; }
         if (L.ProcBusy == key || ffmpeg == null) return L.Processed ?? L.Original;

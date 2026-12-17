@@ -60,6 +60,7 @@ public partial class MainWindow
             mi("Auto Ducking…", K("audio.ducking"), DuckingDialog, false, snd), "-",
             mi("Auto Colour", K("color.auto"), () => { if (ed.Selected is { } c) AutoGrade(c); }, false, SelectedClips(c => c.Kind is ClipKind.Video or ClipKind.Image).Count > 0),
             mi("Colour Match…", K("color.match"), ColorMatchDialog, false, SelectedClips(c => c.Kind is ClipKind.Video or ClipKind.Image).Count > 0),
+            mi("Edit Node Comp…", "", () => OpenNodeComp(), false, SelectedClips(c => c.Kind is ClipKind.Video or ClipKind.Image or ClipKind.Adjustment).Count > 0),
             mi("Remove Background", K("clip.removeBg"), () => _ = RemoveBackground(), false, ed.Selected is { Kind: ClipKind.Video }),
             mi("Blur Faces…", K("clip.blurFaces"), () => _ = BlurFacesDialog(), false, vid),
             mi("Auto Reframe with Push-in…", K("seq.reframeZoom"), ReframeZoomDialog, false, ed.Clips.Any(Editor.CoversFrame)), "-",
@@ -81,6 +82,7 @@ public partial class MainWindow
         if (ed.Sel.Count > 1) Item("Synchronize (by sound)", () => _ = SyncSelected(), K("clip.sync"));
         if (Mixer.HasSound(c)) { Item("Detect Beats (markers)…", BeatsDialog, K("audio.beats")); Item("Auto Ducking…", DuckingDialog, K("audio.ducking")); }
         if (c.Kind is ClipKind.Video or ClipKind.Image) Item("Colour Match…", ColorMatchDialog, K("color.match"));
+        if (c.Kind is ClipKind.Video or ClipKind.Image or ClipKind.Adjustment) Item("Edit Node Comp…", () => OpenNodeComp(c));
         if (c.Kind == ClipKind.Video) { Item("Remove Background", () => _ = RemoveBackground(), K("clip.removeBg")); Item("Blur Faces…", () => _ = BlurFacesDialog(), K("clip.blurFaces")); }
         Item("Save Preset…", SavePresetDialog, K("clip.savePreset"));
         if (c.Cam != null) menu.Items.Add(MultiCamMenu());

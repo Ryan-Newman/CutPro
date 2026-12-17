@@ -559,6 +559,60 @@ public static class SelfTest
                 te.Undo();
                 Check("tracks: one undo → 3 + 2, the clip back on row 1", Tracks.Video == 3 && Tracks.Audio == 2 && te.Clips[0].Track == 1);
             }
+            {
+                // Fusion-style node compositor (first slice): default graph, brightness, blur, merge+solid, JSON, ffmpeg string, paste attr
+                var g0 = NodeComp.Default();
+                Check("node comp: default MediaIn→MediaOut resolves; not Active until a tool is wired",
+                      NodeComp.Resolve(g0) != null && !NodeComp.Active(g0) && NodeComp.Graph(g0, 64, 36) == "");
+                var mid = NodeComp.AddNode(g0, CompNodeKind.BrightnessContrast, 160, 100);
+                mid.Amount = 40; mid.Contrast = 20;
+                g0.Links.Clear();
+                var inn = g0.Nodes.First(n => n.Kind == CompNodeKind.MediaIn);
+                var outn = g0.Nodes.First(n => n.Kind == CompNodeKind.MediaOut);
+                NodeComp.Connect(g0, inn.Id, "out", mid.Id, "in");
+                NodeComp.Connect(g0, mid.Id, "out", outn.Id, "in");
+                string fg = NodeComp.Graph(g0, 64, 36);
+                Check("node comp: MediaIn→BrightnessContrast→MediaOut builds eq filter",
+                      NodeComp.Resolve(g0) != null && fg.Contains("eq=brightness=") && fg.Contains("contrast="));
+                int w = 32, h = 24, stride = w * 4;
+                var buf = new byte[stride * h];
+                for (int i = 0; i < buf.Length; i += 4) { buf[i] = buf[i + 1] = buf[i + 2] = 80; buf[i + 3] = 255; }
+                var before = buf[0];
+                Check("node comp: CPU Apply brightens a mid-grey plate", NodeComp.Apply(g0, buf, w, h, stride) && buf[0] > before);
+                var g1 = NodeComp.Default();
+                var blur = NodeComp.AddNode(g1, CompNodeKind.Blur, 160, 100); blur.Amount = 20;
+                var i1 = g1.Nodes.First(n => n.Kind == CompNodeKind.MediaIn); var o1 = g1.Nodes.First(n => n.Kind == CompNodeKind.MediaOut);
+                g1.Links.Clear(); NodeComp.Connect(g1, i1.Id, "out", blur.Id, "in"); NodeComp.Connect(g1, blur.Id, "out", o1.Id, "in");
+                Check("node comp: blur graph uses gblur", NodeComp.Graph(g1, 64, 36).Contains("gblur=sigma="));
+                var g2 = NodeComp.Default();
+                var solid = NodeComp.AddNode(g2, CompNodeKind.Solid, 40, 220); solid.Color = "#FF0000"; solid.Opacity = 100;
+                var merge = NodeComp.AddNode(g2, CompNodeKind.Merge, 200, 160); merge.Amount = 50;
+                var i2 = g2.Nodes.First(n => n.Kind == CompNodeKind.MediaIn); var o2 = g2.Nodes.First(n => n.Kind == CompNodeKind.MediaOut);
+                g2.Links.Clear();
+                NodeComp.Connect(g2, i2.Id, "out", merge.Id, "bg");
+                NodeComp.Connect(g2, solid.Id, "out", merge.Id, "fg");
+                NodeComp.Connect(g2, merge.Id, "out", o2.Id, "in");
+                string mg = NodeComp.Graph(g2, 64, 36, "t");
+                Check("node comp: Solid+Merge builds color + blend graph",
+                      NodeComp.Resolve(g2) != null && mg.Contains("color=c=") && mg.Contains("blend=all_mode=normal"));
+                var json = NodeComp.RoundTrip(g2)!; var back = NodeComp.Parse(json)!;
+                Check("node comp: JSON round trip keeps nodes and links",
+                      back.Nodes.Count == g2.Nodes.Count && back.Links.Count == g2.Links.Count && NodeComp.Resolve(back) != null);
+                var pe = Fresh(out _); var pv = pe.Clips.Single(c => c.Kind == ClipKind.Video);
+                pv.Comp = g0.Clone();
+                Check("node comp: AttrsOf / Paste Attributes copies the graph",
+                      Editor.AttrsOf(pv).HasFlag(ClipAttr.Comp));
+                pe.Select(pv); pe.CopySelection();
+                var pe2 = Fresh(out _); var pv2 = pe2.Clips.Single(c => c.Kind == ClipKind.Video);
+                pe2.Select(pv2); pe2.PasteAttributes(pv, ClipAttr.Comp);
+                Check("node comp: pasted Comp is active with the same signature",
+                      NodeComp.Active(pv2.Comp) && NodeComp.Sig(pv2.Comp) == NodeComp.Sig(pv.Comp));
+                Check("node comp: Looks.ColourGraph includes the node graph when enabled",
+                      Looks.ColourGraph(pv, 36, "", 64).Contains("eq=brightness="));
+                pv.Comp!.Enabled = false;
+                Check("node comp: disabled graph is omitted from ColourGraph / InDecoder",
+                      !NodeComp.Active(pv.Comp) && Looks.ColourGraph(pv, 36) == "" && !Looks.InDecoder(pv, false));
+            }
         }
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, log);
