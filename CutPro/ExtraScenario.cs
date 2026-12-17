@@ -206,5 +206,33 @@ public partial class MainWindow
         var auto = Alert.Auto; Alert.Auto = null;
         GeneratorDialog(Generators.For(GenKind.Countdown), "Counting Leader");
         Alert.Auto = auto; Alert.Shown = null;
+        // time snap + razor second counters: 3 s grid, razor hover at 3 s into the first video clip
+        if (ed.Clips.FirstOrDefault(c => c.Kind == ClipKind.Video) is { } snapClip)
+        {
+            ShowSideView("Project"); ShowDock("Inspector");
+            SyncTimeSnapCombo(3); SnapChk.IsChecked = true;
+            Tl.ZoomTo(0, Math.Max(8, snapClip.Dur));
+            SetTool(TrimTool.Razor);
+            double cut = snapClip.Start + 3;
+            ed.Seek(cut);
+            Tl.HoverT = cut;
+            Tl.HoverRows = new List<int> { snapClip.Track };
+            if (snapClip.LinkId != null && ed.Clips.FirstOrDefault(c => c.LinkId == snapClip.LinkId && c.Kind == ClipKind.Audio) is { } ac)
+                Tl.HoverRows.Add(ac.Track);
+            Tl.HoverLens = Tl.HoverRows.Distinct().Select(r =>
+            {
+                var c = ed.Clips.First(x => x.Track == r && cut > x.Start && cut < x.End);
+                return (r, cut - c.Start, c.End - cut);
+            }).ToList();
+            Tl.InvalidateVisual(); Ph.InvalidateVisual();
+            await Task.Delay(700); shot(P(".timesnap.png"));
+            ed.Edit(() => ed.CutClips(ed.Linked(snapClip), cut), "Razor");
+            SetTool(TrimTool.Select);
+            Tl.HoverT = null; Tl.HoverRows.Clear(); Tl.HoverLens.Clear();
+            ed.Seek(snapClip.Start + 1.5);
+            Tl.InvalidateVisual(); Ph.InvalidateVisual();
+            await Task.Delay(500); shot(P(".razorcut.png"));
+            SyncTimeSnapCombo(0);
+        }
     }
 }

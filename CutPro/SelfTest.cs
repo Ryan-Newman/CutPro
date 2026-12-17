@@ -23,6 +23,19 @@ public static class SelfTest
         Check("video+audio imported as linked pair on V1/A1", v.LinkId != null && v.LinkId == a.LinkId && v.Track == 2 && a.Track == 3 && v.NoAudio);
         Check("clicking selects linked partner", ed.Sel.Count == 2);
 
+        // time snap grid: absolute marks + per-clip start + n × interval (e.g. 3 s into a clip)
+        {
+            var pts = new List<double>();
+            TimelineView.AddTimeSnapPoints(pts, 3, 10, new[] { v });
+            Check("time snap adds absolute 3/6/9 s marks", pts.Contains(3) && pts.Contains(6) && pts.Contains(9));
+            Check("time snap adds clip-relative marks from clip start", pts.Count(x => Near(x, v.Start + 3)) >= 1);
+            Check("sec label formats whole and fractional seconds", TimelineView.SecLabel(3) == "3s" && TimelineView.SecLabel(3.5) == "3.5s");
+            ed.Select(v); ed.SetClipDuration(new[] { v }, 3);
+            Check("SetClipDuration trims linked pair to 3 s", Near(v.Dur, 3) && Near(a.Dur, 3) && Near(v.Speed, 100));
+            ed.Undo();
+            Check("SetClipDuration undo restores length", Near(v.Dur, 10) && Near(a.Dur, 10));
+        }
+
         // razor cut twice -> three linked pairs
         ed.Edit(() => ed.CutClips(ed.Linked(v), 3.01));
         Check("razor cut is frame-accurate", ed.Clips.Any(c => Near(c.Start, 3.0)));
