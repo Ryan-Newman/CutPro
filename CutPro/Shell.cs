@@ -335,6 +335,9 @@ public partial class MainWindow
         else ShowSideView(tag);
     }
 
+    /// <summary>Activity bar Support/Donate (above Settings): same prayer-then-Stripe path as Help → Support/Donate.</summary>
+    void SupportDonate_Click(object sender, RoutedEventArgs e) => ShowSupportDonate();
+
     /// <summary>Shows a side view / panel wherever it is docked (DockUi); Settings always lives in the left side bar.</summary>
     void ShowSideView(string view, bool animate = true)
     {

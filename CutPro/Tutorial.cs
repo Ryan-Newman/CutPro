@@ -25,6 +25,9 @@ public static class Tutorial
         if (!force && AppSettings.Current.TutorialDone) return;
         new TutorialHost(win).Start();
     }
+
+    /// <summary>Tutorial step titles (tests).</summary>
+    internal static IReadOnlyList<string> StepTitles => TutorialHost.StepTitles;
 }
 
 sealed class TutorialHost
@@ -42,7 +45,7 @@ sealed class TutorialHost
     Rect hole;
     bool dismissForever;
 
-    // Keep it short: modern tours aim for ≤5 focused steps (Atlassian: ideally ≤3).
+    // Short spotlight tour; last step points at the activity-bar Support/Donate control.
     static readonly (string Title, string Body, Func<MainWindow, FrameworkElement?>? Target)[] Steps =
     {
         ("Meet your desk",
@@ -60,7 +63,13 @@ sealed class TutorialHost
         ("Make it yours",
          "Theme menu (top right) restyles the desk. Library previews effects on your selected clip. Help → Tutorial reopens this anytime.",
          w => w.StatusCard),
+        ("Support / Donate",
+         "Optional support lives on the left icon bar (black & gold, above Settings). First click shows a short prayer prompt; Continue or a later click opens Stripe. V-Edit stays free — support does not unlock features.",
+         w => w.ActSupportDonate),
     };
+
+    /// <summary>Tutorial step titles (tests / docs).</summary>
+    internal static IReadOnlyList<string> StepTitles => Steps.Select(s => s.Title).ToList();
 
     public TutorialHost(MainWindow win)
     {

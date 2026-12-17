@@ -156,10 +156,12 @@ public partial class MainWindow
             Check(new[] { "Add Clip Marker", "Copy", "Paste Attributes…", "Group", "Reveal in Project", "Replace / Relink Media…", "Properties…" }.All(extras.Contains) && cm.Items.OfType<MenuItem>().Any(m => (string)m.Header == "Layout (split screen / picture in picture)"),
                   $"the clip menu adds marker / clipboard / attributes / layout / group / reveal / relink / properties ({extras.Count} items)");
 
-            // ---------- Help → Support/Donate ----------
+            // ---------- Help → Support/Donate (+ activity-bar twin above Settings) ----------
             var help = MenuItems("Help");
             Check(help.Any(m => m.StartsWith("Support/Donate|")) && !help.Any(m => m.StartsWith("Donate…|")),
                   "the Help menu: Support/Donate (prayer then Stripe; no old Donate…)");
+            Check(ActSupportDonate != null && ActSupportDonate.IsVisible && Equals(ActSupportDonate.Content, "\uEB52"),
+                  "activity bar: Support/Donate control is above Settings (heart icon)");
             {
                 SupportDonate.Reset();
                 var opened = new List<string>();
@@ -180,6 +182,12 @@ public partial class MainWindow
                     Alert.Auto = null;
                     ShowSupportDonate();
                     Check(opened.Count == 1 && opened[0] == SupportDonate.PayUrl, "second Support/Donate opens Stripe");
+
+                    // activity-bar button uses the same path (prayer already shown → opens Stripe)
+                    opened.Clear();
+                    SupportDonate_Click(ActSupportDonate, new RoutedEventArgs());
+                    Check(opened.Count == 1 && opened[0] == SupportDonate.PayUrl,
+                          "activity-bar Support/Donate reuses the prayer-then-Stripe flow");
                 }
                 finally { SupportDonate.OpenUrlHook = oldHook; Alert.Auto = oldAuto; SupportDonate.Reset(); }
             }

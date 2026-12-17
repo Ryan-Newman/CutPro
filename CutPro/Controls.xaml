@@ -231,6 +231,48 @@
         </Setter>
     </Style>
 
+    <!-- Support/Donate on the activity bar: fixed black + gold so it stands out from every theme -->
+    <Style x:Key="ActivityDonate" TargetType="Button">
+        <Setter Property="Width" Value="48"/>
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="Foreground" Value="#D4AF37"/>
+        <Setter Property="Background" Value="#0A0A0A"/>
+        <Setter Property="BorderBrush" Value="#D4AF37"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="ToolTip" Value="Support/Donate"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="4" Margin="6"/>
+                        <Border x:Name="glow" Background="#22D4AF37" CornerRadius="4" Margin="6" Opacity="0"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="#F5D76E"/>
+                            <Setter TargetName="bd" Property="BorderThickness" Value="2"/>
+                            <Setter TargetName="glow" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="#1A1408"/>
+                            <Setter Property="Foreground" Value="#FFE08A"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ===== Text input ===== -->
     <Style TargetType="TextBox">
         <Setter Property="Background" Value="{DynamicResource B.Input.Bg}"/>

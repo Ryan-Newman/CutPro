@@ -410,6 +410,8 @@ public static class SelfTest
               && SupportDonate.Message.Contains("V-Edit stays completely free. Support does not unlock features.")
               && !SupportDonate.Message.Contains("download", StringComparison.OrdinalIgnoreCase)
               && !SupportDonate.Message.Contains("owner.html", StringComparison.OrdinalIgnoreCase));
+        Check("tutorial ends with Support / Donate",
+              Tutorial.StepTitles.Count >= 1 && Tutorial.StepTitles[^1] == "Support / Donate");
         {
             SupportDonate.Reset();
             var opened = new List<string>();
