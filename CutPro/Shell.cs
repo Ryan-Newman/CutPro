@@ -165,7 +165,7 @@ public partial class MainWindow
                     MI("Record Screen…", K("media.screen"), RecordScreen),
                     MI("Record Webcam…", K("media.webcam"), RecordWebcam),
                     MI("Record Voice-over…", K("audio.voiceover"), () => VoiceOverDialog()), "-",
-                    MI("Export…", K("file.export"), () => Export_Click(this, e)), MI("Render Queue", "", () => ShowDock("Queue")),
+                    MI("Export…", K("file.export"), () => Export_Click(this, e)), MI("Queue", "", () => ShowDock("Queue")),
                     MI("Export EDL…", K("file.exportEdl"), () => ExportInterchange(false), enabled: ed.Clips.Count > 0),
                     MI("Export OpenTimelineIO…", K("file.exportOtio"), () => ExportInterchange(true), enabled: ed.Clips.Count > 0),
                     MI("Publish…", K("file.publish"), () => OpenPublish(null)), "-",

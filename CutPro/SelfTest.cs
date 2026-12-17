@@ -323,6 +323,20 @@ public static class SelfTest
         foreach (var f in gkTemps) try { File.Delete(f); } catch { }
         Check("export graph: key graph + matte multiply, lut2 blend, flip", gk.Contains("chromakey=color=0x00B140") && gk.Contains("lut2=") && gk.Contains("hflip") && gk.Contains("alphamerge"));
         Check("garbage matte is in the key graph (preview decoder and export share it)", Keyer.HasGarbage(kv.Key!) && gk.Contains("pad=") && gk.Contains("black@0"));
+        {
+            // Ultra key View → Matte: preview-only grayscale of alpha; decoder Sig ignores MatteView; project JSON keeps it
+            var px = new byte[] { 10, 20, 30, 0, 40, 50, 60, 128, 70, 80, 90, 255 };
+            Keyer.AlphaMatte(px, 3, 1);
+            Check("AlphaMatte writes opaque grayscale of alpha", px[0] == 0 && px[1] == 0 && px[2] == 0 && px[3] == 255
+                  && px[4] == 128 && px[5] == 128 && px[6] == 128 && px[7] == 255
+                  && px[8] == 255 && px[9] == 255 && px[10] == 255 && px[11] == 255);
+            string sigOff = Keyer.Sig(kv.Key);
+            kv.Key!.MatteView = true;
+            Check("MatteView is preview-only: Keyer.Sig ignores it", Keyer.Sig(kv.Key) == sigOff && Keyer.ShowsMatte(kv.Key));
+            var round = System.Text.Json.JsonSerializer.Deserialize<ChromaKey>(System.Text.Json.JsonSerializer.Serialize(kv.Key));
+            Check("MatteView round-trips in project JSON", round is { MatteView: true });
+            kv.Key.MatteView = false;
+        }
 
         // transitions (shape / move), audio effects, look effects, track matte, anchor point, corner pin: they ride with the clip and reach the export graph
         var en = new Editor(); en.Media.Add(sm);

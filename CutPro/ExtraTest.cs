@@ -280,6 +280,24 @@ public static partial class ExtraTest
         key.Invert = false;
         Check(Math.Abs(Grade.Matte(new HslKey { Hue = 350, HueWidth = 20 }, 1, 0, 0.1) - 1) < 1e-9, "the hue range wraps around red (350° ± 20° takes in 6°)");
 
+        // Hue↔Sat / Luma↔Sat curves (baked into the same LUT; mid-line Y = 0.5 = identity)
+        Check(Grade.For(new ColorGrade { CurveHueSat = null, CurveLumaSat = null }) == null, "null Hue↔Sat / Luma↔Sat need no LUT");
+        // kill saturation of reds (hue ≈ 0): flat 0 near red, mid elsewhere
+        var hsLut = Grade.For(new ColorGrade { CurveHueSat = new[] { 0.0, 0, 0.05, 0, 0.12, 0.5, 1, 0.5 } })!;
+        var redHs = Px(hsLut, 255, 0, 0); var cyanHs = Px(hsLut, 0, 220, 220);
+        int redChroma = Math.Max(redHs[2], Math.Max(redHs[1], redHs[0])) - Math.Min(redHs[2], Math.Min(redHs[1], redHs[0]));
+        int cyanChroma = Math.Max(cyanHs[2], Math.Max(cyanHs[1], cyanHs[0])) - Math.Min(cyanHs[2], Math.Min(cyanHs[1], cyanHs[0]));
+        Check(redChroma < 20 && cyanChroma > 150, $"Hue↔Sat: red desaturated (chroma {redChroma}), cyan kept (chroma {cyanChroma})");
+        // Luma↔Sat: zero sat in the shadows, keep highlights
+        var lsLut = Grade.For(new ColorGrade { CurveLumaSat = new[] { 0.0, 0, 0.25, 0, 0.45, 0.5, 1, 0.5 } })!;
+        var darkLs = Px(lsLut, 40, 10, 10); var brightLs = Px(lsLut, 240, 40, 40);
+        int darkChroma = Math.Max(darkLs[2], Math.Max(darkLs[1], darkLs[0])) - Math.Min(darkLs[2], Math.Min(darkLs[1], darkLs[0]));
+        int brightChroma = Math.Max(brightLs[2], Math.Max(brightLs[1], brightLs[0])) - Math.Min(brightLs[2], Math.Min(brightLs[1], brightLs[0]));
+        Check(darkChroma < 15 && brightChroma > 150, $"Luma↔Sat: dark red grey (chroma {darkChroma}), bright red kept (chroma {brightChroma})");
+        Check(!new ColorGrade { CurveHueSat = new[] { 0.0, 0.2, 1, 0.5 } }.ColorIdentity
+              && !new ColorGrade { CurveLumaSat = new[] { 0.0, 0.8, 1, 0.5 } }.ColorIdentity,
+              "Hue↔Sat / Luma↔Sat points mark the grade as non-identity");
+
         // preview = export: the qualifier, a power window, an inverted one (a picture: the preview renders at once)
         var pattern = Path.Combine(dir, "pattern.png");
         FxTest.Save(FxTest.Pattern(), pattern);
