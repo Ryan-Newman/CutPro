@@ -305,6 +305,8 @@ public static class Loc
         "Text animation|Textanimation|Animación de texto|Animation du texte", "Roll / crawl|Rollen / Kriechen|Desplazamiento vertical / horizontal|Défilement / bandeau",
         "HSL Secondary|HSL-Sekundär|HSL secundaria|TSL secondaire", "Show mask|Maske anzeigen|Mostrar máscara|Afficher le masque", "Hue range|Farbtonbereich|Rango de tono|Plage de teinte",
         "Hue shift|Farbtonverschiebung|Cambio de tono|Décalage de teinte", "Softness|Weichheit|Suavidad|Douceur",
+        "Hue↔Sat|Farbton↔Sätt.|Tono↔Sat.|Teinte↔Sat.", "Luma↔Sat|Luma↔Sätt.|Luma↔Sat.|Luma↔Sat.",
+        "Curves|Kurven|Curvas|Courbes",
         "Distort|Verzerren|Distorsionar|Déformation", "Mesh Warp|Gitterverzerrung|Deformación de malla|Déformation par maillage", "Reset the mesh|Gitter zurücksetzen|Restablecer la malla|Réinitialiser le maillage",
         "Noise reduction|Rauschunterdrückung|Reducción de ruido|Réduction du bruit", "Interpolation|Interpolation|Interpolación|Interpolation",
         "Clean up|Bereinigen|Limpiar|Nettoyer", "Attach to object…|An Objekt anheften…|Adjuntar al objeto…|Attacher à l'objet…",

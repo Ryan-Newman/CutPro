@@ -64,11 +64,15 @@ public sealed class ColorGrade
     public Wheel Lift { get; set; } = new();
     public Wheel Gamma { get; set; } = new();
     public Wheel Gain { get; set; } = new();
-    // curves: (x, y) pairs in 0…1, sorted by x (null = straight)
+    // curves: (x, y) pairs in 0…1, sorted by x (null = straight / identity)
     public double[]? Curve { get; set; }
     public double[]? CurveR { get; set; }
     public double[]? CurveG { get; set; }
     public double[]? CurveB { get; set; }
+    /// <summary>Hue vs saturation: X = hue / 360, Y = mid-line 0.5 means no change (scale = 2·Y).</summary>
+    public double[]? CurveHueSat { get; set; }
+    /// <summary>Luma vs saturation: X = Rec. 709 luma, Y = mid-line 0.5 means no change (scale = 2·Y).</summary>
+    public double[]? CurveLumaSat { get; set; }
     // vignette (spatial: drawn over the clip, not part of the LUT)
     public double Vignette { get; set; }             // −100 dark … 100 light
     public double VigMidpoint { get; set; } = 50;
@@ -82,15 +86,17 @@ public sealed class ColorGrade
     public bool ColorIdentity =>
         Temperature == 0 && Tint == 0 && Exposure == 0 && Contrast == 0 && Highlights == 0 && Shadows == 0 && Whites == 0 && Blacks == 0
         && Math.Abs(Saturation - 100) < 1e-9 && Vibrance == 0 && (string.IsNullOrEmpty(Look) || LookAmount <= 0) && Faded == 0
-        && Lift.IsZero && Gamma.IsZero && Gain.IsZero && Curve == null && CurveR == null && CurveG == null && CurveB == null && (Hsl == null || Hsl.IsZero);
+        && Lift.IsZero && Gamma.IsZero && Gain.IsZero && Curve == null && CurveR == null && CurveG == null && CurveB == null
+        && CurveHueSat == null && CurveLumaSat == null && (Hsl == null || Hsl.IsZero);
     public bool HasVignette => Math.Abs(Vignette) > 1e-9;
 }
 
 /// <summary>
-/// The colour pipeline: every per-pixel setting of a <see cref="ColorGrade"/> (white balance, tone, saturation, look, wheels, curves) is
-/// baked into one 33³ 3D LUT. The export applies it with ffmpeg's <c>lut3d</c> (tetrahedral, from a .cube file); the preview applies the
-/// same table to each decoded frame with the same interpolation (<see cref="Apply"/>), so both match. The vignette is drawn by WPF
-/// (<see cref="VignetteBrush"/>): the preview puts it over the clip, the export overlays the same picture as a PNG.
+/// The colour pipeline: every per-pixel setting of a <see cref="ColorGrade"/> (white balance, tone, saturation, look, wheels, RGB /
+/// Hue↔Sat / Luma↔Sat curves) is baked into one 33³ 3D LUT. The export applies it with ffmpeg's <c>lut3d</c> (tetrahedral, from a
+/// .cube file); the preview applies the same table to each decoded frame with the same interpolation (<see cref="Apply"/>), so both
+/// match. The vignette is drawn by WPF (<see cref="VignetteBrush"/>): the preview puts it over the clip, the export overlays the same
+/// picture as a PNG.
 /// </summary>
 public static class Grade
 {
@@ -143,7 +149,7 @@ public static class Grade
     {
         var d = new float[N * N * N * 3];
         var cube = IsCube(g.Look) ? Cube(g.Look!) : null;
-        var curves = new[] { Spline(g.Curve), Spline(g.CurveR), Spline(g.CurveG), Spline(g.CurveB) };
+        var curves = new[] { Spline(g.Curve), Spline(g.CurveR), Spline(g.CurveG), Spline(g.CurveB), Spline(g.CurveHueSat), Spline(g.CurveLumaSat) };
         Parallel.For(0, N, ri =>
         {
             for (int gi = 0; gi < N; gi++)
@@ -230,6 +236,18 @@ public static class Grade
         if (curves[1] is { } cr) r = cr(C01(r));
         if (curves[2] is { } cg) gg = cg(C01(gg));
         if (curves[3] is { } cb) b = cb(C01(b));
+        // 6b. Hue vs Sat / Luma vs Sat (baked into the LUT — colour alone; mid-line Y = 0.5 → scale 1)
+        if (curves[4] is { } || curves[5] is { })
+        {
+            r = C01(r); gg = C01(gg); b = C01(b);
+            double L = Luma(r, gg, b), scale = 1;
+            if (curves[4] is { } hs) { var (h, _, _) = Hsl(r, gg, b); scale *= 2 * hs(h / 360.0); }
+            if (curves[5] is { } ls) scale *= 2 * ls(L);
+            if (Math.Abs(scale - 1) > 1e-9)
+            {
+                r = C01(L + (r - L) * scale); gg = C01(L + (gg - L) * scale); b = C01(L + (b - L) * scale);
+            }
+        }
         // 7. HSL secondary: a correction weighted by how much the colour is in the picked range
         if (g.Hsl is { } hk && !hk.IsZero)
         {
