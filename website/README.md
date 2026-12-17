@@ -61,4 +61,4 @@ Sign the Setup with Authenticode before calling a build a public signed release.
 
 ## Support/Donate / contact
 
-The Stripe Payment Link is live on the Support/Donate section. Change it in `website/site.js` and the Support/Donate markup together if the processor moves. The ministry Outlook address is on the privacy page.
+The Stripe Payment Link is live on the Support/Donate section. The first Support/Donate click opens a floating prayer modal (dimmed page behind it); Continue or a later Support/Donate click opens Stripe. Change the link in `website/site.js` and the Support/Donate markup together if the processor moves. The ministry Outlook address is on the privacy page.
