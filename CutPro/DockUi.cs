@@ -69,7 +69,7 @@ public partial class MainWindow
         BuildTranscriptView();
         Add("Transcript", "Transcript", TranscriptView, "Left", ActTranscript);
         BuildQueueView();
-        Add("Queue", "Render Queue", QueueView, "Left", ActQueue);
+        Add("Queue", "Queue", QueueView, "Left", ActQueue);
         Add("Inspector", "Effect Controls", InspectorView, "Right", ActInspector);
         BuildSourceView();
         Add("Source", "Source", SourceView, "Right", ActSource);

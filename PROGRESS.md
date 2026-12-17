@@ -27,8 +27,12 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
 ## Recent (2026-12-17)
+<<<<<<< HEAD
 - ✅ Chroma matte view: Ultra key View → Composite / Matte — Matte solos the keyed clip's alpha as grayscale in the program monitor (white keeps, black is transparent); export unchanged (`ChromaKey.MatteView`, `Keyer.AlphaMatte`)
 - ✅ Hue↔Sat and Luma↔Sat curves in Lumetri ▸ Curves (with RGB); mid-line = no change; baked into the grade LUT (`CurveHueSat` / `CurveLumaSat`, `CurveEditor` channels 4–5); `--extratest` secondary checks
+=======
+- ✅ Publish polish #13: background **UploadQueue** in the Queue panel; chunk retry + resume (YouTube Range, Vimeo tus, Meta rupload); BYO local OAuth path documented (`website/oauth.html`, Accounts Setup guide). No shared hosted OAuth (platforms forbid one client for every install). `--uploadtest` covers retry / resume / queue.
+>>>>>>> ede8c67 (Publish: upload queue, retry/resume, BYO OAuth guide)
 - ✅ OCIO colour management step: config load (built-in ACES YAML or user `.ocio`), working spaces Rec.709 / ACEScct / ACEScg / ACES2065-1, display/view (sRGB / Rec.709 / Display P3), grade LUT export path (`Ocio.cs`, Sequence settings, `--ociotest`)
 - ✅ Native VST3 in-process hosting (`Vst3Host`): Help ▸ VST3 Plug-ins… attaches stereo inserts to clip Audio FX (mixer + export); no NuGet bridge; editor UI / instruments still out
 - ✅ GPU export titles + soft opacity/fade: Normal-blend titles bake into full-frame GPU cuts (`yuva420p` `hwupload_cuda` + `overlay_cuda` on each underlay's `scale_cuda`, same bake pattern as PiP); soft opacity / fade-in/out on an otherwise plain GPU fill keeps `scale_cuda` and composites with `overlay_cuda`. NVENC stay-on-GPU converts planar graphs with `scale_cuda=format=nv12`. Transitions / grades / keys / 10-bit / HDR still CPU. `--gputest` covers baked titles + soft-alpha. Roadmap item 7 partial ship.

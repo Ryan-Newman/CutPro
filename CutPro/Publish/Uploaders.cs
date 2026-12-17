@@ -153,21 +153,36 @@ public static class Uploaders
         init.Headers.Add("X-Upload-Content-Type", Http.Mime(file));
         string session;
         using (var r = await Http.SendAsync(init, ct)) session = r.Headers.Location?.ToString() ?? throw new Exception("YouTube didn't return an upload address.");
-        // 8 MB chunks (a multiple of 256 KB); 308 = "resume incomplete", 200/201 = done
+        // 8 MB chunks (a multiple of 256 KB); 308 = "resume incomplete", 200/201 = done. On a drop, query Range and continue.
         const int chunk = 32 * 256 * 1024;
         JsonObject? video = null;
-        for (long off = 0; off < size; off += chunk)
+        long off = 0; int resumeTries = 0;
+        while (off < size)
         {
             int n = (int)Math.Min(chunk, size - off);
-            var put = new HttpRequestMessage(HttpMethod.Put, session.StartsWith("http") && Http.MockBase == null ? session : Http.Url(session)) { Content = Http.Chunk(file, off, n, Http.Mime(file)) };
-            put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            put.Content.Headers.ContentRange = new ContentRangeHeaderValue(off, off + n - 1, size);
-            using var res = await Http.Client.SendAsync(put, ct);
-            if ((int)res.StatusCode == 308) { progress.Report((off + n) / (double)size); continue; }
-            var body = await res.Content.ReadAsStringAsync(ct);
-            if (!res.IsSuccessStatusCode) throw new HttpRequestException($"YouTube upload failed: {(int)res.StatusCode} {body}");
-            video = JsonNode.Parse(body) as JsonObject;
-            progress.Report(1);
+            try
+            {
+                video = await Http.WithRetryAsync(async tokenCt =>
+                {
+                    var put = new HttpRequestMessage(HttpMethod.Put, session.StartsWith("http") && Http.MockBase == null ? session : Http.Url(session)) { Content = Http.Chunk(file, off, n, Http.Mime(file)) };
+                    put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                    put.Content.Headers.ContentRange = new ContentRangeHeaderValue(off, off + n - 1, size);
+                    using var res = await Http.Client.SendAsync(put, tokenCt);
+                    if ((int)res.StatusCode == 308) return null;
+                    var body = await res.Content.ReadAsStringAsync(tokenCt);
+                    if (!res.IsSuccessStatusCode) throw new HttpRequestException($"YouTube upload failed: {(int)res.StatusCode} {body}", null, res.StatusCode);
+                    return JsonNode.Parse(body) as JsonObject;
+                }, ct);
+                off += n; resumeTries = 0;
+                progress.Report(Math.Min(off, size) / (double)size);
+                if (video != null) break;
+            }
+            catch (Exception ex) when (Http.Transient(ex) && !ct.IsCancellationRequested && ++resumeTries <= 5)
+            {
+                (off, video) = await YouTubeUploadedAsync(session, token, size, ct);
+                progress.Report(off / (double)size);
+                if (video != null) break;
+            }
         }
         string id = (string?)video?["id"] ?? throw new Exception("YouTube didn't return the video id.");
         if (V(v, "thumbnail") is { Length: > 0 } thumb && File.Exists(thumb))
@@ -180,6 +195,28 @@ public static class Uploaders
             await Http.SendJsonAsync(Http.Req(HttpMethod.Post, "https://www.googleapis.com/youtube/v3/playlistItems?part=snippet", token,
                 new JsonObject { ["snippet"] = new JsonObject { ["playlistId"] = pl, ["resourceId"] = new JsonObject { ["kind"] = "youtube#video", ["videoId"] = id } } }), ct);
         return $"https://youtu.be/{id}";
+    }
+
+    /// <summary>YouTube resumable status: empty PUT with <c>bytes */size</c> → 308 + Range, or 200 with the finished video.</summary>
+    static async Task<(long offset, JsonObject? video)> YouTubeUploadedAsync(string session, string token, long size, CancellationToken ct)
+    {
+        var put = new HttpRequestMessage(HttpMethod.Put, session.StartsWith("http") && Http.MockBase == null ? session : Http.Url(session)) { Content = new ByteArrayContent(Array.Empty<byte>()) };
+        put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        put.Content.Headers.ContentRange = new ContentRangeHeaderValue(size);
+        using var res = await Http.Client.SendAsync(put, ct);
+        if (res.IsSuccessStatusCode)
+        {
+            var body = await res.Content.ReadAsStringAsync(ct);
+            return (size, string.IsNullOrWhiteSpace(body) ? null : JsonNode.Parse(body) as JsonObject);
+        }
+        if ((int)res.StatusCode != 308) throw new HttpRequestException($"YouTube resume query failed: {(int)res.StatusCode} {await res.Content.ReadAsStringAsync(ct)}", null, res.StatusCode);
+        if (res.Headers.TryGetValues("Range", out var ranges))
+        {
+            string r = ranges.First(); // bytes=0-N
+            int dash = r.LastIndexOf('-');
+            if (dash >= 0 && long.TryParse(r[(dash + 1)..], out var end)) return (end + 1, null);
+        }
+        return (0, null);
     }
 
     // ---------------- TikTok: Content Posting API, Direct Post, FILE_UPLOAD ----------------
@@ -214,9 +251,13 @@ public static class Uploaders
         for (long i = 0; i < count; i++)
         {
             long a0 = i * chunk, a1 = i == count - 1 ? size - 1 : a0 + chunk - 1;
-            var put = new HttpRequestMessage(HttpMethod.Put, Http.Url(uploadUrl)) { Content = Http.Chunk(file, a0, (int)(a1 - a0 + 1), Http.Mime(file)) };
-            put.Content.Headers.ContentRange = new ContentRangeHeaderValue(a0, a1, size);
-            (await Http.SendAsync(put, ct)).Dispose();
+            await Http.WithRetryAsync(async tokenCt =>
+            {
+                var put = new HttpRequestMessage(HttpMethod.Put, Http.Url(uploadUrl)) { Content = Http.Chunk(file, a0, (int)(a1 - a0 + 1), Http.Mime(file)) };
+                put.Content.Headers.ContentRange = new ContentRangeHeaderValue(a0, a1, size);
+                (await Http.SendAsync(put, tokenCt)).Dispose();
+                return 0;
+            }, ct);
             progress.Report((a1 + 1) / (double)size * 0.9);
         }
         for (int k = 0; k < 120; k++)
@@ -267,15 +308,55 @@ public static class Uploaders
         catch { return "Posted to Instagram"; }
     }
 
-    /// <summary>Meta resumable upload (rupload.facebook.com): the whole file from offset 0, headers offset / file_size.</summary>
+    /// <summary>Meta resumable upload (rupload.facebook.com): stream from the current offset; on a drop, GET the server's offset and continue.</summary>
     static async Task RUpload(string url, string token, string file, long size, IProgress<double> progress, CancellationToken ct)
     {
-        await using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, true);
-        var req = new HttpRequestMessage(HttpMethod.Post, Http.Url(url)) { Content = new ProgressContent(fs, size, x => progress.Report(x * 0.85)) };
+        long off = 0; int tries = 0;
+        while (off < size)
+        {
+            try
+            {
+                await using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, true);
+                fs.Position = off;
+                long left = size - off;
+                var req = new HttpRequestMessage(HttpMethod.Post, Http.Url(url))
+                {
+                    Content = new ProgressContent(fs, left, x => progress.Report((off + x * left) / (double)size * 0.85)),
+                };
+                req.Headers.Authorization = new AuthenticationHeaderValue("OAuth", token);
+                req.Headers.Add("offset", off.ToString());
+                req.Headers.Add("file_size", size.ToString());
+                (await Http.SendAsync(req, ct)).Dispose();
+                progress.Report(0.85);
+                return;
+            }
+            catch (Exception ex) when (Http.Transient(ex) && !ct.IsCancellationRequested && ++tries < 5)
+            {
+                Http.RetryDelays++;
+                if (Http.MockBase == null) await Task.Delay(Math.Min(30_000, 400 * (1 << (tries - 1))), ct);
+                else await Task.Delay(1, ct);
+                off = await MetaUploadedAsync(url, token, ct);
+                progress.Report(off / (double)size * 0.85);
+                if (off >= size) return;
+            }
+        }
+    }
+
+    /// <summary>Meta rupload: GET returns how many bytes the server already has (header <c>offset</c> / JSON).</summary>
+    static async Task<long> MetaUploadedAsync(string url, string token, CancellationToken ct)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, Http.Url(url));
         req.Headers.Authorization = new AuthenticationHeaderValue("OAuth", token);
-        req.Headers.Add("offset", "0");
-        req.Headers.Add("file_size", size.ToString());
-        (await Http.SendAsync(req, ct)).Dispose();
+        using var res = await Http.Client.SendAsync(req, ct);
+        if (res.Headers.TryGetValues("offset", out var offs) && long.TryParse(offs.First(), out var o)) return o;
+        var body = await res.Content.ReadAsStringAsync(ct);
+        try
+        {
+            var j = JsonNode.Parse(body);
+            if (long.TryParse(j?["offset"]?.ToString(), out var jo)) return jo;
+        }
+        catch { }
+        return 0;
     }
 
     static async Task WaitMetaAsync(string url, string field, string done, CancellationToken ct)
@@ -320,10 +401,14 @@ public static class Uploaders
         long start = long.Parse(st["start_offset"]!.ToString()), end = long.Parse(st["end_offset"]!.ToString());
         while (start < end)
         {
-            var form = Http.Form();
-            form.Add(Http.Field("upload_phase", "transfer")); form.Add(Http.Field("upload_session_id", sess)); form.Add(Http.Field("start_offset", start.ToString()));
-            form.Add(Http.Part(Http.Chunk(file, start, (int)(end - start), "application/octet-stream"), "video_file_chunk", "chunk"));
-            var tr = await Http.SendJsonAsync(new HttpRequestMessage(HttpMethod.Post, Http.Url($"https://graph-video.facebook.com/v23.0/{page}/videos?access_token={pt}")) { Content = form }, ct);
+            long s0 = start, e0 = end;
+            var tr = await Http.WithRetryAsync(async tokenCt =>
+            {
+                var form = Http.Form();
+                form.Add(Http.Field("upload_phase", "transfer")); form.Add(Http.Field("upload_session_id", sess)); form.Add(Http.Field("start_offset", s0.ToString()));
+                form.Add(Http.Part(Http.Chunk(file, s0, (int)(e0 - s0), "application/octet-stream"), "video_file_chunk", "chunk"));
+                return await Http.SendJsonAsync(new HttpRequestMessage(HttpMethod.Post, Http.Url($"https://graph-video.facebook.com/v23.0/{page}/videos?access_token={pt}")) { Content = form }, tokenCt);
+            }, ct);
             start = long.Parse(tr["start_offset"]!.ToString()); end = long.Parse(tr["end_offset"]!.ToString());
             progress.Report(Math.Min(start, size) / (double)size * 0.95);
         }
@@ -348,10 +433,15 @@ public static class Uploaders
         for (long off = 0; off < size; off += chunk, seg++)
         {
             int n = (int)Math.Min(chunk, size - off);
-            var form = Http.Form();
-            form.Add(Http.Field("segment_index", seg.ToString())); form.Add(Http.Part(Http.Chunk(file, off, n, "application/octet-stream"), "media", "blob"));
-            var r = Http.Req(HttpMethod.Post, $"https://api.x.com/2/media/upload/{id}/append", token); r.Content = form;
-            (await Http.SendAsync(r, ct)).Dispose();
+            int segment = seg;
+            await Http.WithRetryAsync(async tokenCt =>
+            {
+                var form = Http.Form();
+                form.Add(Http.Field("segment_index", segment.ToString())); form.Add(Http.Part(Http.Chunk(file, off, n, "application/octet-stream"), "media", "blob"));
+                var r = Http.Req(HttpMethod.Post, $"https://api.x.com/2/media/upload/{id}/append", token); r.Content = form;
+                (await Http.SendAsync(r, tokenCt)).Dispose();
+                return 0;
+            }, ct);
             progress.Report((off + n) / (double)size * 0.85);
         }
         var fin = await Http.SendJsonAsync(Http.Req(HttpMethod.Post, $"https://api.x.com/2/media/upload/{id}/finalize", token), ct);
@@ -414,10 +504,14 @@ public static class Uploaders
         foreach (var ins in val["uploadInstructions"]!.AsArray())
         {
             long a0 = long.Parse(ins!["firstByte"]!.ToString()), a1 = long.Parse(ins["lastByte"]!.ToString());
-            var put = new HttpRequestMessage(HttpMethod.Put, Http.Url((string)ins["uploadUrl"]!)) { Content = Http.Chunk(file, a0, (int)(a1 - a0 + 1), "application/octet-stream") };
-            put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var res = await Http.SendAsync(put, ct);
-            etags.Add(res.Headers.ETag?.Tag.Trim('"') ?? (res.Headers.TryGetValues("etag", out var e) ? e.First().Trim('"') : ""));
+            string etag = await Http.WithRetryAsync(async tokenCt =>
+            {
+                var put = new HttpRequestMessage(HttpMethod.Put, Http.Url((string)ins["uploadUrl"]!)) { Content = Http.Chunk(file, a0, (int)(a1 - a0 + 1), "application/octet-stream") };
+                put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using var res = await Http.SendAsync(put, tokenCt);
+                return res.Headers.ETag?.Tag.Trim('"') ?? (res.Headers.TryGetValues("etag", out var e) ? e.First().Trim('"') : "");
+            }, ct);
+            etags.Add(etag);
             progress.Report((a1 + 1) / (double)size * 0.9);
         }
         await Http.SendJsonAsync(Li(HttpMethod.Post, "https://api.linkedin.com/rest/videos?action=finalizeUpload", token,
@@ -486,22 +580,44 @@ public static class Uploaders
         var created = await Http.SendJsonAsync(Profile.Vimeo(Http.Req(HttpMethod.Post, "https://api.vimeo.com/me/videos", token, body)), ct);
         string upload = (string)created["upload"]!["upload_link"]!, uri = (string?)created["uri"] ?? "", link = (string?)created["link"] ?? "";
         const int chunk = 32 << 20;
-        long off = 0;
+        long off = 0; int resumeTries = 0;
         while (off < size)
         {
             int n = (int)Math.Min(chunk, size - off);
-            var patch = new HttpRequestMessage(HttpMethod.Patch, Http.Url(upload)) { Content = Http.Chunk(file, off, n, "application/offset+octet-stream") };
-            patch.Headers.Add("Tus-Resumable", "1.0.0");
-            patch.Headers.Add("Upload-Offset", off.ToString());
-            using var res = await Http.SendAsync(patch, ct);
-            off = res.Headers.TryGetValues("Upload-Offset", out var o) && long.TryParse(o.First(), out var no) ? no : off + n;
-            progress.Report(off / (double)size);
+            try
+            {
+                off = await Http.WithRetryAsync(async tokenCt =>
+                {
+                    var patch = new HttpRequestMessage(HttpMethod.Patch, Http.Url(upload)) { Content = Http.Chunk(file, off, n, "application/offset+octet-stream") };
+                    patch.Headers.Add("Tus-Resumable", "1.0.0");
+                    patch.Headers.Add("Upload-Offset", off.ToString());
+                    using var res = await Http.SendAsync(patch, tokenCt);
+                    return res.Headers.TryGetValues("Upload-Offset", out var o) && long.TryParse(o.First(), out var no) ? no : off + n;
+                }, ct);
+                resumeTries = 0;
+                progress.Report(off / (double)size);
+            }
+            catch (Exception ex) when (Http.Transient(ex) && !ct.IsCancellationRequested && ++resumeTries <= 5)
+            {
+                off = await VimeoUploadedAsync(upload, ct);
+                progress.Report(off / (double)size);
+            }
         }
         var tags = V(v, "tags").Split(',').Select(s => s.Trim().TrimStart('#')).Where(s => s.Length > 0).ToList();
         if (tags.Count > 0 && uri.Length > 0)
             (await Http.SendAsync(Profile.Vimeo(Http.Req(HttpMethod.Put, $"https://api.vimeo.com{uri}/tags", token,
                 new JsonArray(tags.Select(t => (JsonNode)new JsonObject { ["name"] = t }).ToArray()))), ct)).Dispose();
         return link.Length > 0 ? link : "Uploaded to Vimeo";
+    }
+
+    /// <summary>Vimeo tus: HEAD the upload URL for the current <c>Upload-Offset</c>.</summary>
+    static async Task<long> VimeoUploadedAsync(string upload, CancellationToken ct)
+    {
+        var head = new HttpRequestMessage(HttpMethod.Head, Http.Url(upload));
+        head.Headers.Add("Tus-Resumable", "1.0.0");
+        using var res = await Http.Client.SendAsync(head, ct);
+        if (res.Headers.TryGetValues("Upload-Offset", out var o) && long.TryParse(o.First(), out var off)) return off;
+        return 0;
     }
 
     /// <summary>Stream content that reports how much has been sent (0..1).</summary>

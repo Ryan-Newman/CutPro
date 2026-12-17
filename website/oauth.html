@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Publish setup — V-Edit</title>
+  <meta name="description" content="Connect YouTube, TikTok, Instagram, and other platforms to V-Edit Publish using your own free developer apps and local OAuth." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://v-edit.app/oauth.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="V-Edit" />
+  <meta property="og:url" content="https://v-edit.app/oauth.html" />
+  <meta property="og:title" content="Publish setup — V-Edit" />
+  <meta property="og:description" content="Connect YouTube, TikTok, Instagram, and other platforms to V-Edit Publish using your own free developer apps and local OAuth." />
+  <meta property="og:image" content="https://v-edit.app/assets/hero.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Publish setup — V-Edit" />
+  <meta name="twitter:description" content="Connect YouTube, TikTok, Instagram, and other platforms to V-Edit Publish using your own free developer apps and local OAuth." />
+  <meta name="twitter:image" content="https://v-edit.app/assets/hero.png" />
+  <link rel="icon" href="assets/vedit.ico" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand-mark" href="index.html" aria-label="V-Edit home">
+      <img src="assets/logo-h6b.png" width="28" height="28" alt="" />
+      <span>V-Edit</span>
+    </a>
+    <nav aria-label="Primary">
+      <a href="index.html#features">Features</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="index.html#download">Download</a>
+    </nav>
+    <a class="btn btn-sm" href="index.html#download">Download</a>
+  </header>
+  <main id="main" class="section legal">
+    <header class="section-head">
+      <h1>Publish setup</h1>
+      <p>Direct upload from V-Edit uses <strong>your own</strong> developer app on each platform. There is no shared V-Edit cloud login — platforms forbid one client ID for every installer.</p>
+    </header>
+    <article class="prose">
+      <h2>What ships today</h2>
+      <ul>
+        <li><strong>Local OAuth (PKCE)</strong> — sign-in opens in your browser; the redirect returns to <code>http://127.0.0.1:53682/callback</code> on this PC (Facebook / Instagram use <code>http://localhost:53682/callback</code>).</li>
+        <li><strong>Encrypted tokens</strong> — Client ID, secret, and tokens stay in <code>%APPDATA%\CutPro\accounts.dat</code> under Windows DPAPI for your user account only.</li>
+        <li><strong>Background upload queue</strong> — Publish queues each platform in the left Queue panel. Transient network errors retry with backoff; YouTube, Vimeo (tus), and Meta rupload resume mid-file when the API allows it.</li>
+        <li><strong>Export-only still works</strong> — File ▸ Export writes a platform-sized file. You can upload that file on the website without connecting Publish.</li>
+      </ul>
+
+      <h2>Why not a hosted V-Edit login?</h2>
+      <p>A shared hosted OAuth backend would mean V-Edit holds one client secret for every user. YouTube, TikTok, Meta, and others require app review (and sometimes paid API tiers) before that works for the public. Until those audits exist, the supported path is <em>bring your own free developer app</em> — the same model the desktop app has always used. No extra paid hosting is required for that path.</p>
+
+      <h2>Redirect URI (every app)</h2>
+      <p>Paste this into the platform’s OAuth / callback settings:</p>
+      <ul>
+        <li>Most platforms: <code>http://127.0.0.1:53682/callback</code></li>
+        <li>Facebook / Instagram: <code>http://localhost:53682/callback</code></li>
+      </ul>
+
+      <h2 id="youtube">YouTube</h2>
+      <ol>
+        <li>Google Cloud Console → create a project → enable <strong>YouTube Data API v3</strong>.</li>
+        <li>OAuth consent screen → add yourself as a test user while the app is in Testing.</li>
+        <li>Credentials → Create OAuth client ID → <strong>Desktop app</strong>.</li>
+        <li>In V-Edit: Publish → Accounts → paste Client ID and secret → Connect.</li>
+      </ol>
+      <p>Until Google audits the app, uploads from unaudited clients stay <strong>Private</strong>.</p>
+
+      <h2 id="tiktok">TikTok</h2>
+      <ol>
+        <li>TikTok for Developers → create an app → Login Kit + Content Posting API (Direct Post).</li>
+        <li>Redirect URI <code>http://127.0.0.1:53682/callback</code>; request <code>video.publish</code>.</li>
+        <li>Paste Client key and secret in Accounts → Connect.</li>
+      </ol>
+      <p>Until TikTok audits the app, posts are limited to <strong>Only me</strong>.</p>
+
+      <h2 id="instagram">Instagram</h2>
+      <ol>
+        <li>Use a professional (Business or Creator) Instagram account linked to a Facebook Page.</li>
+        <li>Meta for Developers → Business app → Instagram Graph API / Facebook Login → redirect <code>http://localhost:53682/callback</code>.</li>
+        <li>Paste App ID and secret → Connect.</li>
+      </ol>
+      <p>Development-mode apps only work for people with a role on that Meta app until App Review.</p>
+
+      <h2 id="facebook">Facebook</h2>
+      <p>Same Meta app as Instagram. V-Edit posts to <strong>Pages you manage</strong>, not personal profiles. Redirect: <code>http://localhost:53682/callback</code>.</p>
+
+      <h2 id="x">X</h2>
+      <p>X Developer Portal → OAuth 2.0, callback <code>http://127.0.0.1:53682/callback</code>, read and write. Posting needs a paid API tier from X.</p>
+
+      <h2 id="linkedin">LinkedIn</h2>
+      <p>LinkedIn Developers → Share on LinkedIn + Sign In with LinkedIn (OpenID Connect) → redirect <code>http://127.0.0.1:53682/callback</code>.</p>
+
+      <h2 id="pinterest">Pinterest</h2>
+      <p>Pinterest Developers → Connect app (business account) → redirect <code>http://127.0.0.1:53682/callback</code>.</p>
+
+      <h2 id="vimeo">Vimeo</h2>
+      <p>Vimeo Developer → Create an app → callback <code>http://127.0.0.1:53682/callback</code> → request Upload access.</p>
+
+      <h2>In the app</h2>
+      <ol>
+        <li>Publish (Ctrl+Shift+U) or File ▸ Publish…</li>
+        <li>Accounts &amp; Upload Settings… — paste credentials, Connect…, optional auto-upload after export.</li>
+        <li>Upload — jobs appear under <strong>Queue</strong> (left activity bar). Pause, cancel, or retry there.</li>
+      </ol>
+
+      <p><a href="index.html">← Back to V-Edit</a> · <a href="privacy.html">Privacy</a></p>
+    </article>
+  </main>
+  <footer class="foot">
+    <p>V-Edit · local Windows editor</p>
+  </footer>
+</body>
+</html>
