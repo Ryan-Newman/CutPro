@@ -28,6 +28,7 @@ Indexing still needs the site owner to verify the property in Google Search Cons
 
 - `license.html` — freeware license (mirrors root `LICENSE`)
 - `privacy.html` — privacy policy
+- `oauth.html` — Publish setup (bring-your-own developer app + local OAuth)
 - `notices.html` — third-party notices (mirrors root `NOTICE`)
 
 Help in the app opens these via `AppInfo.Website` (`https://v-edit.app`). On startup the installed app also reads `https://v-edit.app/release.json` and, when that `version` is newer than `AppInfo.Version`, offers the download page. It does not download or install.

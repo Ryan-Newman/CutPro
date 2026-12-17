@@ -196,6 +196,56 @@ public static class UploadTest
                 var form = HttpUtility.ParseQueryString(r?.Text ?? "");
                 Check(t == "tok-x-refreshed" && form["grant_type"] == "refresh_token" && form["refresh_token"] == "ref-x" && a.Expires > DateTime.UtcNow, "expired token refreshed before uploading");
             }
+            {   // YouTube: one transient 503 on a chunk → retry (WithRetry) then finish
+                Http.RetryDelays = 0; mock.Clear(); mock.failNextYtPut = true;
+                string? url = null; string? err = null;
+                try { url = await Uploaders.UploadAsync(Platforms.Get("youtube"), file, new Dictionary<string, string>
+                { ["title"] = "Retry", ["description"] = "", ["tags"] = "", ["privacy"] = "private", ["madeForKids"] = "no", ["thumbnail"] = "", ["playlist"] = "", ["publishAt"] = "" },
+                    new Progress<double>(), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60)); }
+                catch (Exception ex) { err = ex.Message; }
+                Check(err == null && url == "https://youtu.be/vid123" && Http.RetryDelays >= 1 && mock.Log.Count(r => r.Method == "PUT" && r.Url.Contains("upload_id=xyz")) >= 3,
+                      $"YouTube retries a dropped chunk then finishes ({url ?? err}; retries={Http.RetryDelays})");
+            }
+            {   // Instagram/Meta: one 503 mid-stream → GET offset → resume
+                Http.RetryDelays = 0; mock.Clear(); mock.failNextMeta = true;
+                string? url = null; string? err = null;
+                try { url = await Uploaders.UploadAsync(Platforms.Get("instagram"), file, new Dictionary<string, string>
+                { ["caption"] = "resume", ["collaborators"] = "", ["shareToFeed"] = "false", ["cover"] = "1" },
+                    new Progress<double>(), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60)); }
+                catch (Exception ex) { err = ex.Message; }
+                Check(err == null && url == "https://www.instagram.com/reel/abc/" && Http.RetryDelays >= 1 && mock.Log.Any(r => r.Method == "GET" && r.Host == "rupload.facebook.com"),
+                      $"Instagram resumes after a drop via rupload offset ({url ?? err}; retries={Http.RetryDelays})");
+            }
+            {   // Upload queue: background job, pause, cancel, retry, clear
+                mock.Clear();
+                UploadQueue.Paused = true;
+                var job = UploadQueue.Add(Platforms.Get("youtube"), file, new Dictionary<string, string>
+                {
+                    ["title"] = "Queued", ["description"] = "", ["tags"] = "", ["privacy"] = "private", ["madeForKids"] = "no",
+                    ["thumbnail"] = "", ["playlist"] = "", ["publishAt"] = "",
+                });
+                await Task.Delay(80);
+                bool stayed = job.Status == UploadQueue.State.Queued;
+                UploadQueue.Paused = false;
+                bool idle = await Task.Run(() => UploadQueue.WaitIdle(60000));
+                Check(stayed && idle && job.Status == UploadQueue.State.Done && job.Link == "https://youtu.be/vid123",
+                      $"upload queue runs in the background ({job.Status}; {(job.Link.Length > 0 ? job.Link : job.Error)})");
+                var cancel = UploadQueue.Add(Platforms.Get("youtube"), file, new Dictionary<string, string>
+                {
+                    ["title"] = "Cancel", ["description"] = "", ["tags"] = "", ["privacy"] = "private", ["madeForKids"] = "no",
+                    ["thumbnail"] = "", ["playlist"] = "", ["publishAt"] = "",
+                });
+                UploadQueue.Cancel(cancel);
+                await Task.Run(() => UploadQueue.WaitIdle(5000));
+                Check(cancel.Status == UploadQueue.State.Cancelled, "upload queue cancel before start");
+                UploadQueue.Retry(job);
+                await Task.Run(() => UploadQueue.WaitIdle(60000));
+                Check(job.Status == UploadQueue.State.Done && job.Attempts >= 2, $"upload queue retry ({job.Attempts} attempts)");
+                UploadQueue.ClearFinished();
+                Check(UploadQueue.Jobs.Count == 0, "upload queue Clear Finished");
+            }
+            Check(Http.Transient(new HttpRequestException("503 Service Unavailable: temporary", null, System.Net.HttpStatusCode.ServiceUnavailable)), "503 is transient");
+            Check(!Http.Transient(new HttpRequestException("401 Unauthorized: bad token", null, System.Net.HttpStatusCode.Unauthorized)), "401 is not transient");
         }
         catch (Exception ex) { Check(false, "exception: " + ex); }
         finally { Http.MockBase = null; Accounts.StoreOverride = null; Accounts.Reload(); }
@@ -218,9 +268,11 @@ public static class UploadTest
         readonly CancellationTokenSource cts = new();
         readonly List<Rec> log = new();
         int statusCalls;
+        long ytHave, metaHave, vimeoHave;
+        public bool failNextYtPut, failNextMeta, failNextVimeo;
         public string Base => $"http://127.0.0.1:{((IPEndPoint)l.LocalEndpoint).Port}";
         public List<Rec> Log { get { lock (log) return log.ToList(); } }
-        public void Clear() { lock (log) log.Clear(); statusCalls = 0; }
+        public void Clear() { lock (log) { log.Clear(); statusCalls = 0; ytHave = metaHave = vimeoHave = 0; failNextYtPut = failNextMeta = failNextVimeo = false; } }
 
         public MockApi() { l.Start(); _ = Task.Run(Accept); }
         public void Dispose() { cts.Cancel(); l.Stop(); }
@@ -323,8 +375,18 @@ public static class UploadTest
             if (M == "POST" && u.Contains("/upload/youtube/v3/videos")) return (200, "{}", new() { ["Location"] = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=xyz" });
             if (M == "PUT" && u.Contains("upload_id=xyz"))
             {
-                long end = Range(r.Header("content-range")), total = Total(r.Header("content-range"));
-                return end < total ? (308, "", new() { ["Range"] = $"bytes=0-{end - 1}" }) : (200, "{\"id\":\"vid123\",\"kind\":\"youtube#video\"}", none);
+                string? cr = r.Header("content-range");
+                // status query: Content-Range bytes */size (empty body) → how much is already uploaded
+                if (cr != null && cr.Contains("*/") && r.Body.Length == 0)
+                {
+                    long total = Total(cr), have = Math.Min(ytHave, total);
+                    if (have >= total) return (200, "{\"id\":\"vid123\",\"kind\":\"youtube#video\"}", none);
+                    return (308, "", new() { ["Range"] = have > 0 ? $"bytes=0-{have - 1}" : "bytes=0--1" });
+                }
+                long end = Range(cr), total2 = Total(cr);
+                if (failNextYtPut) { failNextYtPut = false; return (503, "{\"error\":{\"message\":\"temporary\"}}", none); }
+                ytHave = Math.Max(ytHave, end);
+                return end < total2 ? (308, "", new() { ["Range"] = $"bytes=0-{end - 1}" }) : (200, "{\"id\":\"vid123\",\"kind\":\"youtube#video\"}", none);
             }
             if (u.Contains("thumbnails/set") || u.Contains("playlistItems")) return (200, "{}", none);
             // TikTok
@@ -336,7 +398,13 @@ public static class UploadTest
             // Instagram
             if (M == "POST" && u.Contains("/v23.0/IG1/media_publish")) return (200, "{\"id\":\"M1\"}", none);
             if (M == "POST" && u.Contains("/v23.0/IG1/media")) return (200, "{\"id\":\"C1\",\"uri\":\"https://rupload.facebook.com/ig-api-upload/v23.0/C1\"}", none);
-            if (r.Host == "rupload.facebook.com") return (200, "{\"success\":true,\"message\":\"Upload successful.\"}", none);
+            if (r.Host == "rupload.facebook.com")
+            {
+                if (M == "GET") return (200, $"{{\"offset\":{metaHave}}}", new() { ["offset"] = metaHave.ToString() });
+                if (failNextMeta) { failNextMeta = false; metaHave = Math.Max(metaHave, r.Body.Length / 2); return (503, "{\"error\":{\"message\":\"temporary\"}}", none); }
+                metaHave = Math.Max(metaHave, long.TryParse(r.Header("file_size"), out var fs) ? fs : r.Body.Length);
+                return (200, "{\"success\":true,\"message\":\"Upload successful.\"}", none);
+            }
             if (u.Contains("/v23.0/C1?")) return ++statusCalls < 2 ? (200, "{\"status_code\":\"IN_PROGRESS\"}", none) : (200, "{\"status_code\":\"FINISHED\"}", none);
             if (u.Contains("/v23.0/M1?")) return (200, "{\"permalink\":\"https://www.instagram.com/reel/abc/\"}", none);
             // Facebook
@@ -379,9 +447,14 @@ public static class UploadTest
             if (u.EndsWith("/v5/pins")) return (201, "{\"id\":\"PIN1\"}", none);
             // Vimeo
             if (M == "POST" && u.EndsWith("api.vimeo.com/me/videos")) return (200, "{\"uri\":\"/videos/99\",\"link\":\"https://vimeo.com/99\",\"upload\":{\"approach\":\"tus\",\"upload_link\":\"https://files.tus.vimeo.com/files/abc\"}}", none);
+            if (M == "HEAD" && r.Host == "files.tus.vimeo.com")
+                return (200, "", new() { ["Upload-Offset"] = vimeoHave.ToString(), ["Tus-Resumable"] = "1.0.0" });
             if (M == "PATCH" && r.Host == "files.tus.vimeo.com")
             {   // accept only half of the first PATCH: the client must continue from the offset the server reports
-                long off = long.Parse(r.Header("upload-offset") ?? "0"), now = off == 0 ? r.Body.Length / 2 : off + r.Body.Length;
+                long off = long.Parse(r.Header("upload-offset") ?? "0");
+                if (failNextVimeo && off == 0) { failNextVimeo = false; vimeoHave = r.Body.Length / 2; return (503, "{\"error\":{\"message\":\"temporary\"}}", none); }
+                long now = off == 0 && vimeoHave == 0 ? r.Body.Length / 2 : Math.Max(vimeoHave, off + r.Body.Length);
+                vimeoHave = now;
                 return (204, "", new() { ["Upload-Offset"] = now.ToString(), ["Tus-Resumable"] = "1.0.0" });
             }
             if (M == "PUT" && u.Contains("/videos/99/tags")) return (200, "[]", none);
