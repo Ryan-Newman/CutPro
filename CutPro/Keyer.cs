@@ -27,6 +27,8 @@ public sealed class ChromaKey
     public double GarbageT { get; set; }
     public double GarbageR { get; set; }
     public double GarbageB { get; set; }
+    /// <summary>Program monitor shows this clip's key matte as grayscale (white = keep, black = keyed out) instead of the composite. Preview only — export is unchanged.</summary>
+    public bool MatteView { get; set; }
     public ChromaKey Clone() => (ChromaKey)MemberwiseClone();
 }
 
@@ -84,7 +86,24 @@ public static class Keyer
     }
 
     public static bool HasGarbage(ChromaKey k) => k.GarbageL > 0.05 || k.GarbageT > 0.05 || k.GarbageR > 0.05 || k.GarbageB > 0.05;
+    /// <summary>True when the program monitor should solo this clip's key matte (grayscale alpha).</summary>
+    public static bool ShowsMatte(ChromaKey? k) => k is { MatteView: true };
+    /// <summary>Decoder / export signature — omits <see cref="ChromaKey.MatteView"/> (preview-only).</summary>
     public static string Sig(ChromaKey? k) => k == null ? "" : FormattableString.Invariant($"{k.Color}|{k.Tolerance}|{k.Softness}|{k.Spill}|{k.Choke}|{k.Soften}|{k.Luma}|{k.Level}|{k.GarbageL}|{k.GarbageT}|{k.GarbageR}|{k.GarbageB}");
+
+    /// <summary>Straight or premultiplied BGRA → opaque grayscale of the alpha (white = keep, black = transparent).</summary>
+    public static void AlphaMatte(byte[] px, int w, int h)
+    {
+        Parallel.For(0, h, y =>
+        {
+            for (int i = y * w * 4, e = i + w * 4; i < e; i += 4)
+            {
+                byte a = px[i + 3];
+                px[i] = px[i + 1] = px[i + 2] = a;
+                px[i + 3] = 255;
+            }
+        });
+    }
 
     /// <summary>The decoder graph for a clip: key, then the colour work (drawn look, look effects) with the matte carried around it (those
     /// works in planar RGB without alpha).</summary>
