@@ -1,5 +1,6 @@
 const INSTALLER_HOST = "veditweb.blob.core.windows.net";
 const INSTALLER_PATH = /^\/releases\/V-Edit-Setup-[0-9A-Za-z._-]+\.exe$/;
+const LIVE_RELEASE = "https://v-edit.app/release.json";
 
 function isAllowedInstaller(url) {
   try {
@@ -16,18 +17,52 @@ function isAllowedInstaller(url) {
   }
 }
 
-function requestOrigin(req, header) {
-  const host = header(req, "x-forwarded-host") || header(req, "host");
-  if (!host) return "";
-  const proto = header(req, "x-forwarded-proto") || "https";
-  return `${proto}://${host}`;
+function allowedReleaseHost(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  return host === "v-edit.app" || host === "www.v-edit.app" || host.endsWith(".azurestaticapps.net");
 }
 
-async function publishedInstallerUrl(req, header, fetchImpl) {
-  const origin = requestOrigin(req, header);
-  if (!origin) throw new Error("missing request host");
-  const fetchFn = fetchImpl || fetch;
-  const response = await fetchFn(`${origin}/release.json`, { cache: "no-store" });
+function originFromUrl(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    if ((parsed.protocol === "https:" || parsed.protocol === "http:") && allowedReleaseHost(parsed.hostname)) {
+      return parsed.origin;
+    }
+  } catch {
+    /* ignore malformed origins */
+  }
+  return "";
+}
+
+function requestOrigin(req, header) {
+  const original = originFromUrl(header(req, "x-ms-original-url"));
+  if (original) return original;
+
+  const forwarded = String(header(req, "x-forwarded-host") || "")
+    .split(",")[0]
+    .trim();
+  if (forwarded && allowedReleaseHost(forwarded.split(":")[0])) {
+    const proto = String(header(req, "x-forwarded-proto") || "https")
+      .split(",")[0]
+      .trim();
+    return `${proto}://${forwarded}`;
+  }
+
+  const host = String(header(req, "host") || "")
+    .split(",")[0]
+    .trim();
+  if (host && allowedReleaseHost(host.split(":")[0])) {
+    const proto = String(header(req, "x-forwarded-proto") || "https")
+      .split(",")[0]
+      .trim();
+    return `${proto}://${host}`;
+  }
+
+  return "";
+}
+
+async function readInstaller(fetchFn, releaseUrl) {
+  const response = await fetchFn(releaseUrl, { cache: "no-store" });
   if (!response.ok) throw new Error("release.json unavailable");
   const text = await response.text();
   const release = JSON.parse(String(text).replace(/^\uFEFF/, ""));
@@ -36,9 +71,29 @@ async function publishedInstallerUrl(req, header, fetchImpl) {
   return installer;
 }
 
+async function publishedInstallerUrl(req, header, fetchImpl) {
+  const fetchFn = fetchImpl || fetch;
+  const origins = [];
+  const origin = requestOrigin(req, header);
+  if (origin) origins.push(`${origin}/release.json`);
+  if (!origins.includes(LIVE_RELEASE)) origins.push(LIVE_RELEASE);
+
+  let lastError = new Error("release.json unavailable");
+  for (const releaseUrl of origins) {
+    try {
+      return await readInstaller(fetchFn, releaseUrl);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
 module.exports = {
   INSTALLER_HOST,
+  LIVE_RELEASE,
   isAllowedInstaller,
+  allowedReleaseHost,
   requestOrigin,
   publishedInstallerUrl,
 };

@@ -1,6 +1,6 @@
 const { header } = require("../shared/http");
 const { parsePrincipal, isOwner, ownerLogin } = require("../shared/owner");
-const { storageReady, tableClient, readCounter } = require("../shared/counter");
+const { storageReady, readCounter } = require("../shared/counter");
 
 function json(status, body) {
   return {
@@ -37,7 +37,7 @@ module.exports = async function (context, req) {
   }
 
   try {
-    const snapshot = await readCounter(tableClient());
+    const snapshot = await readCounter();
     context.res = json(200, {
       counting: true,
       count: snapshot.count,

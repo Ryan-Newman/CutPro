@@ -1,6 +1,6 @@
 const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isAllowedInstaller, publishedInstallerUrl } = require("../shared/installer");
+const { isAllowedInstaller, publishedInstallerUrl, requestOrigin } = require("../shared/installer");
 const { parsePrincipal, isOwner, ownerLogin } = require("../shared/owner");
 const { stripSas, tableConfig, storageReady } = require("../shared/counter");
 const { header } = require("../shared/http");
@@ -39,6 +39,50 @@ describe("installer URL", () => {
         ok: true,
         text: async () =>
           "\uFEFF" +
+          JSON.stringify({
+            installer: "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.1.exe",
+          }),
+      };
+    });
+    assert.equal(url, "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.1.exe");
+  });
+
+  it("uses the public Static Web Apps URL instead of the internal Functions host", async () => {
+    const req = {
+      headers: {
+        host: "494376bb-f9c9-4a2b-917c-817b195c529c.azurewebsites.net",
+        "x-ms-original-url":
+          "https://proud-water-032030910-9.centralus.5.azurestaticapps.net/api/download",
+      },
+    };
+    assert.equal(
+      requestOrigin(req, header),
+      "https://proud-water-032030910-9.centralus.5.azurestaticapps.net"
+    );
+    const seen = [];
+    const url = await publishedInstallerUrl(req, header, async (href) => {
+      seen.push(href);
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            installer: "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.1.exe",
+          }),
+      };
+    });
+    assert.deepEqual(seen, [
+      "https://proud-water-032030910-9.centralus.5.azurestaticapps.net/release.json",
+    ]);
+    assert.equal(url, "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.1.exe");
+  });
+
+  it("falls back to the live site metadata when the request host is internal", async () => {
+    const req = { headers: { host: "494376bb-f9c9-4a2b-917c-817b195c529c.azurewebsites.net" } };
+    const url = await publishedInstallerUrl(req, header, async (href) => {
+      assert.equal(href, "https://v-edit.app/release.json");
+      return {
+        ok: true,
+        text: async () =>
           JSON.stringify({
             installer: "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.1.exe",
           }),

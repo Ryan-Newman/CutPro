@@ -1,6 +1,6 @@
 const { header, methodOf } = require("../shared/http");
 const { publishedInstallerUrl } = require("../shared/installer");
-const { storageReady, tableClient, incrementCounter } = require("../shared/counter");
+const { storageReady, incrementCounter } = require("../shared/counter");
 
 module.exports = async function (context, req) {
   let installer;
@@ -18,8 +18,7 @@ module.exports = async function (context, req) {
 
   if (methodOf(req) === "GET" && storageReady()) {
     try {
-      const client = tableClient();
-      if (client) await incrementCounter(client);
+      await incrementCounter();
     } catch (err) {
       context.log.error("Download count failed", err && err.message);
     }
