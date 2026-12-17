@@ -32,8 +32,12 @@ public static class SelfTest
             Check("sec label formats whole and fractional seconds", TimelineView.SecLabel(3) == "3s" && TimelineView.SecLabel(3.5) == "3.5s");
             ed.Select(v); ed.SetClipDuration(new[] { v }, 3);
             Check("SetClipDuration trims linked pair to 3 s", Near(v.Dur, 3) && Near(a.Dur, 3) && Near(v.Speed, 100));
+            string vid = v.Id, aid = a.Id;
             ed.Undo();
-            Check("SetClipDuration undo restores length", Near(v.Dur, 10) && Near(a.Dur, 10));
+            // Undo replaces Clips from the snapshot — look the pieces up again (v/a are stale)
+            Check("SetClipDuration undo restores length",
+                  Near(ed.Clips.First(c => c.Id == vid).Dur, 10) && Near(ed.Clips.First(c => c.Id == aid).Dur, 10));
+            v = ed.Clips.First(c => c.Id == vid); a = ed.Clips.First(c => c.Id == aid);
         }
 
         // razor cut twice -> three linked pairs
@@ -333,7 +337,7 @@ public static class SelfTest
             ta5.AudioFx = AudioDsp.VoicePreset();
         });
         var np = Transitions.Compute(en);
-        Check("shape transition resolved (mask merge) and Move transitions known", np.Wins.Any(w => w.D.Fx == Transitions.Fx.Mask) && Transitions.Get("Spin In").Fx == Transitions.Fx.Move && Transitions.VideoDefs.Length == 42);
+        Check("shape transition resolved (mask merge) and Move transitions known", np.Wins.Any(w => w.D.Fx == Transitions.Fx.Mask) && Transitions.Get("Spin In").Fx == Transitions.Fx.Move && Transitions.VideoDefs.Length == 47);
         Check("cinematic library has transitions with sound", Library.All.Length >= 250 && Library.All.Count(i => i.Kind == LibKind.Transition && i.Sfx != SfxKind.None) >= 80
               && Library.All.All(i => i.Kind != LibKind.Transition || Transitions.Get(i.TransKind!).Name == i.TransKind)
               && Transitions.Get("Heart Iris").Fx == Transitions.Fx.Mask && Transitions.Get("Zoom Punch").Fx == Transitions.Fx.Move
