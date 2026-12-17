@@ -34,7 +34,7 @@ The live site is https://v-edit.app, deployed from this `website/` folder by Git
 
 `release.json` holds the version, installer URL, SHA-256, and size. The download button reads that file.
 
-To ship a new installer without a manual Azure portal upload, merge the **Publish V-Edit installer** workflow, add the GitHub secret `AZURE_STORAGE_RELEASES_SAS`, and run the workflow from `main`. Setup steps are in [`installer/README.md`](../installer/README.md).
+To ship a new installer without a manual Azure portal upload, merge the **Publish V-Edit installer** workflow, add the GitHub secret `AZURE_STORAGE_RELEASES_SAS`, and run the workflow from `main`. To redeploy the site after `website/release.json` is already on `main`, run **Actions → Azure Static Web Apps CI/CD** from `main`. Setup steps are in [`installer/README.md`](../installer/README.md).
 
 Sign the Setup with Authenticode before calling a build a public signed release.
 

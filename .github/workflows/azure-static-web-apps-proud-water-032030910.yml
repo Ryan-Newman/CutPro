@@ -8,13 +8,22 @@ on:
     types: [opened, synchronize, reopened, closed]
     branches:
       - main
+  # Deploy the current website/ folder (including release.json) without
+  # rebuilding the installer. A GITHUB_TOKEN push from the publish workflow
+  # does not start this workflow, so use this after that commit is on main.
+  workflow_dispatch:
 
 jobs:
   build_and_deploy_job:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed')
     runs-on: ubuntu-latest
     name: Build and Deploy Job
     steps:
+      - name: Require main for a manual deploy
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "A manual site deploy must run from main."
+          exit 1
       - uses: actions/checkout@v3
         with:
           submodules: true

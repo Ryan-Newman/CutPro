@@ -1,5 +1,6 @@
-# Build the Windows V-Edit installer, upload it to Azure Blob Storage, and
-# update website/release.json so https://v-edit.app points at the new file.
+# Build the Windows V-Edit installer, upload it to Azure Blob Storage, update
+# website/release.json, then deploy https://v-edit.app from a Linux job.
+# Azure/static-web-apps-deploy is a container action and only runs on Linux.
 #
 # Secrets (GitHub → Settings → Secrets and variables → Actions):
 #   AZURE_STORAGE_RELEASES_SAS
@@ -37,6 +38,8 @@ jobs:
   publish:
     name: Build and publish installer
     runs-on: windows-latest
+    outputs:
+      release_sha: ${{ steps.commit.outputs.release_sha }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -188,6 +191,7 @@ jobs:
             -SizeBytes "${{ steps.build.outputs.size_bytes }}"
 
       - name: Commit release.json
+        id: commit
         if: ${{ !inputs.dry_run }}
         shell: pwsh
         run: |
@@ -200,9 +204,32 @@ jobs:
             git commit -m "Point the site at V-Edit $($env:VERSION)."
             git push origin HEAD:main
           }
+          $sha = (git rev-parse HEAD).Trim()
+          "release_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+
+  deploy-website:
+    name: Deploy website
+    needs: publish
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require site deploy token
+        env:
+          SWA_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 }}
+        run: |
+          if [ -z "$SWA_TOKEN" ]; then
+            echo "Missing GitHub Actions secret AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 (already used by the site deploy workflow)."
+            exit 1
+          fi
+
+      - name: Check out the published site
+        uses: actions/checkout@v4
+        with:
+          # The Windows job pushed website/release.json to main. Default
+          # checkout uses github.sha, which is the commit that started this run.
+          ref: ${{ needs.publish.outputs.release_sha }}
 
       - name: Deploy website
-        if: ${{ !inputs.dry_run }}
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 }}

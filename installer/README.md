@@ -22,7 +22,7 @@ ffmpeg stays separate unless counsel clears bundling a GPL build — see `FFMPEG
 
 ## Publish from GitHub Actions
 
-The workflow `.github/workflows/publish-vedit-installer.yml` builds the installer on `windows-latest`, uploads `V-Edit-Setup-<version>.exe` to the Azure Storage container `veditweb` / `releases`, updates `website/release.json` (`version`, `installer`, `sha256`, `sizeBytes`), commits that file to `main`, and redeploys https://v-edit.app.
+The workflow `.github/workflows/publish-vedit-installer.yml` builds the installer on `windows-latest`, uploads `V-Edit-Setup-<version>.exe` to the Azure Storage container `veditweb` / `releases`, updates `website/release.json` (`version`, `installer`, `sha256`, `sizeBytes`), commits that file to `main`, then deploys https://v-edit.app from a following `ubuntu-latest` job. The Azure Static Web Apps action is a Linux container action and cannot run on the Windows builder.
 
 Do not put Azure keys or SAS tokens in the repository. Store them only as GitHub Actions secrets.
 
@@ -46,5 +46,7 @@ Optional tighter RBAC alternative: a service principal with **Storage Blob Data 
 5. Open **Actions → Publish V-Edit installer → Run workflow**. Choose `main`, enter the version, leave **dry_run** unchecked to publish. Check **dry_run** to build and hash without uploading.
 
 If `AppInfo.Version` is in the tree, the workflow version must match it. Bump `AppInfo.Version`, `CutPro.csproj`, `installer/vedit.iss`, and `website/release.json` together before publishing a new version.
+
+To deploy an already-updated `website/release.json` without rebuilding the installer, open **Actions → Azure Static Web Apps CI/CD → Run workflow** and run it from `main`. A commit pushed with `GITHUB_TOKEN` does not start that workflow.
 
 The live download URL pattern is `https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-<version>.exe`. The container already allows anonymous blob read.
