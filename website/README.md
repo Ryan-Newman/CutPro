@@ -36,7 +36,7 @@ The live site is https://v-edit.app, deployed from this `website/` folder by Git
 
 To ship a new installer without a manual Azure portal upload, merge the **Publish V-Edit installer** workflow, add the GitHub secret `AZURE_STORAGE_RELEASES_SAS`, and run the workflow from `main`. To redeploy the site after `website/release.json` is already on `main`, run **Actions → Azure Static Web Apps CI/CD** from `main`. Setup steps are in [`installer/README.md`](../installer/README.md).
 
-Sign the Setup with Authenticode before calling a build a public signed release.
+Sign the Setup with Authenticode before calling a build a public signed release. The publish workflow signs the app and installer when Azure Artifact Signing is configured; see [`installer/README.md`](../installer/README.md).
 
 ## Donate / contact
 

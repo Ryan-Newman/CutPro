@@ -48,4 +48,4 @@ source offer — see NOTICE.txt and https://ffmpeg.org/
 Set-Content -Path (Join-Path $OutDir "FFMPEG.txt") -Value $ffmpegNote -Encoding UTF8
 
 Write-Host "Done. Run CutPro.exe from: $OutDir"
-Write-Host "Next: sign binaries (Authenticode), then build installer/vedit.iss with Inno Setup."
+Write-Host "Next: sign CutPro.exe and CutPro.dll (Authenticode), then build installer/vedit.iss with Inno Setup, then sign the Setup."

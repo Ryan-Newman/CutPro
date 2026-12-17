@@ -1,13 +1,15 @@
 # Build a self-contained win-x64 publish and compile the V-Edit Inno Setup installer.
 # Usage (from repo root, Windows):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File ./publish/build-installer.ps1 -Version 1.0.1
+# GitHub Actions publishes first, optionally signs CutPro.exe / CutPro.dll, then compiles with -SkipPublish.
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^\d+\.\d+\.\d+([.-][0-9A-Za-z.]+)?$')]
     [string]$Version,
 
     [string]$Configuration = "Release",
-    [string]$Runtime = "win-x64"
+    [string]$Runtime = "win-x64",
+    [switch]$SkipPublish
 )
 
 $ErrorActionPreference = "Stop"
@@ -29,8 +31,16 @@ function Find-Iscc {
 
 $publishScript = Join-Path $PSScriptRoot "publish.ps1"
 $publishOut = Join-Path $root "artifacts\publish\$Runtime"
-& $publishScript -Configuration $Configuration -Runtime $Runtime -OutDir $publishOut
-if ($LASTEXITCODE -ne 0) { throw "publish.ps1 failed with exit code $LASTEXITCODE" }
+if ($SkipPublish) {
+    $appExe = Join-Path $publishOut "CutPro.exe"
+    if (-not (Test-Path $appExe)) {
+        throw "SkipPublish was set, but the published app was not found: $appExe"
+    }
+    Write-Host "Skipping publish; using existing $publishOut"
+} else {
+    & $publishScript -Configuration $Configuration -Runtime $Runtime -OutDir $publishOut
+    if ($LASTEXITCODE -ne 0) { throw "publish.ps1 failed with exit code $LASTEXITCODE" }
+}
 
 $iscc = Find-Iscc
 $iss = Join-Path $root "installer\vedit.iss"

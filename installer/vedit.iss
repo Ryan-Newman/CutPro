@@ -3,7 +3,8 @@
 ; 2. Install Inno Setup 6
 ; 3. Compile: ISCC.exe /DMyAppVersion=1.0.0 installer\vedit.iss
 ;    or open this file in the Inno Setup GUI
-; 4. Sign Setup.exe with your Authenticode certificate
+; 4. Sign CutPro.exe, CutPro.dll, and Setup.exe with Authenticode.
+;    The GitHub publish workflow does this with Azure Artifact Signing when configured.
 ; Output lands in artifacts/installer/ as V-Edit-Setup-<version>.exe
 
 #define MyAppName "VEdiT"

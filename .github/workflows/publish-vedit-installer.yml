@@ -10,6 +10,17 @@
 #     Already used by the site deploy workflow. Needed here because a commit
 #     pushed with GITHUB_TOKEN does not start that workflow.
 #
+# Optional Authenticode signing (Azure Artifact Signing). If none of these
+# are set, the workflow builds an unsigned installer and says so. If only
+# some are set, the workflow fails. Do not store a PFX or private key here.
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#     Entra app registration used by GitHub OIDC (azure/login).
+#   ARTIFACT_SIGNING_ENDPOINT
+#     Regional URI, for example https://eus.codesigning.azure.net
+#   ARTIFACT_SIGNING_ACCOUNT
+#   ARTIFACT_SIGNING_CERTIFICATE_PROFILE
+#     Public Trust profile. Secrets or repository variables both work.
+#
 # Manual run: Actions → Publish V-Edit installer → Run workflow.
 
 name: Publish V-Edit installer
@@ -29,6 +40,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 concurrency:
   group: publish-vedit-installer
@@ -122,10 +134,86 @@ jobs:
         shell: pwsh
         run: choco install innosetup --no-progress -y
 
+      - name: Publish app
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/publish.ps1
+
+      - name: Check code signing configuration
+        id: signing
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ARTIFACT_SIGNING_ENDPOINT: ${{ secrets.ARTIFACT_SIGNING_ENDPOINT || vars.ARTIFACT_SIGNING_ENDPOINT }}
+          ARTIFACT_SIGNING_ACCOUNT: ${{ secrets.ARTIFACT_SIGNING_ACCOUNT || vars.ARTIFACT_SIGNING_ACCOUNT }}
+          ARTIFACT_SIGNING_CERTIFICATE_PROFILE: ${{ secrets.ARTIFACT_SIGNING_CERTIFICATE_PROFILE || vars.ARTIFACT_SIGNING_CERTIFICATE_PROFILE }}
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/signing-config.ps1
+
+      - name: Azure login for Artifact Signing
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign app
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ steps.signing.outputs.endpoint }}
+          signing-account-name: ${{ secrets.ARTIFACT_SIGNING_ACCOUNT || vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.ARTIFACT_SIGNING_CERTIFICATE_PROFILE || vars.ARTIFACT_SIGNING_CERTIFICATE_PROFILE }}
+          files: |
+            ${{ github.workspace }}\artifacts\publish\win-x64\CutPro.exe
+            ${{ github.workspace }}\artifacts\publish\win-x64\CutPro.dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: V-Edit
+          description-url: https://v-edit.app
+
+      - name: Verify app signatures
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/verify-signature.ps1 `
+            -Path @(
+              "artifacts/publish/win-x64/CutPro.exe",
+              "artifacts/publish/win-x64/CutPro.dll"
+            )
+
       - name: Build installer
         id: build
         shell: pwsh
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/build-installer.ps1 -Version $env:VERSION
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/build-installer.ps1 -Version $env:VERSION -SkipPublish
+
+      - name: Sign installer
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ steps.signing.outputs.endpoint }}
+          signing-account-name: ${{ secrets.ARTIFACT_SIGNING_ACCOUNT || vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.ARTIFACT_SIGNING_CERTIFICATE_PROFILE || vars.ARTIFACT_SIGNING_CERTIFICATE_PROFILE }}
+          files: ${{ github.workspace }}\artifacts\installer\V-Edit-Setup-${{ inputs.version }}.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: V-Edit Setup
+          description-url: https://v-edit.app
+
+      - name: Verify installer signature
+        if: ${{ steps.signing.outputs.enabled == 'true' }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/verify-signature.ps1 `
+            -Path "artifacts/installer/V-Edit-Setup-$($env:VERSION).exe"
+
+      - name: Hash installer
+        id: hash
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/hash-installer.ps1 -Version $env:VERSION
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
@@ -169,8 +257,8 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
           $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLowerInvariant()
           $size = (Get-Item $dest).Length
-          $expectedHash = "${{ steps.build.outputs.sha256 }}"
-          $expectedSize = [long]"${{ steps.build.outputs.size_bytes }}"
+          $expectedHash = "${{ steps.hash.outputs.sha256 }}"
+          $expectedSize = [long]"${{ steps.hash.outputs.size_bytes }}"
           if ($hash -ne $expectedHash) {
             throw "Public download SHA-256 $hash does not match built installer $expectedHash."
           }
@@ -187,8 +275,8 @@ jobs:
           pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/update-release-json.ps1 `
             -Version $env:VERSION `
             -InstallerUrl $url `
-            -Sha256 "${{ steps.build.outputs.sha256 }}" `
-            -SizeBytes "${{ steps.build.outputs.size_bytes }}"
+            -Sha256 "${{ steps.hash.outputs.sha256 }}" `
+            -SizeBytes "${{ steps.hash.outputs.size_bytes }}"
 
       - name: Commit release.json
         id: commit
