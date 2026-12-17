@@ -172,14 +172,15 @@ public static class Exporter
     internal static bool GpuBreak;
 
     /// <summary>A file decoded on the GPU (NVIDIA: the input has -hwaccel_output_format cuda), scaled there to the clip's size with the CPU path's
-    /// bicubic. <paramref name="download"/> false keeps frames on the GPU for <c>overlay_cuda</c> (plain 8-bit SDR cuts; picture-in-picture is
-    /// baked into each underlay's own scale_cuda, then the slice is downloaded — a smaller layer on an already-composited CUDA stream shifts the frames underneath).
+    /// bicubic. <paramref name="download"/> false keeps frames on the GPU for <c>overlay_cuda</c> (plain 8-bit SDR cuts; picture-in-picture and
+    /// titles are baked into each underlay's own scale_cuda — a smaller layer on an already-composited CUDA stream shifts the frames underneath).
+    /// <paramref name="planar"/> uses yuv420p instead of nv12 so <c>overlay_cuda</c> can take a yuva420p title (NV12 main only accepts NV12 overlays).
     /// Otherwise they come down as yuv420p / p010; hwdownload drops colour tags (ffmpeg 7.1+ then treats the frames as BT.601 and the rest of
     /// the graph shifts) — they are put back here, the way <see cref="Remap.Tag709"/> does.</summary>
-    internal static string GpuChain(MediaItem m, int w, int h, bool download = true)
+    internal static string GpuChain(MediaItem m, int w, int h, bool download = true, bool planar = false)
     {
         bool deep = m.PixFmt.Contains("10") || m.PixFmt.Contains("12") || m.PixFmt.Contains("16"), full = m.PixFmt.Contains("444");
-        string f = full ? (deep ? "yuv444p16le" : "yuv444p") : deep ? "p010le" : download ? "yuv420p" : "nv12";
+        string f = full ? (deep ? "yuv444p16le" : "yuv444p") : deep ? "p010le" : download || planar ? "yuv420p" : "nv12";
         string scale = $"scale_cuda={w}:{h}:interp_algo={(GpuBreak ? "none_such" : "bicubic")}:format={f}";
         if (!download) return scale;
         string tags = m.Hdr == "pq" ? "setparams=colorspace=bt2020nc:color_primaries=bt2020:color_trc=smpte2084:range=tv"
@@ -269,11 +270,13 @@ public static class Exporter
             sb.AppendLine($"color=c={clear}:s={W}x{H}:r={fps}:d={F(total)},format={cfmt}[b0]");
             int bn = 0, vn = 0, xn = 0;
             bool cudaBse = false; int gn = 0;   // composite on the GPU (overlay_cuda) until a clip needs the CPU path
+            bool cudaPlanar = false;            // yuv420p CUDA (titles / soft-alpha); set while planning bakes / soft fills
             string DownloadIfCuda(string b)
             {
                 if (!cudaBse) return b;
                 string d = $"cd{gn++}";
-                sb.AppendLine($"[{b}]hwdownload,format=nv12,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,format={cfmt}[{d}]");
+                string sw = cudaPlanar ? "yuv420p" : "nv12";
+                sb.AppendLine($"[{b}]hwdownload,format={sw},setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,format={cfmt}[{d}]");
                 if (cur == b) cur = d;
                 cudaBse = false;
                 return d;
@@ -504,12 +507,15 @@ public static class Exporter
                 sb.AppendLine($"[{b}m][{b}r]overlay=eof_action=pass{OV}:enable='between(n,{k0},{k1 - 1})'[{next}]");
             }
             string FlipCuda(Clip c) => (c.FlipH ? ",transpose_cuda=dir=hflip" : "") + (c.FlipV ? ",transpose_cuda=dir=vflip" : "");
-            // picture-in-picture cannot overlay_cuda onto an already-composited CUDA stream (that shifts the frames underneath). Each smaller
-            // GPU clip that sits entirely on full-frame GPU cuts is baked into those cuts: overlay_cuda of the smaller layer onto that cut's
-            // own scale_cuda (seeked to the overlap, both streams from t = 0), then the slice is downloaded and joined on the CPU. Two PiPs
-            // overlapping the same stretch stay on the CPU (a second overlay_cuda onto overlay_cuda output has the same framesync hole).
+            // picture-in-picture / titles cannot overlay_cuda onto an already-composited CUDA stream (that shifts the frames underneath). Each
+            // smaller GPU layer that sits entirely on full-frame GPU cuts is baked into those cuts: overlay_cuda onto that cut's own scale_cuda
+            // (seeked to the overlap, both streams from t = 0). Titles need yuv420p main + yuva420p overlay (NV12 main only accepts NV12). Two
+            // PiPs overlapping the same stretch stay on the CPU. Fades / opacity on an otherwise plain GPU fill: scale stays on the GPU, alpha is
+            // applied after a brief download, then hwupload_cuda + overlay_cuda (still composited on the GPU).
             var bakedPip = new HashSet<string>();
-            var bakeAt = new Dictionary<string, List<(Clip pip, MediaItem pm, int ow, int oh, int cx, int cy, double a, double b)>>();
+            var bakedTitle = new HashSet<string>();
+            // underlay id → layers to overlay_cuda onto its scale_cuda for [a,b) (PiP and/or titles), ordered later by track
+            var bakeAt = new Dictionary<string, List<(bool title, Clip c, MediaItem? m, string? path, bool seq, int ow, int oh, int cx, int cy, int track, double a, double b)>>();
             if (gpu && GpuScale && !alpha && !deep && plan.Wins.Count == 0)
             {
                 var lays = new List<(Clip c, MediaItem m, int ow, int oh, int cx, int cy, bool fill)>();
@@ -524,6 +530,7 @@ public static class Exporter
                     double pre = Math.Max(0, -c.In), post = m.Duration > 0 ? Math.Max(0, c.In + c.Dur - m.Duration) : 0;
                     var (cpx, cpy, cpw, cph, _) = Editor.Placement(m, c, c.Start);
                     double cx = 2 * Math.Round((cpx * S + (cpw * S - ow) / 2) / 2), cy = 2 * Math.Round((cpy * S + (cph * S - oh) / 2) / 2);
+                    // underlays for baking stay opaque (title / PiP bring alpha); soft-alpha fills are handled on the cudaOv path below
                     if (!on || pre > 0 || post > 0 || m.Hdr != null || m.PixFmt.Contains("10") || m.PixFmt.Contains("12") || m.PixFmt.Contains("16") || m.PixFmt.Contains("444")
                         || Keyer.Active(c.Key) || Warp.Active(c) || Crop.Applied(c) || Looks.InDecoder(c) || Grade.For(c.Grade) != null
                         || c.Grade is { HasVignette: true } || MaskExport.Exported(c).Count != 0 || c.Blend != BlendMode.Normal || c.Mask != MaskMode.None
@@ -533,25 +540,47 @@ public static class Exporter
                     lays.Add((c, m, ow, oh, (int)cx, (int)cy, fill));
                 }
                 var fills = lays.Where(x => x.fill).ToList();
-                foreach (var p in lays.Where(x => !x.fill))
+                void AddBake(Clip under, (bool title, Clip c, MediaItem? m, string? path, bool seq, int ow, int oh, int cx, int cy, int track, double a, double b) layer)
                 {
-                    var pieces = new List<(Clip u, double a, double b)>();
-                    double t = p.c.Start, end = p.c.End, fr = 1 / TimeUtil.Fps;
-                    foreach (var u in fills.Where(u => u.c.Track > p.c.Track).OrderBy(u => u.c.Start))
+                    if (!bakeAt.TryGetValue(under.Id, out var list)) bakeAt[under.Id] = list = new();
+                    list.Add(layer);
+                }
+                bool Cover(Clip overlay, int overlayTrack, out List<(Clip u, double a, double b)> pieces)
+                {
+                    pieces = new();
+                    double t = overlay.Start, end = overlay.End, fr = 1 / TimeUtil.Fps;
+                    foreach (var u in fills.Where(u => u.c.Track > overlayTrack).OrderBy(u => u.c.Start))
                     {
-                        double a = Math.Max(p.c.Start, u.c.Start), b = Math.Min(p.c.End, u.c.End);
+                        double a = Math.Max(overlay.Start, u.c.Start), b = Math.Min(overlay.End, u.c.End);
                         if (b - a < fr) continue;
                         if (a > t + fr) break;
                         pieces.Add((u.c, a, b)); t = b;
                     }
-                    if (pieces.Count == 0 || t < end - fr) continue;
-                    bool clash = pieces.Any(pc => bakeAt.TryGetValue(pc.u.Id, out var list) && list.Any(x => x.a < pc.b - fr && x.b > pc.a + fr));
+                    return pieces.Count > 0 && t >= end - fr;
+                }
+                foreach (var p in lays.Where(x => !x.fill))
+                {
+                    if (!Cover(p.c, p.c.Track, out var pieces)) continue;
+                    // one PiP per underlay stretch (a second overlay_cuda onto overlay_cuda output has the same framesync hole)
+                    bool clash = pieces.Any(pc => bakeAt.TryGetValue(pc.u.Id, out var list) && list.Any(x => !x.title && x.a < pc.b - 1 / TimeUtil.Fps && x.b > pc.a + 1 / TimeUtil.Fps));
                     if (clash) continue;
                     bakedPip.Add(p.c.Id);
                     foreach (var (u, a, b) in pieces)
+                        AddBake(u, (false, p.c, p.m, null, false, p.ow, p.oh, p.cx, p.cy, p.c.Track, a, b));
+                }
+                // titles (and burned-in captions not in a concat group): full-frame PNG / FFV1 with alpha, baked like PiP onto the fills below
+                if (titles != null)
+                {
+                    foreach (var t in vclips.Where(c => c.Kind == ClipKind.Text && !capGroups.ContainsKey(c.Id)))
                     {
-                        if (!bakeAt.TryGetValue(u.Id, out var list)) bakeAt[u.Id] = list = new();
-                        list.Add((p.c, p.m, p.ow, p.oh, p.cx, p.cy, a, b));
+                        if (!titles.TryGetValue(t.Id, out var path) || t.Blend != BlendMode.Normal || t.Mask != MaskMode.None) continue;
+                        if (plan.HeadOf(t) != null || plan.TailOf(t) != null) continue;   // push / move / dissolve on the title: CPU path
+                        if (!Cover(t, t.Track, out var pieces)) continue;
+                        bool seq = path.EndsWith(".mkv", StringComparison.OrdinalIgnoreCase);
+                        bakedTitle.Add(t.Id);
+                        cudaPlanar = true;   // yuva420p overlay needs yuv420p main
+                        foreach (var (u, a, b) in pieces)
+                            AddBake(u, (true, t, null, path, seq, W, H, 0, 0, t.Track, a, b));
                     }
                 }
             }
@@ -572,7 +601,7 @@ public static class Exporter
                 string bse = bWin.TryGetValue(c.Id, out var inW) ? lowerOf[inW] : cur;     // incoming clip of a cross-fade: over the tracks below
                 if (bse != cur) usedLower.Add(bse);
                 string next = $"b{++bn}";
-                if (Adjust.Is(c) || c.Kind == ClipKind.Text) bse = DownloadIfCuda(bse);
+                if (Adjust.Is(c) || (c.Kind == ClipKind.Text && !bakedTitle.Contains(c.Id))) bse = DownloadIfCuda(bse);
                 if (Adjust.Is(c))
                 {
                     // adjustment layer: the composite's frames under it → blur / colour / vignette at its strength (Adjust.Graph, the preview's rule) →
@@ -620,7 +649,8 @@ public static class Exporter
                 if (c.Kind == ClipKind.Text)
                 {
                     // titles are rasterised by TitleVisual (the same renderer as the preview) → PNG per title, or a frame sequence
-                    // (FFV1 video, motion and opacity baked in) when the title is animated
+                    // (FFV1 video, motion and opacity baked in) when the title is animated. GPU: baked into the fills underneath (bakedTitle).
+                    if (bakedTitle.Contains(c.Id)) continue;
                     if (titles == null || !titles.TryGetValue(c.Id, out var png)) continue;
                     if (capGroups.TryGetValue(c.Id, out var caps))
                     {
@@ -681,28 +711,92 @@ public static class Exporter
                     double pre = still || remapped ? 0 : Math.Max(0, -cin), post = c.Kind == ClipKind.Video && m.Duration > 0 && !remapped ? Math.Max(0, c.In + c.Dur - m.Duration) : 0;
                     var (cpx, cpy, cpw, cph, _) = Editor.Placement(m, c, c.Start);
                     double cx = 2 * Math.Round((cpx * S + (cpw * S - ow) / 2) / 2), cy = 2 * Math.Round((cpy * S + (cph * S - oh) / 2) / 2);
-                    // keep the scaled frames on the GPU and overlay_cuda: plain 8-bit SDR, no transitions / handles / effects (those need
-                    // the CPU graph). A smaller layer (picture-in-picture) is baked into the full-frame cuts underneath (see bakeAt) — overlay_cuda
-                    // of a smaller size onto an already-composited CUDA stream shifts the frames underneath. 10-bit stays on the CPU (nv12).
-                    bool cudaOv = onGpu && lp == null && pre <= 0 && post <= 0 && !alpha && !deep && plan.Wins.Count == 0 && m.Hdr == null
+                    // keep the scaled frames on the GPU and overlay_cuda: plain 8-bit SDR, no transitions / handles / heavy effects.
+                    // Titles and picture-in-picture are baked into the full-frame cuts underneath (see bakeAt). Soft fades / opacity on a fill:
+                    // scale_cuda then a short download for alpha, hwupload_cuda, overlay_cuda. 10-bit stays on the CPU.
+                    bool cudaBase = onGpu && lp == null && pre <= 0 && post <= 0 && !alpha && !deep && plan.Wins.Count == 0 && m.Hdr == null
                                   && !m.PixFmt.Contains("10") && !m.PixFmt.Contains("12") && !m.PixFmt.Contains("16") && !m.PixFmt.Contains("444")
                                   && !Keyer.Active(c.Key) && !Warp.Active(c) && !Crop.Applied(c) && !Looks.InDecoder(c) && Grade.For(c.Grade) == null
                                   && c.Grade is not { HasVignette: true } && MaskExport.Exported(c).Count == 0
                                   && c.Blend == BlendMode.Normal && c.Mask == MaskMode.None && c.Shadow == null && c.Blur <= 0.05
-                                  && c.FadeIn <= 0 && c.FadeOut <= 0 && c.Opacity >= 100 && c.TransIn == null && c.TransOut == null && !BlurBackdrop(m, c)
+                                  && c.TransIn == null && c.TransOut == null && !BlurBackdrop(m, c)
                                   && cx <= 0 && cy <= 0 && cx + ow >= W && cy + oh >= H;
-                    bool cudaSeg = cudaOv && bakeAt.Count > 0;
+                    bool cudaSoft = cudaBase && (c.FadeIn > 0 || c.FadeOut > 0 || c.Opacity < 100);   // alpha on the fill after GPU scale
+                    bool cudaOv = cudaBase && (cudaSoft || (c.FadeIn <= 0 && c.FadeOut <= 0 && c.Opacity >= 100));
+                    if (cudaSoft) cudaPlanar = true;
+                    var bakes = bakeAt.GetValueOrDefault(c.Id) ?? new();
+                    // title-only bake that covers the whole cut can stay on the GPU (baked into this cut's scale_cuda, then overlay_cuda onto black).
+                    // PiP or partial coverage still slices + downloads (framesync hole on overlay_cuda of overlay_cuda output).
+                    // soft-alpha fills are yuva420p — overlay_cuda cannot take a title on top of that (main must be yuv420p / nv12), so titles fall back to CPU
+                    if (cudaSoft && bakes.Any(b => b.title))
+                    {
+                        foreach (var b in bakes.Where(x => x.title)) bakedTitle.Remove(b.c.Id);
+                        bakes = bakes.Where(b => !b.title).ToList();
+                        if (bakes.Count == 0) bakeAt.Remove(c.Id); else bakeAt[c.Id] = bakes;
+                    }
+                    bool titleOnlyFull = !cudaSoft && bakes.Count > 0 && bakes.All(b => b.title)
+                                         && bakes.Min(b => b.a) <= c.Start + 1 / TimeUtil.Fps && bakes.Max(b => b.b) >= c.End - 1 / TimeUtil.Fps;
+                    // soft-alpha + sliced PiP bakes: fade timeline needs the whole clip; keep GPU scale via !cudaOv download instead
+                    if (cudaSoft && bakes.Count > 0 && !titleOnlyFull) cudaOv = false;
+                    bool cudaSeg = cudaOv && bakes.Count > 0 && !titleOnlyFull;
+                    string UploadBase(string b)
+                    {
+                        if (cudaBse) return b;
+                        string fmt = cudaPlanar ? "yuv420p" : "nv12";
+                        sb.AppendLine($"[{b}]format={fmt},hwupload_cuda[cu{gn}]");
+                        if (cur == b) cur = $"cu{gn}";
+                        bse = $"cu{gn++}";
+                        cudaBse = true;
+                        return bse;
+                    }
+                    string TitleUpload(Clip tc, string path, bool seq, double local0, double dur, int k)
+                    {
+                        // full-frame title for this time slice: fades / opacity on the title's own timeline, then yuva420p → CUDA
+                        if (seq) args.AddRange(new[] { "-i", path });
+                        else args.AddRange(new[] { "-loop", "1", "-framerate", fps, "-t", F(Math.Max(tc.Dur, local0 + dur + 0.05)), "-i", path });
+                        int ti = inputs++;
+                        string fades = seq ? ""
+                            : (tc.FadeIn > 0 ? $",fade=t=in:st=0:d={F(tc.FadeIn)}:alpha=1" : "")
+                            + (tc.FadeOut > 0 ? $",fade=t=out:st={F(Math.Max(0, tc.Dur - tc.FadeOut))}:d={F(tc.FadeOut)}:alpha=1" : "")
+                            + (tc.Opacity < 100 ? $",colorchannelmixer=aa={F(tc.Opacity / 100)}" : "");
+                        if (seq)
+                            sb.AppendLine($"[{ti}:v]settb={tb},setpts=N,trim=start={F(Math.Max(0, local0))}:duration={F(dur)},setpts=PTS-STARTPTS,format=yuva420p,hwupload_cuda[gt{k}]");
+                        else
+                            sb.AppendLine($"[{ti}:v]fps={fps},format=yuva420p{fades},trim=start={F(Math.Max(0, local0))}:duration={F(dur)},setpts=PTS-STARTPTS,hwupload_cuda[gt{k}]");
+                        return $"gt{k}";
+                    }
+                    string BakeOnto(string pic, List<(bool title, Clip c, MediaItem? m, string? path, bool seq, int ow, int oh, int cx, int cy, int track, double a, double b)> cover, double a0, double dur, string pts, ref int k)
+                    {
+                        // lower tracks first (higher track index = lower in the stack), matching CPU overlay order
+                        foreach (var b in cover.OrderByDescending(x => x.track))
+                        {
+                            int kk = k++;
+                            if (b.title)
+                            {
+                                string gt = TitleUpload(b.c, b.path!, b.seq, a0 - b.c.Start, dur, kk);
+                                sb.AppendLine($"[{pic}][{gt}]overlay_cuda=x=0:y=0:eof_action=pass:ts_sync_mode=nearest,{pts}[gb{kk}]");
+                            }
+                            else
+                            {
+                                int pi = AddGpu(b.m!, Math.Max(0, b.c.In + (a0 - b.c.Start)), dur);
+                                sb.AppendLine($"[{pi}:v]{GpuChain(b.m!, b.ow, b.oh, download: false, planar: cudaPlanar)}{FlipCuda(b.c)},{pts}[gp{kk}]");
+                                sb.AppendLine($"[{pic}][gp{kk}]overlay_cuda=x={b.cx}:y={b.cy}:eof_action=pass:ts_sync_mode=nearest,{pts}[gb{kk}]");
+                            }
+                            pic = $"gb{kk}";
+                        }
+                        return pic;
+                    }
                     if (cudaSeg)
                     {
-                        // each time slice is its own GPU graph (scale_cuda, optional overlay_cuda of a PiP that starts with it) then a download;
+                        // each time slice is its own GPU graph (scale_cuda, optional overlay_cuda of PiP / titles) then a download;
                         // joining those slices on the CPU avoids overlay_cuda of an overlay_cuda output onto the running composite
                         bse = DownloadIfCuda(bse);
-                        var bakes = bakeAt.GetValueOrDefault(c.Id) ?? new();
                         var cuts = new SortedSet<double> { c.Start, c.End };
                         foreach (var b in bakes) { cuts.Add(b.a); cuts.Add(b.b); }
                         double fr = 1 / TimeUtil.Fps;
                         string pts = $"setpts=N/(({fps})*TB)";
-                        string dl = "hwdownload,format=nv12,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,format=" + cfmt;
+                        string dlFmt = cudaPlanar ? "yuv420p" : "nv12";
+                        string dl = $"hwdownload,format={dlFmt},setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv,format=" + cfmt;
                         string last = bse;
                         var times = cuts.Where(t => t >= c.Start - fr / 2 && t <= c.End + fr / 2).ToList();
                         for (int s = 0; s < times.Count - 1; s++)
@@ -712,17 +806,11 @@ public static class Exporter
                             double dur = a1 - a0;
                             int k = gn++;
                             int ui = AddGpu(m, Math.Max(0, cin + (a0 - c.Start)), dur);
-                            sb.AppendLine($"[{ui}:v]{GpuChain(m, ow, oh, download: false)}{FlipCuda(c)},{pts}[gu{k}]");
+                            sb.AppendLine($"[{ui}:v]{GpuChain(m, ow, oh, download: false, planar: cudaPlanar)}{FlipCuda(c)},{pts}[gu{k}]");
                             var cover = bakes.Where(b => b.a <= a0 + fr / 2 && b.b >= a1 - fr / 2).ToList();
-                            string pic = $"gu{k}";
-                            if (cover.Count > 0)
-                            {
-                                var b = cover[0];
-                                int pi = AddGpu(b.pm, Math.Max(0, b.pip.In + (a0 - b.pip.Start)), dur);
-                                sb.AppendLine($"[{pi}:v]{GpuChain(b.pm, b.ow, b.oh, download: false)}{FlipCuda(b.pip)},{pts}[gp{k}]");
-                                sb.AppendLine($"[gu{k}][gp{k}]overlay_cuda=x={b.cx}:y={b.cy}:eof_action=pass:ts_sync_mode=nearest,{pts}[gb{k}]");
-                                pic = $"gb{k}";
-                            }
+                            int bk = gn;
+                            string pic = BakeOnto($"gu{k}", cover, a0, dur, pts, ref bk);
+                            gn = Math.Max(gn, bk);
                             sb.AppendLine($"[{pic}]{dl},setpts=PTS+round({F(a0)}/TB)[gd{k}]");
                             string nxt = $"b{++bn}";
                             sb.AppendLine($"[{last}][gd{k}]overlay=0:0:eof_action=pass{OV}[{nxt}]");
@@ -732,7 +820,7 @@ public static class Exporter
                         continue;
                     }
                     int i = AddInput(c, m, onGpu, cudaOv ? Math.Max(0, cin) : 0, cudaOv ? c.Dur : 0);
-                    string src = cudaOv ? $"[{i}:v]{GpuChain(m, ow, oh, download: false)}{FlipCuda(c)},setpts=PTS-STARTPTS"
+                    string src = cudaOv ? $"[{i}:v]{GpuChain(m, ow, oh, download: false, planar: cudaPlanar || cudaSoft)}{FlipCuda(c)},setpts=PTS-STARTPTS"
                                : $"[{i}:v]trim=start={F(still || remapped ? 0 : Math.Max(0, cin))}:duration={F(c.Dur - pre)},setpts=PTS-STARTPTS"
                                + (pre > 0 || post > 0 ? $",tpad=start_mode=clone:start_duration={F(pre)}:stop_mode=clone:stop_duration={F(post + 1 / TimeUtil.Fps)},trim=duration={F(c.Dur)}" : "");
                     if (onGpu && !cudaOv) src = src.Replace($"[{i}:v]", $"[{i}:v]{GpuChain(m, ow, oh)},");   // (before the trim: tpad and the rest see ordinary frames)
@@ -741,14 +829,25 @@ public static class Exporter
                             + (post > 0 ? $",tpad=stop_mode=clone:stop_duration={F(post + 1 / TimeUtil.Fps)},trim=duration={F(c.Dur)}" : "");
                     if (cudaOv)
                     {
-                        if (!cudaBse)
+                        bse = UploadBase(bse);
+                        if (cudaSoft)
+                            src = $"{src},hwdownload,format=yuv420p,format=yuva420p"
+                                + (c.FadeIn > 0 ? $",fade=t=in:st=0:d={F(c.FadeIn)}:alpha=1" : "")
+                                + (c.FadeOut > 0 ? $",fade=t=out:st={F(Math.Max(0, c.Dur - c.FadeOut))}:d={F(c.FadeOut)}:alpha=1" : "")
+                                + (c.Opacity < 100 ? $",colorchannelmixer=aa={F(c.Opacity / 100)}" : "")
+                                + ",hwupload_cuda";
+                        // titles covering this whole cut: bake into the cut before overlay_cuda onto the composite (stays on the GPU)
+                        if (titleOnlyFull)
                         {
-                            sb.AppendLine($"[{bse}]format=nv12,hwupload_cuda[cu{gn}]");
-                            if (cur == bse) cur = $"cu{gn}";
-                            bse = $"cu{gn++}";
-                            cudaBse = true;
+                            string pts = $"setpts=N/(({fps})*TB)";
+                            int g0 = gn++;
+                            sb.AppendLine($"{src},{pts}[gu{g0}]");
+                            int bk = gn;
+                            string pic = BakeOnto($"gu{g0}", bakes, c.Start, c.Dur, pts, ref bk);
+                            gn = Math.Max(gn, bk);
+                            sb.AppendLine($"[{pic}]setpts=PTS+round({F(c.Start)}/TB)[{v}]");
                         }
-                        sb.AppendLine($"{src},setpts=PTS+round({F(c.Start)}/TB)[{v}]");
+                        else sb.AppendLine($"{src},setpts=PTS+round({F(c.Start)}/TB)[{v}]");
                         sb.AppendLine($"[{bse}][{v}]overlay_cuda=x={(int)cx}:y={(int)cy}:eof_action=pass[{next}]");
                         Done(c, next);
                         continue;
@@ -987,7 +1086,15 @@ public static class Exporter
             // NVENC can encode CUDA nv12: skip the download when the graph never left the GPU and nothing else needs CPU frames
             bool stayNvenc = cudaBse && o.Encoder == "nvenc" && !deep && !alpha && rt0 <= 0 && rt1 >= total - 1e-6;
             if (!stayNvenc) cur = DownloadIfCuda(cur);
-            else cudaOut = true;
+            else
+            {
+                if (cudaPlanar)
+                {   // titles / soft-alpha used yuv420p; NVENC wants nv12 on the GPU
+                    sb.AppendLine($"[{cur}]scale_cuda=format=nv12[cv{gn}]");
+                    cur = $"cv{gn++}";
+                }
+                cudaOut = true;
+            }
         }
         string vout = cur;
 
