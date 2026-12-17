@@ -1,5 +1,17 @@
 (() => {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const heroVideo = document.querySelector(".hero-video");
+  if (heroVideo) {
+    if (reduce) {
+      heroVideo.pause();
+      heroVideo.removeAttribute("autoplay");
+    } else {
+      const play = () => heroVideo.play().catch(() => {});
+      if (heroVideo.readyState >= 2) play();
+      else heroVideo.addEventListener("loadeddata", play, { once: true });
+    }
+  }
+
   if (!reduce) {
     const nodes = document.querySelectorAll(
       ".section-head, .feature-grid article, .upcoming > div, .checklist li, .download-panel, .trust, .gallery"
