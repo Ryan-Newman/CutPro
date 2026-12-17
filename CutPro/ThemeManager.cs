@@ -350,6 +350,8 @@ public class AppSettings
     public bool SplitRight { get; set; }
     /// <summary>Clip id → VST3 bundle path (placeholder until native hosting).</summary>
     public Dictionary<string, string>? VstPlaceholders { get; set; }
+    /// <summary>Timeline time-snap interval in seconds (0 = off). When Snap is on, edits also magnet to this grid and to clip-start + n × interval.</summary>
+    public double TimeSnapSeconds { get; set; }
 
     static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "settings.json");
     static AppSettings? current;

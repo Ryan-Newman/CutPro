@@ -119,6 +119,7 @@ public static class Keymap
         new("tool.slip", "Tools: Slip Tool", new[] { "Y" }),
         new("tool.slide", "Tools: Slide Tool", new[] { "U" }),
         new("tl.snap", "Timeline: Toggle Snapping", new[] { "S" }),
+        new("tl.timeSnap", "Timeline: Cycle Time Snap", Array.Empty<string>()),
         new("tl.audioScrub", "Timeline: Audio Scrubbing", new[] { "Shift+S" }),
         new("view.proxies", "View: Toggle Proxies", Array.Empty<string>()),
         new("tl.audioUnits", "Timeline: Audio Time Units", Array.Empty<string>()),
