@@ -38,6 +38,6 @@ To ship a new installer without a manual Azure portal upload, merge the **Publis
 
 Sign the Setup with Authenticode before calling a build a public signed release.
 
-## Donate / contact
+## Support/Donate / contact
 
-PayPal and the ministry Outlook address are live on the Donate section. Change them in `AppInfo.cs`, `website/site.js`, and the Donate markup together if the processor moves.
+The Stripe Payment Link is live on the Support/Donate section. Change it in `website/site.js` and the Support/Donate markup together if the processor moves. The ministry Outlook address is on the privacy page.

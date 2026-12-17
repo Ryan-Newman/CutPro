@@ -34,10 +34,8 @@
     }
     window.open(payUrl, "_blank", "noopener,noreferrer");
   };
-  const support = document.getElementById("support-btn");
-  const donate = document.getElementById("donate-btn");
-  if (support) support.addEventListener("click", chooseSupport);
-  if (donate) donate.addEventListener("click", chooseSupport);
+  const supportDonate = document.getElementById("support-donate-btn");
+  if (supportDonate) supportDonate.addEventListener("click", chooseSupport);
 
   const dlBtn = document.getElementById("download-btn");
   const dlMeta = document.getElementById("download-meta");
