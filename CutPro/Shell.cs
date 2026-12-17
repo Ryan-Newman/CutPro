@@ -310,10 +310,8 @@ public partial class MainWindow
                     MI("Privacy", "", () => OpenUrl(AppInfo.PrivacyUrl)),
                     MI("Third-party Notices", "", () => OpenUrl(AppInfo.NoticesUrl)),
                     MI("Donate…", "", () => OpenUrl(AppInfo.DonateUrl)), "-",
-                    MI("About " + AppInfo.Name, "", () => Alert.Show(this,
-                        "A Premiere-style video editor for gospel films, sermons and Bible teaching.\nWPF · .NET 9 · ffmpeg · ONNX Runtime (MobileSAM)\n\n"
-                        + AppInfo.Website + "\nHelp → License / Privacy / Notices for legal details.",
-                        "About " + AppInfo.Name)));
+                    MI("Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)),
+                    MI("About " + AppInfo.Name, "", () => ShowAbout()));
                 break;
         }
         m.IsOpen = true;
@@ -613,6 +611,8 @@ public partial class MainWindow
         list.Add(new("Preferences: Nature Backgrounds…", "", () => NatureBgUi.Show(this)));
         list.Add(new("Preferences: Customize Theme…", "", () => CustomThemeUi.Show(this)));
         list.Add(new("Help: Tutorial…", "", () => Tutorial.Show(this, force: true)));
+        list.Add(new("Help: Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)));
+        list.Add(new("Help: About " + AppInfo.Name, "", ShowAbout));
         foreach (var t in Themes.All) list.Add(new($"Title Theme: {t.Name}", "", () => ThemeCombo.SelectedItem = t.Name));
         foreach (var g in GraphicLibrary.All) list.Add(new($"Graphic: {g.Name}", "", () => AddGraphic(g)));
         list.Add(new("Sequence: Duplicate", "", () => ed.DuplicateSequence(ed.Seq)));
@@ -721,5 +721,16 @@ public partial class MainWindow
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception ex) { Alert.Show(null, "Could not open the link:\n" + ex.Message, "Help", AlertKind.Warning); }
+    }
+
+    void ShowAbout()
+    {
+        int pick = Alert.Show(this,
+            $"{AppInfo.Name} {AppInfo.Version}\n\n"
+            + "A Premiere-style video editor for gospel films, sermons and Bible teaching.\nWPF · .NET 9 · ffmpeg · ONNX Runtime (MobileSAM)\n\n"
+            + AppInfo.Website + "\nHelp → License / Privacy / Notices for legal details.\n\n"
+            + "A newer published version is announced on startup. Installing it is always your choice.",
+            "About " + AppInfo.Name, AlertKind.Info, "Check for Updates", "Close");
+        if (pick == 0) _ = UpdateCheck.CheckFromMenuAsync(this);
     }
 }

@@ -11,7 +11,17 @@ $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutDir) { $OutDir = Join-Path $root "artifacts\publish\$Runtime" }
 
 $proj = Join-Path $root "CutPro\CutPro.csproj"
-Write-Host "Publishing VEdiT → $OutDir"
+$appInfo = Get-Content (Join-Path $root "CutPro\AppInfo.cs") -Raw
+if ($appInfo -notmatch 'public const string Version = "([^"]+)"') { throw "CutPro/AppInfo.cs is missing AppInfo.Version" }
+$ver = $Matches[1]
+$csproj = Get-Content $proj -Raw
+if ($csproj -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $ver) { throw "CutPro.csproj Version must match AppInfo.Version $ver" }
+$rel = Get-Content (Join-Path $root "website\release.json") -Raw | ConvertFrom-Json
+if ($rel.version -ne $ver) { throw "website/release.json version '$($rel.version)' must match AppInfo.Version $ver" }
+$iss = Get-Content (Join-Path $root "installer\vedit.iss") -Raw
+if ($iss -notmatch '#define MyAppVersion "([^"]+)"' -or $Matches[1] -ne $ver) { throw "installer/vedit.iss MyAppVersion must match AppInfo.Version $ver" }
+
+Write-Host "Publishing V-Edit $ver → $OutDir"
 
 dotnet publish $proj `
     -c $Configuration `
@@ -19,6 +29,8 @@ dotnet publish $proj `
     --self-contained true `
     -p:PublishSingleFile=false `
     -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:Version=$ver `
+    -p:InformationalVersion=$ver `
     -o $OutDir
 
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $OutDir "LICENSE.txt") -Force
