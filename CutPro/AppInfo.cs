@@ -5,8 +5,13 @@ namespace CutPro;
 public static class AppInfo
 {
     public const string Name = "V-Edit";
-    /// <summary>Marketing site root (Help menu / About). Point this at your hosted <c>website/</c> folder.</summary>
-    public const string Website = "https://vedit.app";
+    /// <summary>Installed marketing version. Keep this, <c>CutPro.csproj</c> <c>Version</c>, <c>website/release.json</c>, and
+    /// <c>installer/vedit.iss</c> on the same value. Publish fails if they drift.</summary>
+    public const string Version = "1.0.0";
+    /// <summary>Marketing site root (Help menu / About / download page). The live host is <c>https://v-edit.app</c>.</summary>
+    public const string Website = "https://v-edit.app";
+    public const string ReleaseUrl = Website + "/release.json";
+    public const string DownloadUrl = Website + "/#download";
     public const string PrivacyUrl = Website + "/privacy.html";
     public const string LicenseUrl = Website + "/license.html";
     public const string NoticesUrl = Website + "/notices.html";

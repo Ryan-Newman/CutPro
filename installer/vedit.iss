@@ -6,6 +6,7 @@
 
 #define MyAppName "VEdiT"
 #define MyAppExe "CutPro.exe"
+; Keep in lockstep with CutPro/AppInfo.cs Version, CutPro.csproj Version, and website/release.json.
 #define MyAppVersion "1.0.0"
 #define PublishDir "..\artifacts\publish\win-x64"
 
