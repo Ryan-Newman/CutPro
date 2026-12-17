@@ -26,6 +26,9 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ## Status legend
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
+## Recent (2026-12-17)
+- ✅ Native VST3 in-process hosting (`Vst3Host`): Help ▸ VST3 Plug-ins… attaches stereo inserts to clip Audio FX (mixer + export); no NuGet bridge; editor UI / instruments still out
+
 ## Recent (2026-12-15)
 - ✅ Custom theme creator, Nature photo backgrounds, daily Bible verse, first-run tutorial (Do not show again)
 - ✅ Library: multi-layer packs, swappable SFX, new transition engines; curated title fonts
@@ -87,6 +90,7 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 Space play/pause · J/K/L · ←/→ frame (Shift = 1s) · ↑/↓ prev/next edit · V select · C razor · S snap on/off · Ctrl+K add edit (Shift = all tracks) · Q/W ripple trim to playhead · Ctrl+Shift+,/. trim In/Out 1 frame (Ctrl+Alt+Shift = 5) · Del delete · Shift+Del ripple delete · Ctrl+L link/unlink · Ctrl+A select all · Esc deselect · I/O/X marks · ; lift · ' extract · Ctrl+Z/Y undo/redo · Ctrl+I import · Ctrl+S save · Ctrl+O open · Ctrl+E export · Home/End
 
 ## Log
+- 2026-12-17: Native VST3 hosting — `Vst3Host.cs` (LoadLibrary + factory / IComponent / IAudioProcessor, stereo 48 kHz float, no NuGet); Help ▸ VST3 Plug-ins… attaches Kind=VST3 into clip `AudioFx` (mixer + export). Editor UI / instruments / AU still open.
 - 2026-10-29: Library (replaces Effects). Sonduck-style cinematic pack: 42 video transition engines (Zoom Punch, Shake Cut, Heart/Star iris, Block Glitch, Paint Stroke, Film Burn, Light Leak + the classics) and hundreds of named presets, each able to carry a synthesised WAV whoosh/hit/flash as a normal audio clip (preview = export). File / View ▸ Library…, LIBRARY panel with search and categories. Graphics (Cinematic / HUD / Social) and looks in the same list. Stock / templates browser of ROADMAP.
 - 2026-10-29: remaining S/M — Ultra Key garbage matte (crop+pad keep-rect, preview = export 39.8 dB), Limiter, CEA-608/708 (SCC muxed into MOV / MXF / MP4-as-QuickTime), rolling shutter repair (Distort → Rolling shutter, shader = geq). `--selftest` `--audiotest` `--compositetest` `--captiontest` ALL PASSED. User-facing name VEdiT; Gospel graphics + Bible Page Turn from the same day.
 - 2026-10-29: HDR output, DNxHR, glitch / VHS, 4-point fit-to-fill (AI downloads skipped). Export dialog Colour: SDR / HLG / HDR10 — Rec.709 composite inverse-mapped (`Hdr.Encode`, SDR white = 203 cd/m²) and tagged HEVC 10-bit. DNxHR HQ / HQX / 444 in MOV. Look effects VHS (chroma smear + scanlines) and glitch (RGB split + slice) in the decoder graph. Source In–Out + sequence In–Out on Insert / Overwrite = Fit to Fill at sequence In.

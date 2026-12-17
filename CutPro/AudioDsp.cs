@@ -2,13 +2,16 @@ using System.Text.Json;
 
 namespace CutPro;
 
-/// <summary>One audio effect on a clip (Effect Controls → Audio effects). Parameters by name; missing ones take the kind's default.</summary>
+/// <summary>One audio effect on a clip (Effect Controls → Audio effects). Parameters by name; missing ones take the kind's default.
+/// String bag <see cref="S"/> holds VST3 path / class id / display name (numeric <see cref="P"/> stays for built-ins).</summary>
 public sealed class AudioEffect
 {
     public string Kind { get; set; } = "EQ";
     public bool On { get; set; } = true;
     public Dictionary<string, double> P { get; set; } = new();
-    public AudioEffect Clone() => new() { Kind = Kind, On = On, P = new(P) };
+    public Dictionary<string, string>? S { get; set; }
+    public AudioEffect Clone() => new() { Kind = Kind, On = On, P = new(P), S = S == null ? null : new(S) };
+    public string? Str(string key) => S != null && S.TryGetValue(key, out var v) ? v : null;
 }
 
 /// <summary>
@@ -57,6 +60,8 @@ public static class AudioDsp
             new("size", "Room size %", 0, 100, 1, 60), new("damp", "Damping %", 0, 100, 1, 40), new("pre", "Pre-delay (ms)", 0, 200, 1, 20),
             new("lowcut", "Low cut (Hz)", 0, 500, 5, 150), new("width", "Width %", 0, 100, 1, 100), new("wet", "Wet %", 0, 100, 1, 25), new("dry", "Dry %", 0, 100, 1, 100),
         }),
+        // VST3 is not in the Add-effect combo (path comes from Help ▸ VST3 Plug-ins…); listed so Info/UI resolve a name.
+        new("VST3", "VST3 plug-in", "Third-party VST3 insert (in-process host)", Array.Empty<Param>()),
     };
     public static KindInfo Info(string kind) => Kinds.FirstOrDefault(k => k.Kind == kind) ?? Kinds[0];
     public static double Get(AudioEffect e, string key) => e.P.TryGetValue(key, out var v) ? v : Info(e.Kind).Ps.First(p => p.Key == key).Def;
@@ -65,6 +70,13 @@ public static class AudioDsp
         var e = new AudioEffect { Kind = kind };
         foreach (var p in Info(kind).Ps) e.P[p.Key] = p.Def;
         foreach (var (k, v) in set) e.P[k] = v;
+        return e;
+    }
+    /// <summary>Attach a scanned VST3 as a clip/track effect (processed live by the mixer and in the export render).</summary>
+    public static AudioEffect NewVst3(string path, string name, string? cidHex = null)
+    {
+        var e = new AudioEffect { Kind = "VST3", S = new Dictionary<string, string> { ["path"] = path, ["name"] = name } };
+        if (!string.IsNullOrEmpty(cidHex)) e.S["cid"] = cidHex!;
         return e;
     }
     /// <summary>Voice clean-up: rumble cut, a little presence, gentle gate, compressor, de-esser.</summary>
@@ -93,10 +105,37 @@ public static class AudioDsp
     }
 
     /// <summary>The processing chain for a list of effects (only the ones switched on), fresh state.</summary>
-    public static Chain Build(IEnumerable<AudioEffect> fx) => new(fx.Where(e => e.On).SelectMany(Procs).ToArray());
+    public static Chain Build(IEnumerable<AudioEffect> fx) => new(BuildStages(fx.Where(e => e.On)).ToArray());
+
+    static IEnumerable<object> BuildStages(IEnumerable<AudioEffect> fx)
+    {
+        foreach (var e in fx)
+        {
+            if (e.Kind == "VST3")
+            {
+                var path = e.Str("path");
+                if (string.IsNullOrEmpty(path)) continue;
+                var inst = Vst3Host.Open(path!, e.Str("cid"));
+                if (inst != null) yield return new VstBlock(inst);
+                continue;
+            }
+            foreach (var p in Procs(e)) yield return p;
+        }
+    }
 
     // ---------------- processors (per sample, stereo, ±1 = full scale) ----------------
     public interface IProc { void Run(ref double l, ref double r); }
+    /// <summary>Block processor (VST3): interleaved stereo ±1 float, in place.</summary>
+    public interface IBlockProc : IDisposable { void Process(float[] interleaved, int frames); int WarmExtra { get; } }
+
+    sealed class VstBlock : IBlockProc
+    {
+        readonly Vst3Host.Instance inst;
+        public VstBlock(Vst3Host.Instance i) => inst = i;
+        public int WarmExtra => inst.Latency + AudioCache.Rate / 4;
+        public void Process(float[] interleaved, int frames) => inst.Process(interleaved, frames);
+        public void Dispose() => inst.Dispose();
+    }
     const double Fs = AudioCache.Rate;
     static double Coef(double ms) => Math.Exp(-1 / (Math.Max(0.01, ms) / 1000 * Fs));
     static double Db(double x) => 20 * Math.Log10(Math.Max(x, 1e-9));
@@ -271,39 +310,85 @@ public static class AudioDsp
         }
     }
 
-    /// <summary>A chain of processors with its state. Processes interleaved 16-bit stereo in place (rounded, clipped).</summary>
-    public sealed class Chain
+    /// <summary>A chain of processors with its state. Mixes per-sample <see cref="IProc"/> and block <see cref="IBlockProc"/> (VST3) stages.
+    /// Processes interleaved 16-bit stereo in place (rounded, clipped).</summary>
+    public sealed class Chain : IDisposable
     {
-        readonly IProc[] procs;
-        public Chain(IProc[] p) { procs = p; }
+        readonly object[] stages;
+        float[]? work;
+        public Chain(object[] s) { stages = s; }
+        public int WarmExtra => stages.OfType<IBlockProc>().Sum(b => b.WarmExtra);
         public void Process(short[] buf, int frames)
         {
-            for (int i = 0; i < frames; i++)
+            if (stages.Length == 0) return;
+            if (stages.All(s => s is IProc))
             {
-                double l = buf[i * 2] / 32768.0, r = buf[i * 2 + 1] / 32768.0;
-                foreach (var p in procs) p.Run(ref l, ref r);
-                buf[i * 2] = (short)Math.Clamp(Math.Round(l * 32768), -32768, 32767);
-                buf[i * 2 + 1] = (short)Math.Clamp(Math.Round(r * 32768), -32768, 32767);
+                for (int i = 0; i < frames; i++)
+                {
+                    double l = buf[i * 2] / 32768.0, r = buf[i * 2 + 1] / 32768.0;
+                    foreach (var p in stages.Cast<IProc>()) p.Run(ref l, ref r);
+                    buf[i * 2] = (short)Math.Clamp(Math.Round(l * 32768), -32768, 32767);
+                    buf[i * 2 + 1] = (short)Math.Clamp(Math.Round(r * 32768), -32768, 32767);
+                }
+                return;
             }
+            if (work == null || work.Length < frames * 2) work = new float[frames * 2];
+            for (int i = 0; i < frames * 2; i++) work[i] = buf[i] / 32768f;
+            RunFloat(work, frames);
+            for (int i = 0; i < frames * 2; i++) buf[i] = (short)Math.Clamp(Math.Round(work[i] * 32768), -32768, 32767);
         }
         /// <summary>A track's bus (interleaved stereo floats, ±32768 = full scale), in place, unrounded and unclipped.</summary>
         public void ProcessFloat(float[] buf, int frames)
         {
-            for (int i = 0; i < frames; i++)
+            if (stages.Length == 0) return;
+            if (stages.All(s => s is IProc))
             {
-                double l = buf[i * 2] / 32768.0, r = buf[i * 2 + 1] / 32768.0;
-                foreach (var p in procs) p.Run(ref l, ref r);
-                buf[i * 2] = (float)(l * 32768); buf[i * 2 + 1] = (float)(r * 32768);
+                for (int i = 0; i < frames; i++)
+                {
+                    double l = buf[i * 2] / 32768.0, r = buf[i * 2 + 1] / 32768.0;
+                    foreach (var p in stages.Cast<IProc>()) p.Run(ref l, ref r);
+                    buf[i * 2] = (float)(l * 32768); buf[i * 2 + 1] = (float)(r * 32768);
+                }
+                return;
+            }
+            if (work == null || work.Length < frames * 2) work = new float[frames * 2];
+            for (int i = 0; i < frames * 2; i++) work[i] = buf[i] / 32768f;
+            RunFloat(work, frames);
+            for (int i = 0; i < frames * 2; i++) buf[i] = work[i] * 32768f;
+        }
+        void RunFloat(float[] interleaved, int frames)
+        {
+            // run sample procs in batches between block procs
+            int i = 0;
+            while (i < stages.Length)
+            {
+                if (stages[i] is IBlockProc block)
+                {
+                    block.Process(interleaved, frames);
+                    i++;
+                    continue;
+                }
+                int j = i;
+                while (j < stages.Length && stages[j] is IProc) j++;
+                for (int s = 0; s < frames; s++)
+                {
+                    double l = interleaved[s * 2], r = interleaved[s * 2 + 1];
+                    for (int k = i; k < j; k++) ((IProc)stages[k]).Run(ref l, ref r);
+                    interleaved[s * 2] = (float)l; interleaved[s * 2 + 1] = (float)r;
+                }
+                i = j;
             }
         }
+        public void Dispose() { foreach (var s in stages.OfType<IDisposable>()) s.Dispose(); }
     }
 
     /// <summary>A track's effect chain as the mixer sees it (shared by the track's sources): the pre-fader sum of its clips goes through Fx,
     /// then × the fader / pan gains (GL / GR, or the automation tables AL / AR).</summary>
     public sealed record TrackBus(int Track, IReadOnlyList<AudioEffect> Fx, string Key, float GL, float GR, float[]? AL, float[]? AR)
     {
-        /// <summary>History run before a jump: long enough for a reverb's tail.</summary>
-        public int WarmFrames => Fx.Any(e => e.Kind == "Reverb") ? AudioCache.Rate * 4 : AudioCache.Rate / 2;
+        /// <summary>History run before a jump: long enough for a reverb's tail (or a VST3's reported latency).</summary>
+        public int WarmFrames => Fx.Any(e => e.Kind == "Reverb") ? AudioCache.Rate * 4
+            : Fx.Any(e => e.Kind == "VST3") ? AudioCache.Rate : AudioCache.Rate / 2;
     }
     public static bool Active(TrackMix ch) => ch.Fx?.Any(e => e.On) == true;
 
@@ -317,6 +402,18 @@ public static class AudioDsp
         short[] warm = new short[2];
         public const int WarmFrames = AudioCache.Rate / 2;
 
+        void Put(string key, Entry e)
+        {
+            if (map.TryGetValue(key, out var old)) old.Chain.Dispose();
+            map[key] = e;
+        }
+        void DropStale()
+        {
+            if (tick % 512 != 0) return;
+            foreach (var k in map.Where(kv => tick - kv.Value.Used > 2048).Select(kv => kv.Key).ToList())
+            { map[k].Chain.Dispose(); map.Remove(k); }
+        }
+
         public void Process(AudioOut.Src s, long srcFrame, short[] buf, int frames)
         {
             if (s.Fx == null || s.FxKey == null) return;
@@ -324,18 +421,19 @@ public static class AudioDsp
             if (!map.TryGetValue(s.FxKey, out var e) || e.Next != srcFrame)
             {
                 e = new Entry { Chain = Build(s.Fx) };
-                long first = (long)Math.Round(s.In * AudioCache.Rate), w0 = Math.Max(first, srcFrame - WarmFrames);
+                int warmN = WarmFrames + e.Chain.WarmExtra;
+                long first = (long)Math.Round(s.In * AudioCache.Rate), w0 = Math.Max(first, srcFrame - warmN);
                 int wn = (int)(srcFrame - w0);
                 if (wn > 0)
                 {
                     if (warm.Length < wn * 2) warm = new short[wn * 2];
                     if (AudioCache.Read(s.Path, w0, warm, wn)) e.Chain.Process(warm, wn);
                 }
-                map[s.FxKey] = e;
+                Put(s.FxKey, e);
             }
             e.Chain.Process(buf, frames);
             e.Next = srcFrame + frames; e.Used = tick;
-            if (tick % 512 == 0) foreach (var k in map.Where(kv => tick - kv.Value.Used > 2048).Select(kv => kv.Key).ToList()) map.Remove(k);
+            DropStale();
         }
 
         float[] warmF = new float[2];
@@ -355,10 +453,11 @@ public static class AudioDsp
                     Mixer.PreFader(srcs, tb.Track, w0, wn, warmF);
                     e.Chain.ProcessFloat(warmF, wn);
                 }
-                map[key] = e;
+                Put(key, e);
             }
             e.Chain.ProcessFloat(buf, frames);
             e.Next = b0 + frames; e.Used = tick;
+            DropStale();
         }
 
         /// <summary>A submix's summed input at timeline frame b0 through its effects; after a jump a fresh chain first runs the seconds before
@@ -377,10 +476,11 @@ public static class AudioDsp
                     Mixer.SubInput(srcs, sb.Index, w0, wn, wb);
                     e.Chain.ProcessFloat(wb, wn);
                 }
-                map[key] = e;
+                Put(key, e);
             }
             e.Chain.ProcessFloat(buf, frames);
             e.Next = b0 + frames; e.Used = tick;
+            DropStale();
         }
     }
 
@@ -412,7 +512,7 @@ public static class AudioDsp
         var mine = srcs.Where(s => s.Sub?.Index == sb.Index).Select(s => s with { Sub = null }).ToArray();
         foreach (var p in mine.Select(s => s.Path).Distinct(StringComparer.OrdinalIgnoreCase))
             while (!AudioCache.IsDone(p)) { ct.ThrowIfCancellationRequested(); Thread.Sleep(20); }
-        var chain = sb.Fx != null ? Build(sb.Fx) : null;
+        using var chain = sb.Fx != null ? Build(sb.Fx) : null;
         Directory.CreateDirectory(AudioCache.Dir);
         var part = file + ".part";
         byte[] bytes = Array.Empty<byte>();
@@ -450,7 +550,7 @@ public static class AudioDsp
         long total = (long)Math.Round(end * AudioCache.Rate);
         const int B = 4800;
         var buf = new float[B * 2]; var bytes = new byte[B * 8]; var tmp = new short[B * 2];
-        var clipFx = new FxState(); var chain = Build(tb.Fx);
+        var clipFx = new FxState(); using var chain = Build(tb.Fx);
         Directory.CreateDirectory(AudioCache.Dir);
         var part = file + ".part";
         using (var fs = File.Create(part))
@@ -483,7 +583,7 @@ public static class AudioDsp
         var file = FileFor(s.Path, s.In, s.Start, s.End, s.Fx!);
         if (File.Exists(file)) return file;
         long first = (long)Math.Round(s.In * AudioCache.Rate), n = (long)Math.Round(s.End * AudioCache.Rate) - (long)Math.Round(s.Start * AudioCache.Rate);
-        var chain = Build(s.Fx!);
+        using var chain = Build(s.Fx!);
         const int B = 4800;
         var buf = new short[B * 2]; var bytes = new byte[B * 4];
         Directory.CreateDirectory(AudioCache.Dir);
