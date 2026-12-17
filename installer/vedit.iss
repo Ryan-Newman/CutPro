@@ -6,11 +6,12 @@
 ; 4. Sign Setup.exe with your Authenticode certificate
 ; Output lands in artifacts/installer/ as V-Edit-Setup-<version>.exe
 
+#define MyAppName "VEdiT"
+#define MyAppExe "CutPro.exe"
+; Keep in lockstep with website/release.json. GitHub Actions may override with /DMyAppVersion=.
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
-#define MyAppName "VEdiT"
-#define MyAppExe "CutPro.exe"
 #define PublishDir "..\artifacts\publish\win-x64"
 
 [Setup]

@@ -45,4 +45,6 @@ Optional tighter RBAC alternative: a service principal with **Storage Blob Data 
 4. Allow GitHub Actions to push to `main` if branch protection requires it (**Settings → Actions → General → Workflow permissions → Read and write**).
 5. Open **Actions → Publish V-Edit installer → Run workflow**. Choose `main`, enter the version, leave **dry_run** unchecked to publish. Check **dry_run** to build and hash without uploading.
 
+If `AppInfo.Version` is in the tree, the workflow version must match it. Bump `AppInfo.Version`, `CutPro.csproj`, `installer/vedit.iss`, and `website/release.json` together before publishing a new version.
+
 The live download URL pattern is `https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-<version>.exe`. The container already allows anonymous blob read.

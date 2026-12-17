@@ -80,6 +80,22 @@ jobs:
           }
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Match committed app version when present
+        shell: pwsh
+        run: |
+          $appInfoPath = "CutPro/AppInfo.cs"
+          $appInfo = Get-Content $appInfoPath -Raw
+          if ($appInfo -match 'public const string Version = "([^"]+)"') {
+            $committed = $Matches[1]
+            if ($committed -ne $env:VERSION) {
+              Write-Error "Workflow version $($env:VERSION) must match AppInfo.Version $committed. Bump AppInfo.Version, CutPro.csproj, installer/vedit.iss, and website/release.json together, commit that to main, then rerun."
+              exit 1
+            }
+            Write-Host "AppInfo.Version matches $($env:VERSION)."
+          } else {
+            Write-Host "AppInfo.Version is not in this tree; installer version comes from the workflow input."
+          }
+
       - name: Set up .NET 9
         uses: actions/setup-dotnet@v4
         with:
