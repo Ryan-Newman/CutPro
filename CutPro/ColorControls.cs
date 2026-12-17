@@ -67,50 +67,100 @@ public sealed class ColorWheelControl : MixerElement
     }
 }
 
-/// <summary>RGB curves (master, red, green, blue): click to add a point, drag it, double-click a point to remove it.</summary>
+/// <summary>RGB curves (0–3) and Hue↔Sat / Luma↔Sat (4–5): click to add a point, drag it, double-click a point to remove it.
+/// Sat curves use a mid-line (Y = 0.5 = no change); RGB uses the diagonal.</summary>
 public sealed class CurveEditor : MixerElement
 {
-    double[]?[] curves = new double[4][];
+    double[]?[] curves = new double[6][];
     int channel;
-    public event Action<int, double[]?>? Changed;     // channel (0 master, 1 R, 2 G, 3 B), points (null = straight)
+    public event Action<int, double[]?>? Changed;     // channel, points (null = identity)
     public event Action? DragStarted, DragEnded;
     public int Channel { get => channel; set { channel = value; InvalidateVisual(); } }
-    public CurveEditor() { Height = 170; Cursor = Cursors.Cross; ToolTip = "Click: add a point · drag · double-click a point: remove"; }
-    public void Set(double[]? m, double[]? r, double[]? g, double[]? b) { curves = new[] { m, r, g, b }; InvalidateVisual(); }
+    public CurveEditor() { Height = 170; Cursor = Cursors.Cross; ToolTip = "Click: add a point · drag · double-click a point: remove · Hue↔Sat / Luma↔Sat: mid-line = no change"; }
+    public void Set(double[]? m, double[]? r, double[]? g, double[]? b, double[]? hueSat = null, double[]? lumaSat = null)
+    {
+        curves = new[] { m, r, g, b, hueSat, lumaSat }; InvalidateVisual();
+    }
 
+    static bool IsSat(int ch) => ch >= 4;
     Rect Box => new(6, 6, Math.Max(10, ActualWidth - 12), Math.Max(10, ActualHeight - 12));
     Point ToScreen(double x, double y) { var b = Box; return new Point(b.X + x * b.Width, b.Bottom - y * b.Height); }
     (double x, double y) FromScreen(Point p) { var b = Box; return (Math.Clamp((p.X - b.X) / b.Width, 0, 1), Math.Clamp((b.Bottom - p.Y) / b.Height, 0, 1)); }
-    static readonly Color[] Ink = { Colors.WhiteSmoke, Color.FromRgb(240, 80, 80), Color.FromRgb(90, 210, 90), Color.FromRgb(90, 140, 255) };
+    static readonly Color[] Ink =
+    {
+        Colors.WhiteSmoke, Color.FromRgb(240, 80, 80), Color.FromRgb(90, 210, 90), Color.FromRgb(90, 140, 255),
+        Color.FromRgb(255, 120, 200), Color.FromRgb(200, 200, 210),
+    };
     List<(double x, double y)> Pts(int ch)
     {
         var c = curves[ch];
-        if (c == null) return new() { (0, 0), (1, 1) };
+        if (c == null) return IsSat(ch) ? new() { (0, 0.5), (1, 0.5) } : new() { (0, 0), (1, 1) };
         var l = new List<(double, double)>(); for (int i = 0; i + 1 < c.Length; i += 2) l.Add((c[i], c[i + 1])); return l;
+    }
+    static Func<double, double> Eval(double[]? pts, int ch)
+    {
+        var f = Grade.Spline(pts);
+        if (f != null) return f;
+        return IsSat(ch) ? (_ => 0.5) : (x => x);
     }
 
     protected override void OnRender(DrawingContext dc)
     {
         var b = Box;
         dc.DrawRectangle(T("Meter.Bg"), new Pen(T("Input.Border"), 1), b);
+        if (channel == 4) DrawHueStrip(dc, b);
+        else if (channel == 5) DrawLumaStrip(dc, b);
         var grid = new Pen(new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), 1);
         for (int i = 1; i < 4; i++) { double x = b.X + b.Width * i / 4, y = b.Y + b.Height * i / 4; dc.DrawLine(grid, new Point(x, b.Y), new Point(x, b.Bottom)); dc.DrawLine(grid, new Point(b.X, y), new Point(b.Right, y)); }
-        dc.DrawLine(grid, ToScreen(0, 0), ToScreen(1, 1));
-        for (int ch = 0; ch < 4; ch++)
+        if (IsSat(channel)) dc.DrawLine(grid, ToScreen(0, 0.5), ToScreen(1, 0.5));
+        else dc.DrawLine(grid, ToScreen(0, 0), ToScreen(1, 1));
+        if (IsSat(channel))
         {
-            if (ch != channel && curves[ch] == null) continue;
-            var f = Grade.Spline(curves[ch]) ?? (x => x);
-            var g = new StreamGeometry();
-            using (var ctx = g.Open())
+            DrawCurve(dc, channel, Eval(curves[channel], channel), Ink[channel], 2);
+        }
+        else
+        {
+            for (int ch = 0; ch < 4; ch++)
             {
-                ctx.BeginFigure(ToScreen(0, f(0)), false, false);
-                for (int i = 1; i <= 64; i++) { double x = i / 64.0; ctx.LineTo(ToScreen(x, f(x)), true, false); }
+                if (ch != channel && curves[ch] == null) continue;
+                var col = Ink[ch]; if (ch != channel) col.A = 90;
+                DrawCurve(dc, ch, Eval(curves[ch], ch), col, ch == channel ? 2 : 1);
             }
-            g.Freeze();
-            var col = Ink[ch]; if (ch != channel) col.A = 90;
-            dc.DrawGeometry(null, new Pen(new SolidColorBrush(col), ch == channel ? 2 : 1), g);
         }
         foreach (var (x, y) in Pts(channel)) dc.DrawEllipse(new SolidColorBrush(Ink[channel]), new Pen(Brushes.Black, 1), ToScreen(x, y), 4, 4);
+    }
+
+    void DrawCurve(DrawingContext dc, int ch, Func<double, double> f, Color col, double thick)
+    {
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(ToScreen(0, f(0)), false, false);
+            for (int i = 1; i <= 64; i++) { double x = i / 64.0; ctx.LineTo(ToScreen(x, f(x)), true, false); }
+        }
+        g.Freeze();
+        dc.DrawGeometry(null, new Pen(new SolidColorBrush(col), thick), g);
+    }
+
+    /// <summary>Hue spectrum along the bottom edge (X = 0…360°).</summary>
+    void DrawHueStrip(DrawingContext dc, Rect b)
+    {
+        double hStrip = Math.Min(10, b.Height * 0.08);
+        for (int i = 0; i < 64; i++)
+        {
+            double t0 = i / 64.0, t1 = (i + 1) / 64.0;
+            var (cr, cg, cb) = Grade.HueRgb(t0 * 360);
+            var brush = new SolidColorBrush(Color.FromRgb((byte)(255 * cr), (byte)(255 * cg), (byte)(255 * cb)));
+            dc.DrawRectangle(brush, null, new Rect(b.X + t0 * b.Width, b.Bottom - hStrip, Math.Max(1, (t1 - t0) * b.Width + 0.5), hStrip));
+        }
+    }
+
+    /// <summary>Luma gradient along the bottom edge (black → white).</summary>
+    void DrawLumaStrip(DrawingContext dc, Rect b)
+    {
+        double hStrip = Math.Min(10, b.Height * 0.08);
+        var lg = new LinearGradientBrush(Colors.Black, Colors.White, 0) { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(b.X, 0), EndPoint = new Point(b.Right, 0) };
+        dc.DrawRectangle(lg, null, new Rect(b.X, b.Bottom - hStrip, b.Width, hStrip));
     }
 
     int drag = -1;
@@ -135,8 +185,10 @@ public sealed class CurveEditor : MixerElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { if (drag < 0) return; drag = -1; ReleaseMouseCapture(); DragEnded?.Invoke(); e.Handled = true; }
     void Commit(List<(double x, double y)> pts)
     {
-        bool straight = pts.Count == 2 && pts[0] == (0, 0) && pts[1] == (1, 1);
-        var arr = straight ? null : pts.SelectMany(q => new[] { Math.Round(q.x, 4), Math.Round(q.y, 4) }).ToArray();
+        bool identity = IsSat(channel)
+            ? pts.Count == 2 && pts[0] == (0, 0.5) && pts[1] == (1, 0.5)
+            : pts.Count == 2 && pts[0] == (0, 0) && pts[1] == (1, 1);
+        var arr = identity ? null : pts.SelectMany(q => new[] { Math.Round(q.x, 4), Math.Round(q.y, 4) }).ToArray();
         curves[channel] = arr; InvalidateVisual(); Changed?.Invoke(channel, arr);
     }
 }

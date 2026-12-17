@@ -76,8 +76,9 @@ public partial class MainWindow
         w.ShowDialog();
     }
 
-    /// <summary>Uploads a file to platforms (after an export with auto-upload on, or from the Publish window). Fields left
-    /// empty are filled with suggestions first; a post that doesn't pass the platform's checks opens the Publish window.</summary>
+    /// <summary>Queues a file for upload to platforms (after an export with auto-upload on, or from the Publish window). Fields left
+    /// empty are filled with suggestions first; a post that doesn't pass the platform's checks opens the Publish window. Uploads run in
+    /// the background queue (left Queue panel) with retry / resume on network drops.</summary>
     internal async Task PublishFileAsync(string file, List<PlatformDef> targets, bool automatic)
     {
         if (automatic)
@@ -103,28 +104,12 @@ public partial class MainWindow
                 return;
             }
         }
-        var cts = new CancellationTokenSource();
-        var dlg = new Alert.ProgressDialog(this, "Uploading " + Path.GetFileName(file), "Starting…", () => cts.Cancel());
-        var results = new List<string>();
-        try
-        {
-            for (int i = 0; i < targets.Count; i++)
-            {
-                var p = targets[i];
-                dlg.Text = $"{p.Name} ({i + 1} of {targets.Count})…"; dlg.Value = 0;
-                try
-                {
-                    string link = await Uploaders.UploadAsync(p, file, Publishing.Values(ed, p),
-                        new Progress<double>(x => { dlg.Value = x; dlg.Text = $"{p.Name} ({i + 1} of {targets.Count}) — {x * 100:0}%"; }), cts.Token);
-                    results.Add($"✓ {p.Name}: {link}");
-                }
-                catch (OperationCanceledException) { results.Add($"– {p.Name}: cancelled"); break; }
-                catch (Exception ex) { results.Add($"✗ {p.Name}: {ex.Message}"); }
-            }
-        }
-        finally { dlg.Close(); }
-        Alert.Show(this, string.Join("\n\n", results), results.All(r => r.StartsWith("✓")) ? "Published" : "Publishing finished with problems",
-                   results.All(r => r.StartsWith("✓")) ? AlertKind.Info : AlertKind.Warning);
+        var api = targets.Where(p => p.Upload == "api").ToList();
+        if (api.Count == 0) return;
+        foreach (var p in api) UploadQueue.Add(p, file, Publishing.Values(ed, p));
+        ShowDock("Queue");
+        SetTask($"Queued {api.Count} upload{(api.Count == 1 ? "" : "s")} — {Path.GetFileName(file)}", 4000);
+        await Task.CompletedTask;
     }
 
     string ProjectName() => projectPath != null ? Path.GetFileNameWithoutExtension(projectPath) : "Untitled";
@@ -176,8 +161,10 @@ public partial class MainWindow
             var connect = new Button { Content = a.Connected ? "Reconnect" : "Connect…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
             connect.SetResourceReference(StyleProperty, "Primary");
             var disconnect = new Button { Content = "Disconnect", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0), IsEnabled = a.Connected };
-            var portal = new Button { Content = "Developer portal ↗", Padding = new Thickness(10, 3, 10, 3) };
+            var portal = new Button { Content = "Developer portal ↗", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
             portal.Click += (_, _) => Process.Start(new ProcessStartInfo(p.DevPortal) { UseShellExecute = true });
+            var guide = new Button { Content = "Setup guide ↗", Padding = new Thickness(10, 3, 10, 3) };
+            guide.Click += (_, _) => Process.Start(new ProcessStartInfo("https://v-edit.app/oauth.html#" + p.Id) { UseShellExecute = true });
             connect.Click += async (_, _) =>
             {
                 connect.IsEnabled = false; status.Text = "waiting for the browser…";
@@ -186,7 +173,7 @@ public partial class MainWindow
                 finally { connect.IsEnabled = true; connect.Content = a.Connected ? "Reconnect" : "Connect…"; disconnect.IsEnabled = a.Connected; Status(); }
             };
             disconnect.Click += (_, _) => { Accounts.Disconnect(p.Id); disconnect.IsEnabled = false; connect.Content = "Connect…"; Status(); };
-            row.Children.Add(connect); row.Children.Add(disconnect); row.Children.Add(portal);
+            row.Children.Add(connect); row.Children.Add(disconnect); row.Children.Add(portal); row.Children.Add(guide);
             box.Children.Add(row);
             var auto = new CheckBox { Content = "Upload automatically after every export", IsChecked = a.AutoUpload, Margin = new Thickness(110, 8, 0, 0) };
             auto.Click += (_, _) => { a.AutoUpload = auto.IsChecked == true; Accounts.Save(); };
@@ -197,8 +184,9 @@ public partial class MainWindow
             form.Children.Add(card);
         }
         if (focusEl != null) scroll.Loaded += (_, _) => focusEl.BringIntoView();
-        Alert.Show(this, $"Each platform needs your own (free) developer app — the platforms don't allow apps to share one. Sign-in happens in your browser; tokens are stored encrypted for your Windows account only. Redirect URI for every app: http://127.0.0.1:{Accounts.Port}/callback (Facebook/Instagram: http://localhost:{Accounts.Port}/callback).",
-                   "Accounts & upload settings", AlertKind.Info, new[] { "Done" }, scroll);
+        Alert.Show(this,
+            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser with a loopback redirect on this PC; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). Redirect URI: http://127.0.0.1:{Accounts.Port}/callback (Facebook/Instagram: http://localhost:{Accounts.Port}/callback). Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
+            "Accounts & upload settings", AlertKind.Info, new[] { "Done" }, scroll);
     }
 }
 
@@ -657,6 +645,6 @@ sealed class PublishWindow : Window
             Process.Start("explorer.exe", $"/select,\"{file}\"");
         }
         var api = targets.Where(p => p.Upload == "api").ToList();
-        if (api.Count > 0) { Hide(); await main.PublishFileAsync(file, api, automatic: false); ShowDialogAgain(); }
+        if (api.Count > 0) { await main.PublishFileAsync(file, api, automatic: false); Close(); }
     }
 }

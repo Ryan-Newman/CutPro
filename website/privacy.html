@@ -48,7 +48,7 @@
         <li><strong>Crash logs</strong> — written locally to help diagnose failures; they are not uploaded unless you choose to send them manually.</li>
         <li><strong>Media cache and textures</strong> — generated under LocalAppData for performance.</li>
         <li><strong>Optional AI models</strong> — downloaded from public hosts only after you consent in the app. Model files stay on your machine.</li>
-        <li><strong>Publish accounts</strong> — if you use Publish, OAuth tokens are stored locally. Do not embed live API client secrets in public builds; prefer export-only until a hosted OAuth backend exists.</li>
+        <li><strong>Publish accounts</strong> — if you use Publish, you paste your own platform developer-app Client ID and secret. OAuth tokens are stored only on this PC (<code>%APPDATA%\CutPro\accounts.dat</code>, Windows DPAPI). V-Edit does not ship shared live API secrets. You can always export a file and upload it on the website instead. Setup: <a href="oauth.html">Publish setup</a>.</li>
       </ul>
 
       <h2>What we do not collect by default</h2>

@@ -1,5 +1,7 @@
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -13,6 +15,8 @@ public static class Http
     public static readonly HttpClient Client = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromHours(6) };
     /// <summary>Tests: "http://127.0.0.1:port" — every API URL goes there instead.</summary>
     public static string? MockBase;
+    /// <summary>Tests: how many times <see cref="WithRetryAsync{T}"/> sleeps (mock mode uses 1 ms delays).</summary>
+    public static int RetryDelays;
 
     public static string Url(string url)
     {
@@ -93,4 +97,41 @@ public static class Http
         ".mov" => "video/quicktime", ".webm" => "video/webm", ".mkv" => "video/x-matroska", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg",
         _ => "video/mp4",
     };
+
+    /// <summary>True for temporary network / overload failures worth retrying (not auth or validation errors).</summary>
+    public static bool Transient(Exception ex)
+    {
+        for (Exception? e = ex; e != null; e = e.InnerException)
+        {
+            if (e is TimeoutException or IOException or SocketException or TaskCanceledException { CancellationToken.IsCancellationRequested: false }) return true;
+            if (e is HttpRequestException h)
+            {
+                if (h.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+                    or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway
+                    or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout) return true;
+                string m = h.Message;
+                if (m.StartsWith("408 ") || m.StartsWith("429 ") || m.StartsWith("500 ") || m.StartsWith("502 ") || m.StartsWith("503 ") || m.StartsWith("504 ")) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Runs <paramref name="op"/> up to <paramref name="tries"/> times on transient failures, with exponential backoff
+    /// (1 ms under <see cref="MockBase"/> so upload tests stay fast).</summary>
+    public static async Task<T> WithRetryAsync<T>(Func<CancellationToken, Task<T>> op, CancellationToken ct, int tries = 5)
+    {
+        Exception? last = null;
+        for (int i = 0; i < tries; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            try { return await op(ct); }
+            catch (Exception ex) when (i + 1 < tries && Transient(ex) && !ct.IsCancellationRequested)
+            {
+                last = ex; RetryDelays++;
+                int ms = MockBase != null ? 1 : Math.Min(30_000, (int)(400 * Math.Pow(2, i)));
+                await Task.Delay(ms, ct);
+            }
+        }
+        throw last ?? new InvalidOperationException("retry exhausted");
+    }
 }
