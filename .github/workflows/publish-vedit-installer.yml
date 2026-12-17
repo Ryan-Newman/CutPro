@@ -142,12 +142,14 @@ jobs:
           $env:AZURE_STORAGE_SAS_TOKEN = $sas
           $blob = "V-Edit-Setup-$($env:VERSION).exe"
           $file = "artifacts/installer/$blob"
+          # az reads AZURE_STORAGE_SAS_TOKEN from the environment. Do not pass
+          # --sas-token on the command line: on Windows, az.cmd splits an
+          # unquoted SAS on &, so Azure never receives the intact token.
           az storage blob upload `
             --account-name veditweb `
             --container-name releases `
             --name $blob `
             --file $file `
-            --sas-token $env:AZURE_STORAGE_SAS_TOKEN `
             --overwrite `
             --content-type "application/x-msdownload" `
             --content-disposition "attachment; filename=`"$blob`"" `
