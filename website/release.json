@@ -1,6 +1,6 @@
 ﻿{
     "product":  "V-Edit",
-    "version":  "1.0.0",
+    "version":  "1.0.1",
     "channel":  "stable",
     "updated":  "2026-12-15T23:20:00Z",
     "installer":  "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.0.exe",
