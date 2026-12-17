@@ -47,6 +47,7 @@ public class Preview : Canvas
         public Grade.Lut? ShownLut, ProxyLut;          // colour applied to what is on screen (redraw when the grade changes)
         public byte[]? GradeBuf;
         public WriteableBitmap? MatteWb;                  // track matte: the shown frame as a matte (white, alpha = brightness or alpha)
+        public bool ShowingKeyMatte;                      // Ultra key View → Matte: grayscale alpha on screen
     }
     /// <summary>A clip's video for the decoders: Path / Src = the file and time to decode (the media, or the clip's rendered remap), Rate = its
     /// frame grid (0 = sequence), MapSrc = the media time shown (masks, scrub cache), Backward = reversed and not rendered yet.</summary>
@@ -79,6 +80,8 @@ public class Preview : Canvas
     /// <summary>Set by the main window: false while playback waits for the first frame (no lead then).</summary>
     public bool ClockRunning;
 
+    /// <summary>Empty clip so <see cref="MaskFxHost.Crop"/> / vignette clear when Ultra key matte view is on.</summary>
+    static readonly Clip NoFxClip = new() { Kind = ClipKind.Video };
     static void Set(DependencyObject o, DependencyProperty p, double v)
     {
         var cur = (double)o.GetValue(p);
@@ -86,6 +89,10 @@ public class Preview : Canvas
     }
     static void Vis(UIElement e, Visibility v) { if (e.Visibility != v) e.Visibility = v; }
     static void Z(UIElement e, int z) { if (GetZIndex(e) != z) SetZIndex(e, z); }
+    /// <summary>Topmost on-screen clip with Ultra key View → Matte (row 0 draws on top).</summary>
+    string? MatteSoloId(double t) =>
+        Ed.Clips.Where(c => (c.Kind is ClipKind.Video or ClipKind.Image) && Keyer.ShowsMatte(c.Key) && !Ed.TrackOff[c.Track] && Covers(c, t))
+                .OrderBy(c => c.Track).Select(c => c.Id).FirstOrDefault();
     // (Covers: see transitions below)
     static double Src(Clip c, double t) => c.In + (t - c.Start);
     static double SrcAt(Clip c, MediaItem m, double t) => Math.Clamp(Src(c, t), 0, Math.Max(0, m.Duration - 0.001));
@@ -157,6 +164,7 @@ public class Preview : Canvas
 
     /// <summary>Dip to black / white: a full-frame colour layer on the track, above its clips.</summary>
     System.Windows.Shapes.Rectangle?[] dipRect = Array.Empty<System.Windows.Shapes.Rectangle?>();
+    void HideDips() { for (int k = 0; k < dipRect.Length; k++) if (dipRect[k] != null) Vis(dipRect[k]!, Visibility.Collapsed); }
     void SyncDips(double t)
     {
         for (int k = 0; k < trackCv.Length; k++)
@@ -175,6 +183,7 @@ public class Preview : Canvas
 
     /// <summary>Bible Page Turn: a parchment page with Scripture, clipped to the unpeeled side (the incoming shot shows through the peel).</summary>
     Image?[] biblePage = Array.Empty<Image?>();
+    void HideGospelPages() { for (int k = 0; k < biblePage.Length; k++) if (biblePage[k] != null) Vis(biblePage[k]!, Visibility.Collapsed); }
     void SyncGospelPages(double t)
     {
         for (int k = 0; k < trackCv.Length; k++)
@@ -329,12 +338,15 @@ public class Preview : Canvas
     {
         long now = Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency;   // ms, high resolution (TickCount is ~16 ms coarse)
         EnsureTracks();                                                     // (the layout may have changed: tracks added / removed)
-        if (ffmpeg != null && ShowCache(t, playing, now)) { SyncAudio(); return; }
         plan = Transitions.Compute(Ed);
-        SyncLayers(t);
-        SyncAdjust(t);
-        SyncDips(t);
-        SyncGospelPages(t);
+        string? matteSolo = MatteSoloId(t);
+        // Ultra key Matte view needs the keyed decoder frame (alpha); skip the render-preview cache
+        if (matteSolo == null && ffmpeg != null && ShowCache(t, playing, now)) { SyncAudio(); return; }
+        if (cacheOn) LeaveCache();
+        SyncLayers(t, matteSolo);
+        SyncAdjust(t, matteSolo != null);
+        if (matteSolo != null) { HideDips(); HideGospelPages(); }
+        else { SyncDips(t); SyncGospelPages(t); }
         SyncAudio();
         if (ffmpeg == null) { SyncBlendHosts(); SyncShadows(); return; }
 
@@ -418,15 +430,17 @@ public class Preview : Canvas
             if (fs == null && !proxy) continue;                         // (reversed while playing: no decoder, the scrub cache shows it)
             if (fs != null) { fs.Depth = playing ? DepthPlaying : DepthPaused; fs.KeepBehind = playing ? 0 : KeepPaused; }
             if (!n.Active) { Vis(L.Host, Visibility.Collapsed); if (L.Bg != null) Vis(L.Bg, Visibility.Collapsed); continue; }
+            bool keyMatte = matteSolo != null && matteSolo == n.C.Id;
+            if (matteSolo != null && !keyMatte) { Vis(L.Host, Visibility.Collapsed); if (L.Bg != null) Vis(L.Bg, Visibility.Collapsed); continue; }
 
             var (idx, buf) = same && fs != null ? fs.Take(n.Src) : (-1, null);      // never show another file's frames
             bool exact = buf != null && idx == fs!.Index(n.Src);
             // while playing, hold the current picture rather than show a frame that trails the clock (decoder catching up
             // after an edit); if the decoder really can't keep up, show what it has at least every 150 ms
             if (buf != null && playing && L.HasFrame && fs!.Index(n.Src) - idx > 2 && now - L.LastShow < 150) { buf = null; L.ShownSrc = double.NaN; }
-            var gl = Grade.For(n.C.Grade);                                      // colour: the export's LUT on what is shown
+            var gl = keyMatte ? null : Grade.For(n.C.Grade);                        // matte view: alpha only (no grade)
             var showLut = VideoFx.GradeInGraph(n.C) ? null : gl;               // (custom stack / grade before a later stage: already in the decoder)
-            if (!exact && proxy)
+            if (!exact && proxy && !keyMatte)
             {
                 // exact frame from the scrub cache now; the full-resolution frame replaces it as soon as it is decoded
                 long k = ScrubCache.FrameIndex(n.MapSrc);
@@ -446,20 +460,24 @@ public class Preview : Canvas
                 var fmt = fs.Alpha ? PixelFormats.Pbgra32 : PixelFormats.Bgr32;
                 if (L.Wb == null || L.Wb.PixelWidth != fs.W || L.Wb.PixelHeight != fs.H || L.Wb.Format != fmt)
                     L.Wb = new WriteableBitmap(fs.W, fs.H, 96, 96, fmt, null);
-                if (idx != L.ShownIdx || fs != L.ShownFs || L.Img.Source != L.Wb || L.ShownLut != showLut)
+                if (idx != L.ShownIdx || fs != L.ShownFs || L.Img.Source != L.Wb || L.ShownLut != showLut || L.ShowingKeyMatte != keyMatte)
                 {
                     var pix = buf;
-                    if (showLut != null || fs.Alpha)
+                    if (showLut != null || fs.Alpha || keyMatte)
                     {   // (the stream keeps its frame: grade a copy, so a changed grade can redraw the same frame; a keyed frame is graded on
-                        //  its straight colours like the export, then premultiplied for WPF)
+                        //  its straight colours like the export, then premultiplied for WPF; matte view = opaque grayscale of alpha)
                         int len = fs.W * fs.H * 4;
                         if (L.GradeBuf == null || L.GradeBuf.Length != len) L.GradeBuf = new byte[len];
                         Buffer.BlockCopy(buf, 0, L.GradeBuf, 0, len);
-                        if (showLut != null) Grade.Apply(showLut, L.GradeBuf, fs.W, fs.H, fs.W * 4);
-                        if (fs.Alpha) Premultiply(L.GradeBuf, fs.W, fs.H);
+                        if (keyMatte) Keyer.AlphaMatte(L.GradeBuf, fs.W, fs.H);
+                        else
+                        {
+                            if (showLut != null) Grade.Apply(showLut, L.GradeBuf, fs.W, fs.H, fs.W * 4);
+                            if (fs.Alpha) Premultiply(L.GradeBuf, fs.W, fs.H);
+                        }
                         pix = L.GradeBuf;
                     }
-                    L.Wb.WritePixels(new Int32Rect(0, 0, fs.W, fs.H), pix, fs.W * 4, 0); L.Stamp++; L.ShownLut = showLut;
+                    L.Wb.WritePixels(new Int32Rect(0, 0, fs.W, fs.H), pix, fs.W * 4, 0); L.Stamp++; L.ShownLut = showLut; L.ShowingKeyMatte = keyMatte;
                     if (n.C.Mask != MaskMode.None) WriteMatte(ref L.MatteWb, pix, fs.W, fs.H, n.C, t, fs.Alpha);   // (alpha: a key, a pin or a nested sequence's own)
                 }
                 if (L.Img.Source != L.Wb) L.Img.Source = L.Wb;
@@ -467,27 +485,30 @@ public class Preview : Canvas
                 L.HasFrame = true; L.ShownFull = true; L.ShownSrc = fs.Start + idx / fs.Rate;
             }
             var c = n.C;
-            var look = Transitions.Look(plan, c, t, x => RectOf(x, t));
+            var look = keyMatte ? new Transitions.LookInfo(1, null, null, 0, 0, false) : Transitions.Look(plan, c, t, x => RectOf(x, t));
             var (px, py, vw, vh, rot) = Moved(look, Editor.Placement(n.M, c, t));
             Set(L.Host, WidthProperty, vw); Set(L.Host, HeightProperty, vh);
             Set(L.Host, LeftProperty, px); Set(L.Host, TopProperty, py);
             SetRot(L.Host, rot, vw, vh);
 
-            Set(L.Host, OpacityProperty, Anim.Value(c, AnimProp.Opacity, t) / 100 * FadeOf(c, t) * look.Opacity);
+            Set(L.Host, OpacityProperty, keyMatte ? 1 : Anim.Value(c, AnimProp.Opacity, t) / 100 * FadeOf(c, t) * look.Opacity);
             Z(L.Host, look.Top ? 2 : 0);
-            Place(L.Host, c.Track, c);
+            Place(L.Host, c.Track, keyMatte ? null : c);                   // matte view: Normal over black (no blend host)
             L.Fx.Flip(c.FlipH, c.FlipV);
             L.Fx.Pin(c, t, n.M);
-            if (c.Masks.Count > 0 || L.HadMasks) { L.Fx.Update(c, Ed, MaskGeometry.FrameOf(n.MapSrc), vw, vh, L.Stamp); L.HadMasks = c.Masks.Count > 0; }
-            L.Fx.Vignette(c.Grade, vw, vh);
-            L.Fx.Crop(c, t, vw, vh);
+            if (keyMatte) { if (L.HadMasks) { L.Fx.Clear(); L.HadMasks = false; } L.Fx.Vignette(null, vw, vh); L.Fx.Crop(NoFxClip, t, vw, vh); }
+            else
+            {
+                if (c.Masks.Count > 0 || L.HadMasks) { L.Fx.Update(c, Ed, MaskGeometry.FrameOf(n.MapSrc), vw, vh, L.Stamp); L.HadMasks = c.Masks.Count > 0; }
+                L.Fx.Vignette(c.Grade, vw, vh); L.Fx.Crop(c, t, vw, vh);
+            }
             ApplyLook(L.Host, L.Fx, look, px, py, vw, vh, rot);
-            SetBlur(L.Host, Anim.Value(c, AnimProp.Blur, t));
-            Shadow(L.Host, c, px, py, vw, vh, rot, c.Track);
+            SetBlur(L.Host, keyMatte ? 0 : Anim.Value(c, AnimProp.Blur, t));
+            if (!keyMatte) Shadow(L.Host, c, px, py, vw, vh, rot, c.Track);
             L.LastTrack = c.Track;
             Vis(L.Host, L.HasFrame ? Visibility.Visible : Visibility.Collapsed);
             if (c.Mask != MaskMode.None) Vis(L.Host, Visibility.Collapsed);      // a track matte isn't drawn: its frame masks the tracks below (SyncMasks)
-            Backdrop(ref L.Bg, L.Img.Source, n.M, c, t, L.HasFrame);
+            Backdrop(ref L.Bg, L.Img.Source, n.M, c, t, !keyMatte && L.HasFrame);
         }
 
         // 5. free layers: stop their decoders, keep a few for reuse
@@ -600,11 +621,11 @@ public class Preview : Canvas
     Canvas[] adjIn = Array.Empty<Canvas>();
     System.Windows.Shapes.Rectangle[] adjVig = Array.Empty<System.Windows.Shapes.Rectangle>();
     (object? grade, string sig, Brush? brush)[] adjVigCache = Array.Empty<(object?, string, Brush?)>();
-    void SyncAdjust(double t)
+    void SyncAdjust(double t, bool clear = false)
     {
         for (int k = 0; k < below.Length; k++)
         {
-            var c = Ed.TrackOff[k] ? null : Ed.Clips.FirstOrDefault(x => Adjust.Is(x) && x.Track == k && Covers(x, t));
+            var c = clear || Ed.TrackOff[k] ? null : Ed.Clips.FirstOrDefault(x => Adjust.Is(x) && x.Track == k && Covers(x, t));
             double s = c != null ? Adjust.Strength(c, t) : 0;
             var lut = c != null && s > 0 ? Grade.For(c.Grade) : null;
             if (lut != null && Adjust.Shader() is { } ps)
@@ -792,7 +813,7 @@ public class Preview : Canvas
         else e.Effect = new BlurEffect { Radius = r, KernelType = KernelType.Gaussian };
     }
 
-    void SyncLayers(double t)
+    void SyncLayers(double t, string? matteSolo = null)
     {
         foreach (var k in layers.Keys.Where(k => !Ed.Clips.Any(c => c.Id == k)).ToList()) { Unplace(layers[k].El); layers.Remove(k); mattes.Remove(k); }
         foreach (var c in Ed.Clips)
@@ -810,15 +831,17 @@ public class Preview : Canvas
                 }
                 layers[c.Id] = L;
             }
-            // a masking title is a matte for the tracks below it, not something drawn
-            bool active = Covers(c, t) && !Ed.TrackOff[c.Track] && c.Mask == MaskMode.None;   // (a track matte isn't drawn: SyncMasks)
+            // a masking title is a matte for the tracks below it, not something drawn; Ultra key matte view solos that clip over black
+            bool keyMatte = matteSolo != null && matteSolo == c.Id;
+            bool active = Covers(c, t) && !Ed.TrackOff[c.Track] && c.Mask == MaskMode.None
+                          && (matteSolo == null || keyMatte);   // (a track matte isn't drawn: SyncMasks)
             Vis(L.El, active ? Visibility.Visible : Visibility.Collapsed);
-            if (L.Fx != null) Backdrop(ref L.Bg, L.Fx.Img.Source, Ed.MediaOf(c), c, t, active);
+            if (L.Fx != null) Backdrop(ref L.Bg, L.Fx.Img.Source, Ed.MediaOf(c), c, t, active && !keyMatte);
             if (!active) continue;
-            var look = Transitions.Look(plan, c, t, x => RectOf(x, t));
-            Set(L.El, OpacityProperty, Anim.Value(c, AnimProp.Opacity, t) / 100 * FadeOf(c, t) * look.Opacity);
+            var look = keyMatte ? new Transitions.LookInfo(1, null, null, 0, 0, false) : Transitions.Look(plan, c, t, x => RectOf(x, t));
+            Set(L.El, OpacityProperty, keyMatte ? 1 : Anim.Value(c, AnimProp.Opacity, t) / 100 * FadeOf(c, t) * look.Opacity);
             Z(L.El, look.Top ? 2 : 0);
-            Place(L.El, c.Track, c);
+            Place(L.El, c.Track, keyMatte ? null : c);
             if (L.Tv != null)
             {
                 L.Tv.Update(c, false, look.Apply(TitleVisual.MotionAt(c, t)), t - c.Start);   // (a Move transition moves the title's own motion; text animation by clip time)
@@ -833,45 +856,58 @@ public class Preview : Canvas
                 Set(L.El, LeftProperty, ix); Set(L.El, TopProperty, iy);
                 SetRot(L.El, irot, w, h);
 
-                SetBlur(L.El, Anim.Value(c, AnimProp.Blur, t));
+                SetBlur(L.El, keyMatte ? 0 : Anim.Value(c, AnimProp.Blur, t));
                 L.Fx?.Flip(c.FlipH, c.FlipV);
                 L.Fx?.Pin(c, t, Ed.MediaOf(c));
-                if (L.Fx != null && (c.Masks.Count > 0 || L.HadMasks)) { L.Fx.Update(c, Ed, MaskGeometry.FrameOf(c.In + (t - c.Start)), w, h, 0); L.HadMasks = c.Masks.Count > 0; }
+                if (keyMatte) { if (L.HadMasks) { L.Fx?.Clear(); L.HadMasks = false; } }
+                else if (L.Fx != null && (c.Masks.Count > 0 || L.HadMasks)) { L.Fx.Update(c, Ed, MaskGeometry.FrameOf(c.In + (t - c.Start)), w, h, 0); L.HadMasks = c.Masks.Count > 0; }
                 if (L.Fx != null && Ed.MediaOf(c) is { } im)
                 {
-                    var src = ImageFor(L, c, im, w, h);
+                    var src = ImageFor(L, c, im, w, h, keyMatte);
                     if (!ReferenceEquals(L.Fx.Img.Source, src)) { L.Fx.Img.Source = src; }
-                    L.Fx.Vignette(c.Grade, w, h);
-                    L.Fx.Crop(c, t, w, h);
+                    if (keyMatte) { L.Fx.Vignette(null, w, h); L.Fx.Crop(NoFxClip, t, w, h); }
+                    else { L.Fx.Vignette(c.Grade, w, h); L.Fx.Crop(c, t, w, h); }
                 }
                 ApplyLook(L.El, L.Fx, look, ix, iy, w, h, irot);
-                Shadow(L.El, c, ix, iy, w, h, irot, c.Track);
+                if (!keyMatte) Shadow(L.El, c, ix, iy, w, h, irot, c.Track);
             }
         }
-        SyncMasks(t);
+        if (matteSolo != null)
+        {
+            // matte view solos over black: no track-matte opacity masks or adjustment colour on the underlay
+            for (int k = 0; k < below.Length; k++)
+            {
+                if (below[k].OpacityMask != null) below[k].OpacityMask = null;
+                maskBmp[k] = null; maskKey[k] = "";
+            }
+        }
+        else SyncMasks(t);
     }
 
     /// <summary>A picture as the export draws it: graded with the clip's LUT; with a drawn look, rendered by ffmpeg at the size it is shown
-    /// (the export's size at 720 lines) through the same graph, in the background (the plain picture shows meanwhile).</summary>
-    ImageSource? ImageFor(Layer L, Clip c, MediaItem m, double w, double h)
+    /// (the export's size at 720 lines) through the same graph, in the background (the plain picture shows meanwhile).
+    /// <paramref name="keyMatte"/> = Ultra key View → Matte: opaque grayscale of the keyed alpha.</summary>
+    ImageSource? ImageFor(Layer L, Clip c, MediaItem m, double w, double h, bool keyMatte = false)
     {
-        var lut = Grade.For(c.Grade);
+        var lut = keyMatte ? null : Grade.For(c.Grade);
         bool pin = VideoFx.WarpInDecoder(c), toon = Looks.InDecoder(c, pin);      // (key / drawn look / look effects / matte pin / custom stack: through ffmpeg)
         bool gradeInGraph = VideoFx.GradeInGraph(c);
         if (lut == null && !toon) return L.Original;
         int pw = ExportSettings.Even(w), ph = ExportSettings.Even(h);
-        string key = (lut?.Sig ?? "") + "|" + VideoFx.Sig(c) + "|" + (toon ? Toon.Sig(c.Toon) + "|" + Keyer.Sig(c.Key) + "|" + Looks.Sig(c.Looks) + "|" + NodeComp.Sig(c.Comp) + "|" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + $"|{pw}x{ph}" : "");
+        string key = (lut?.Sig ?? "") + "|" + VideoFx.Sig(c) + "|" + (toon ? Toon.Sig(c.Toon) + "|" + Keyer.Sig(c.Key) + "|" + Looks.Sig(c.Looks) + "|" + NodeComp.Sig(c.Comp) + "|" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + $"|{pw}x{ph}" : "") + (keyMatte ? "|matte" : "");
         if (key == L.ProcKey) return L.Processed ?? L.Original;
         if (!toon) { L.Processed = Grade.ApplyTo(L.Original!, lut!); L.ProcKey = key; return L.Processed; }
         if (L.ProcBusy == key || ffmpeg == null) return L.Processed ?? L.Original;
         L.ProcBusy = key;
         string path = m.Path, graph = Looks.DecoderGraph(c, pw, ph, false, pin), ff = ffmpeg;
+        bool matte = keyMatte;
         Task.Run(() => ToonStill(ff, path, pw, ph, graph)).ContinueWith(t =>
         {
             if (L.ProcBusy != key) return;
             L.ProcBusy = "";
             if (t.Result is not { } px) return;
-            if (lut != null && !gradeInGraph) Grade.Apply(lut, px, pw, ph, pw * 4);
+            if (matte) Keyer.AlphaMatte(px, pw, ph);
+            else if (lut != null && !gradeInGraph) Grade.Apply(lut, px, pw, ph, pw * 4);
             var wb = new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Bgra32, null);
             wb.WritePixels(new Int32Rect(0, 0, pw, ph), px, pw * 4, 0); wb.Freeze();
             L.Processed = wb; L.ProcKey = key;

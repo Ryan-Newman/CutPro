@@ -6,8 +6,8 @@ using System.Windows.Input;
 
 namespace CutPro;
 
-/// <summary>Effect Controls → Opacity: Blend mode; Crop and flip; Ultra key (partial MainWindow). Edits apply to every selected clip that has the
-/// property (crop / key: video and pictures; blend: also titles).</summary>
+/// <summary>Effect Controls → Opacity: Blend mode; Crop and flip; Ultra key (partial MainWindow: View → Composite / Matte). Edits apply to every
+/// selected clip that has the property (crop / key: video and pictures; blend: also titles).</summary>
 public partial class MainWindow
 {
     List<Clip> BlendTargets(Clip c)
@@ -268,6 +268,15 @@ public partial class MainWindow
             toonDebounce.Stop(); toonDebounce.Start();
         }
         toonDebounce.Tick -= ToonTick; toonDebounce.Tick += ToonTick;
+        var view = new ComboBox { ItemsSource = new[] { "Composite", "Matte" }, SelectedIndex = k.MatteView ? 1 : 0,
+                                  ToolTip = "Composite = keyed picture over the tracks below; Matte = this clip's key as grayscale (white keeps, black is transparent) so you can clean the edges" };
+        view.SelectionChanged += (_, _) =>
+        {
+            bool matte = view.SelectedIndex == 1;
+            foreach (var x in targets) if (x.Key != null) x.Key.MatteView = matte;
+            ed.Touch();
+        };
+        Row(body, "View", view);
         if (k.Luma)
         {
             Slider("Remove level", 0, 100, 1, k.Level, v => Later(x => x.Level = v), body);   // (0 = black, 100 = white)
@@ -279,7 +288,7 @@ public partial class MainWindow
             Slider("Top %", 0, 80, 1, k.GarbageT, v => Later(x => x.GarbageT = v), body);
             Slider("Right %", 0, 80, 1, k.GarbageR, v => Later(x => x.GarbageR = v), body);
             Slider("Bottom %", 0, 80, 1, k.GarbageB, v => Later(x => x.GarbageB = v), body);
-            body.Children.Add(new TextBlock { Text = "Removes one brightness (0 = black, 100 = white) — for graphics, light leaks or text filmed on a plain background.",
+            body.Children.Add(new TextBlock { Text = "Removes one brightness (0 = black, 100 = white) — for graphics, light leaks or text filmed on a plain background. View → Matte shows the cut as grayscale in the program monitor.",
                                               TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 4, 0, 0) });
             return;
         }
@@ -308,7 +317,7 @@ public partial class MainWindow
         Slider("Top %", 0, 80, 1, k.GarbageT, v => Later(x => x.GarbageT = v), body);
         Slider("Right %", 0, 80, 1, k.GarbageR, v => Later(x => x.GarbageR = v), body);
         Slider("Bottom %", 0, 80, 1, k.GarbageB, v => Later(x => x.GarbageB = v), body);
-        body.Children.Add(new TextBlock { Text = "Keyed by ffmpeg in the preview's decoder and in the export, so both cut out the same pixels. Put the clip on V2 or V3 with the background below it.",
+        body.Children.Add(new TextBlock { Text = "Keyed by ffmpeg in the preview's decoder and in the export, so both cut out the same pixels. Put the clip on V2 or V3 with the background below it. View → Matte shows the cut as grayscale in the program monitor (white keeps, black is transparent).",
                                           TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 4, 0, 0) });
     }
 
