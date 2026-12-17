@@ -52,6 +52,9 @@ public static class SupportDonate
     {
         if (OpenUrlHook != null) { OpenUrlHook(PayUrl); return; }
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PayUrl) { UseShellExecute = true }); }
-        catch (Exception ex) { Alert.Show(null, "Could not open the link:\n" + ex.Message, "Help", AlertKind.Warning); }
+        catch (Exception ex) { ShowError?.Invoke("Could not open the link:\n" + ex.Message); }
     }
+
+    /// <summary>Optional UI hook for open failures (WPF wires this to <c>Alert.Show</c>).</summary>
+    public static Action<string>? ShowError;
 }

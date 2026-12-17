@@ -199,7 +199,7 @@ public partial class MainWindow
             if (from == null || to == null) continue;
             var (fx, fy) = PortPos(from, link.FromPort, true);
             var (tx, ty) = PortPos(to, link.ToPort, false);
-            var line = new Path
+            var line = new System.Windows.Shapes.Path
             {
                 StrokeThickness = 2, Data = WireGeom(fx, fy, tx, ty), IsHitTestVisible = false,
             };

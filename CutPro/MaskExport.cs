@@ -46,13 +46,14 @@ public static class MaskExport
             // animated / rotated clips: masks at the layer's base size, feather and expand scaled to the displayed size per frame
             // adjustment layers: full sequence frame (the gate is in program space, like the preview's GateBrush)
             int w, h;
+            LayerPlan? lp = null;
             if (c.Kind == ClipKind.Adjustment)
             {
                 w = ExportSettings.Even(Editor.OutW * scale); h = ExportSettings.Even(Editor.OutH * scale);
             }
             else
             {
-                var lp = LayerPlan.Needed(c) || Transitions.Moves(tplan, c) ? LayerPlan.For(ed.MediaOf(c), c, scale) : null;   // (the exporter's choice: masks at its layer size)
+                lp = LayerPlan.Needed(c) || Transitions.Moves(tplan, c) ? LayerPlan.For(ed.MediaOf(c), c, scale) : null;   // (the exporter's choice: masks at its layer size)
                 (w, h) = Exporter.ClipSize(ed.MediaOf(c), c, scale, lp);
             }
 

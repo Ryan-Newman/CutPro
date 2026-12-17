@@ -45,7 +45,7 @@ public static class Loudness
         // K-weighting at 48 kHz (BS.1770-4 table 1 and 2): high-shelf pre-filter, then RLB high-pass
         const double B0 = 1.53512485958697, B1 = -2.69169618940638, B2 = 1.19839281085285, A1 = -1.69065929318241, A2 = 0.73248077421585;
         const double C1 = -2.0, D1 = -1.99004745483398, D2 = 0.99007225036621;
-        const int Sub = Mixer.Rate / 10;                       // 100 ms sub-blocks; a gating block = 4 of them
+        const int Sub = AudioRates.SampleRate / 10;                       // 100 ms sub-blocks; a gating block = 4 of them
         readonly object gate = new();
         readonly double[] s = new double[8];                    // filter state: per channel 2 stages × (s1, s2)
         readonly List<double> subs = new();                     // sum of squares (L + R) per completed sub-block
@@ -182,7 +182,7 @@ public static class Loudness
                 if (g2.Length > 0) integrated = L(g2.Average());
             }
             double tp = Math.Max(truePeak, samplePeak);
-            return new Result(integrated, Mixer.Db(tp), Mixer.Db(samplePeak), frames / (double)Mixer.Rate) { Range = RangeUnlocked() };
+            return new Result(integrated, AudioRates.Db(tp), AudioRates.Db(samplePeak), frames / (double)AudioRates.SampleRate) { Range = RangeUnlocked() };
         }
 
         // EBU Tech 3342: 3 s short-term loudness every 100 ms, absolute gate −70 LUFS, relative gate −20 LU, LRA = 95th − 10th percentile

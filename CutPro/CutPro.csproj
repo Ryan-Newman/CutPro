@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>CutPro</RootNamespace>
     <AssemblyName>CutPro</AssemblyName>
     <AssemblyTitle>VEdiT</AssemblyTitle>
@@ -17,6 +18,9 @@
     <Version>1.0.1</Version>
     <InformationalVersion>1.0.1</InformationalVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CutPro.Core\CutPro.Core.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <Resource Include="Assets/CutPro.ico" />

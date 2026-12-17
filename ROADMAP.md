@@ -138,7 +138,7 @@ captions/hashtags suggested from speech (Whisper) + scenes (CLIP) + titles + Bib
 | Review & approval with timecoded comments (Frame.io-style) | P R F | | L |
 | Plugins (OFX effects), scripting API (Python / Lua / JS) | P R F A V K | formulas are a small start | L |
 | Localization (languages), accessibility (screen readers, high contrast) | all | done (partial): German / Spanish / French for menus, panels, dialogs, palette, shortcuts, history (run-time messages stay English); screen-reader names, timeline peer, interface size 100–150 % | M |
-| macOS / Linux builds | P R K C (F macOS only) | WPF is Windows-only; would need Avalonia / MAUI | L |
+| macOS / Linux builds | P R K C (F macOS only) | partial: `CutPro.Core` (`net9.0`) + Avalonia `CutPro.Desktop` scaffold + CI matrix (ubuntu/macOS/windows); shipping editor still Windows WPF — see `docs/cross-platform.md` | L |
 | GPU compositing for export (faster, identical to the preview) | P R F V C | done for plain 8-bit SDR: full-frame cuts stay on the GPU (`overlay_cuda`); picture-in-picture and Normal-blend titles are baked into each underlay's own `scale_cuda` (titles = yuva420p `hwupload_cuda` + `overlay_cuda`; NV12 main cannot take alpha). Soft opacity / fade-in/out on a plain GPU fill: scale stays on the GPU, alpha after a short download, then `overlay_cuda`. NVENC encodes CUDA nv12 with no download (yuv420p title graphs convert with `scale_cuda=format=nv12` first). Transitions / grades / keys / masks / 10-bit / HDR still download and finish on the CPU | L |
 
 ## Recently done (removed from this list)

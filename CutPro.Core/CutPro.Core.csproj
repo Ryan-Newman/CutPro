@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CutPro</RootNamespace>
+    <AssemblyName>CutPro.Core</AssemblyName>
+    <Description>Portable V-Edit / CutPro core (no WPF). Builds on Windows, macOS, and Linux.</Description>
+  </PropertyGroup>
+</Project>

@@ -147,7 +147,7 @@ public static class Vst3Host
             Marshal.WriteIntPtr(bus, 16, pChannels);
         }
 
-        public static Instance? Create(NativeLib lib, PluginFactory factory, byte[] cid, string name, int maxBlock)
+        internal static Instance? Create(NativeLib lib, PluginFactory factory, byte[] cid, string name, int maxBlock)
         {
             var host = HostApp.Create();
             IntPtr comp = factory.Create(cid, Iids.IComponent);
@@ -280,7 +280,7 @@ public static class Vst3Host
         public double SampleRate;
     }
 
-    sealed class NativeLib : IDisposable
+    internal sealed class NativeLib : IDisposable
     {
         public IntPtr Handle { get; }
         public string Path { get; }
@@ -317,7 +317,7 @@ public static class Vst3Host
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate bool ExitDll();
     }
 
-    sealed class PluginFactory : IDisposable
+    internal sealed class PluginFactory : IDisposable
     {
         readonly IntPtr ptr;
         readonly FactoryApi api;
@@ -376,7 +376,7 @@ public static class Vst3Host
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate IntPtr GetFactory();
     }
 
-    readonly record struct ClassRow(byte[] Cid, string Category, string Name, string Vendor, string SubCategories);
+    internal readonly record struct ClassRow(byte[] Cid, string Category, string Name, string Vendor, string SubCategories);
 
     sealed class FactoryApi
     {
