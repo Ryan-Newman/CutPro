@@ -55,6 +55,7 @@ public partial class MainWindow : Window
             if (Exporter.FindFfmpeg() == null)
                 Alert.Show(this, $"{AppInfo.Name} needs ffmpeg for playback and export, but ffmpeg.exe was not found.\n\nInstall it with:  winget install Gyan.FFmpeg\nthen restart {AppInfo.Name}.",
                     "ffmpeg required", AlertKind.Warning);
+            if (!AppSettings.ReadOnly) _ = UpdateCheck.NotifyIfNewerAsync(this);   // newer published version → notice; failure / current → silent
         };
         OnChanged();
     }

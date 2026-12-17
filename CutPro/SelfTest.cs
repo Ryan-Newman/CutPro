@@ -384,6 +384,19 @@ public static class SelfTest
         Check("VHS / glitch look graphs", Looks.Graph(new LookFx { Vhs = 60 }, 720).Contains("geq=lum=") && Looks.Graph(new LookFx { Glitch = 50 }, 720).Contains("rgbashift="));
         Check("product name is V-Edit", AppInfo.Name == "V-Edit");
         Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license"));
+        Check("installed version is a dotted release", UpdateCheck.TryParseVersion(AppInfo.Version, out _));
+        Check("release URL is the live site metadata", AppInfo.ReleaseUrl == AppInfo.Website.TrimEnd('/') + "/release.json" && AppInfo.Website == "https://v-edit.app");
+        Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));
+        Check("BOM and missing fields do not throw", UpdateCheck.Parse("\uFEFF{\"product\":\"V-Edit\",\"version\":\"1.2.0\",\"installer\":\"https://example.test/setup.exe\"}") is { Version: "1.2.0" }
+              && UpdateCheck.Parse("{") is null && UpdateCheck.Parse("{\"product\":\"V-Edit\"}") is null);
+        var asm = typeof(AppInfo).Assembly.GetName().Version;
+        Check("assembly version matches AppInfo.Version", asm != null && $"{asm.Major}.{asm.Minor}.{asm.Build}" == AppInfo.Version);
+        if (UpdateCheck.FindRepoReleaseJson() is { } relPath)
+        {
+            var published = UpdateCheck.Parse(File.ReadAllText(relPath));
+            Check("website/release.json version matches AppInfo.Version", published != null && published.Version == AppInfo.Version && UpdateCheck.ProductMatches(published));
+            Check("published installer URL is https when present", published?.Installer is null or "" || UpdateCheck.IsHttpsUrl(published.Installer));
+        }
         var glass = ThemeManager.All.First(t => t.Name == "Frosted Glass");
         Check("Frosted Glass is Apple-style light glass over sky", !glass.Dark && glass.P["Surf.Win"] == "img:sky" && glass.Radius >= 20);
         Check("theme animations off by default", !new AppSettings().ThemeEffects);

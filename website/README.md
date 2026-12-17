@@ -24,7 +24,7 @@ While the listener is running, open that URL in a browser. A plain `file://` ope
 - `privacy.html` — privacy policy
 - `notices.html` — third-party notices (mirrors root `NOTICE`)
 
-Help in the app opens these via `AppInfo.Website` (`https://vedit.app`).
+Help in the app opens these via `AppInfo.Website` (`https://v-edit.app`). On startup the installed app also reads `https://v-edit.app/release.json` and, when that `version` is newer than `AppInfo.Version`, offers the download page. It does not download or install.
 
 ## Release artifacts
 
