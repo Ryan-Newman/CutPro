@@ -156,6 +156,34 @@ public partial class MainWindow
             Check(new[] { "Add Clip Marker", "Copy", "Paste Attributes…", "Group", "Reveal in Project", "Replace / Relink Media…", "Properties…" }.All(extras.Contains) && cm.Items.OfType<MenuItem>().Any(m => (string)m.Header == "Layout (split screen / picture in picture)"),
                   $"the clip menu adds marker / clipboard / attributes / layout / group / reveal / relink / properties ({extras.Count} items)");
 
+            // ---------- Help → Support/Donate ----------
+            var help = MenuItems("Help");
+            Check(help.Any(m => m.StartsWith("Support/Donate|")) && !help.Any(m => m.StartsWith("Donate…|")),
+                  "the Help menu: Support/Donate (prayer then Stripe; no old Donate…)");
+            {
+                SupportDonate.Reset();
+                var opened = new List<string>();
+                var oldHook = SupportDonate.OpenUrlHook;
+                var oldAuto = Alert.Auto;
+                SupportDonate.OpenUrlHook = u => opened.Add(u);
+                try
+                {
+                    Alert.Auto = (title, msg, b) =>
+                    {
+                        log.Add($"  ALERT {title}: prayer={(msg.Contains("Prayerful consideration is HIGHLY suggested.") ? "yes" : "no")} buttons={string.Join("/", b)}");
+                        Check(title == SupportDonate.Title && msg.Contains("Prayerful consideration is HIGHLY suggested.") && b.Contains("Continue") && b.Contains("Close"),
+                              "first Support/Donate shows the site prayer with Continue / Close");
+                        return b.ToList().IndexOf("Close");   // dismiss — Stripe must stay closed
+                    };
+                    ShowSupportDonate();
+                    Check(opened.Count == 0 && SupportDonate.PrayerShown, "closing the prayer does not open Stripe");
+                    Alert.Auto = null;
+                    ShowSupportDonate();
+                    Check(opened.Count == 1 && opened[0] == SupportDonate.PayUrl, "second Support/Donate opens Stripe");
+                }
+                finally { SupportDonate.OpenUrlHook = oldHook; Alert.Auto = oldAuto; SupportDonate.Reset(); }
+            }
+
             // ---------- language ----------
             SetLanguage("de"); await Settle(500);
             var fileBtn = FindVisualChildren<Button>(RootGrid).First(b => (b.Tag as string) == "File");

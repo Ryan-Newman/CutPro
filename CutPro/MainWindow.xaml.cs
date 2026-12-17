@@ -830,6 +830,11 @@ public partial class MainWindow : Window
             await Task.Delay(900);
             Save(ScreenGrab.Window(this), Path.ChangeExtension(path, ".confirm.png"));
             qw.Close();
+            // Support/Donate prayer prompt (first action — Stripe opens only on Continue / a later click)
+            var dw = Alert.Preview(this, SupportDonate.Message, SupportDonate.Title, AlertKind.Question, "Continue", "Close");
+            await Task.Delay(900);
+            Save(ScreenGrab.Window(this), Path.ChangeExtension(path, ".donate.png"));
+            dw.Close();
             var pd = new Alert.ProgressDialog(this, "Exporting holiday.mp4", "Rendering… 42%", () => { });
             pd.Value = 0.42;
             await Task.Delay(900);
