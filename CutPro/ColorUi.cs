@@ -105,16 +105,24 @@ public partial class MainWindow
         body.Children.Add(wheels);
 
         SubHead("Curves", body);
-        var curve = new CurveEditor(); curve.Set(g.Curve, g.CurveR, g.CurveG, g.CurveB);
-        var chans = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
+        var curve = new CurveEditor(); curve.Set(g.Curve, g.CurveR, g.CurveG, g.CurveB, g.CurveHueSat, g.CurveLumaSat);
+        var chans = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
         var chButtons = new List<System.Windows.Controls.Primitives.ToggleButton>();
-        foreach (var (name, i) in new[] { ("RGB", 0), ("R", 1), ("G", 2), ("B", 3) })
+        foreach (var (name, i, tip) in new[] {
+            ("RGB", 0, "Master RGB tone curve"), ("R", 1, "Red channel"), ("G", 2, "Green channel"), ("B", 3, "Blue channel"),
+            ("Hue↔Sat", 4, "Hue vs saturation: raise or lower saturation for a hue (mid-line = no change)"),
+            ("Luma↔Sat", 5, "Luma vs saturation: raise or lower saturation by brightness (mid-line = no change)"),
+        })
         {
-            var tb = new System.Windows.Controls.Primitives.ToggleButton { Content = name, IsChecked = i == 0, Style = (Style)FindResource("Tool"), Padding = new Thickness(8, 1, 8, 1) };
+            var tb = new System.Windows.Controls.Primitives.ToggleButton { Content = name, IsChecked = i == 0, Style = (Style)FindResource("Tool"), Padding = new Thickness(8, 1, 8, 1), ToolTip = tip };
             tb.Click += (_, _) => { curve.Channel = i; foreach (var o in chButtons) o.IsChecked = o == tb; };
             chans.Children.Add(tb); chButtons.Add(tb);
         }
-        curve.Changed += (ch, pts) => SetGrade(c, x => { if (ch == 0) x.Curve = pts; else if (ch == 1) x.CurveR = pts; else if (ch == 2) x.CurveG = pts; else x.CurveB = pts; });
+        curve.Changed += (ch, pts) => SetGrade(c, x =>
+        {
+            if (ch == 0) x.Curve = pts; else if (ch == 1) x.CurveR = pts; else if (ch == 2) x.CurveG = pts;
+            else if (ch == 3) x.CurveB = pts; else if (ch == 4) x.CurveHueSat = pts; else x.CurveLumaSat = pts;
+        });
         body.Children.Add(chans); body.Children.Add(curve);
 
         SubHead("Vignette", body);
