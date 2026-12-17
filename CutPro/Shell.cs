@@ -640,6 +640,8 @@ public partial class MainWindow
         list.Add(new("Sequence: Delete Empty Tracks", "", DeleteEmptyTracks));
         list.Add(new("Sequence: Delete…", "", () => DeleteSeq(ed.Seq)));
         list.Add(new("Clip: Nest…", "", NestSelected));
+        list.Add(new("Clip: Edit Node Comp…", "", () => OpenNodeComp()));
+        list.Add(new("Window: Node Comp…", "", () => OpenNodeComp()));
         list.Add(new("Sequence: Add Adjustment Layer", "", AddAdjustment));
         list.Add(new("Clip: Open Nested Sequence", "", () => { if (ed.Selected is { } c) OpenNested(c); }));
         foreach (var sq in ed.Sequences.Where(x => x != ed.Seq)) list.Add(new($"Sequence: Open “{sq.Name}”", "", () => OpenSequence(sq)));

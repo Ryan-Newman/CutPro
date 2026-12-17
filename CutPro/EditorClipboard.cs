@@ -7,7 +7,7 @@ namespace CutPro;
 public enum ClipAttr
 {
     None = 0, Motion = 1, Opacity = 2, Speed = 4, Volume = 8, Color = 16, Looks = 32, Crop = 64, Key = 128, Pin = 256, Lens = 512, Shadow = 1024,
-    Blur = 2048, Stabilize = 4096, AudioFx = 8192,
+    Blur = 2048, Stabilize = 4096, AudioFx = 8192, Comp = 16384,
 }
 
 /// <summary>Split-screen and picture-in-picture layouts for the selected clips (Motion + Crop values).</summary>
@@ -130,7 +130,7 @@ public partial class Editor
         (ClipAttr.Motion, "Motion (scale, position, rotation, anchor)"), (ClipAttr.Opacity, "Opacity and blend mode"), (ClipAttr.Speed, "Speed / reverse"),
         (ClipAttr.Volume, "Volume"), (ClipAttr.Color, "Lumetri Color"), (ClipAttr.Looks, "Stylize (drawn look, sharpen, glow, grain, VHS, glitch)"), (ClipAttr.Crop, "Crop and flip"),
         (ClipAttr.Key, "Ultra key"), (ClipAttr.Pin, "Corner pin"), (ClipAttr.Lens, "Lens distortion"), (ClipAttr.Shadow, "Drop shadow"), (ClipAttr.Blur, "Gaussian blur"),
-        (ClipAttr.Stabilize, "Stabilize"), (ClipAttr.AudioFx, "Audio effects"),
+        (ClipAttr.Stabilize, "Stabilize"), (ClipAttr.AudioFx, "Audio effects"), (ClipAttr.Comp, "Node Comp"),
     };
     /// <summary>The attributes a clip has that differ from a fresh clip (what the dialog ticks).</summary>
     public static ClipAttr AttrsOf(Clip c)
@@ -143,6 +143,7 @@ public partial class Editor
         if (c.Volume != 100 || Keys(ClipAttr.Volume)) a |= ClipAttr.Volume;
         if (c.Grade != null) a |= ClipAttr.Color;
         if (c.Toon != null || c.Looks != null) a |= ClipAttr.Looks;
+        if (c.Comp != null) a |= ClipAttr.Comp;
         if (c.CropL != 0 || c.CropT != 0 || c.CropR != 0 || c.CropB != 0 || c.CropFeather != 0 || c.FlipH || c.FlipV || Keys(ClipAttr.Crop)) a |= ClipAttr.Crop;
         if (c.Key != null) a |= ClipAttr.Key;
         if (c.Pin != null) a |= ClipAttr.Pin;
@@ -159,7 +160,7 @@ public partial class Editor
         {
             ClipAttr.Volume or ClipAttr.AudioFx => false,
             ClipAttr.Speed or ClipAttr.Stabilize => c.Kind == ClipKind.Video,
-            ClipAttr.Color or ClipAttr.Looks or ClipAttr.Key or ClipAttr.Lens => c.Kind is ClipKind.Video or ClipKind.Image or ClipKind.Adjustment,
+            ClipAttr.Color or ClipAttr.Looks or ClipAttr.Key or ClipAttr.Lens or ClipAttr.Comp => c.Kind is ClipKind.Video or ClipKind.Image or ClipKind.Adjustment,
             _ => true,
         };
 
@@ -242,6 +243,7 @@ public partial class Editor
             case ClipAttr.Volume: c.Volume = s.Volume; break;
             case ClipAttr.Color: c.Grade = s.Grade?.Clone(); break;
             case ClipAttr.Looks: c.Toon = s.Toon?.Clone(); c.Looks = s.Looks?.Clone(); break;
+            case ClipAttr.Comp: c.Comp = s.Comp?.Clone(); break;
             case ClipAttr.Crop: c.CropL = s.CropL; c.CropT = s.CropT; c.CropR = s.CropR; c.CropB = s.CropB; c.CropFeather = s.CropFeather; c.FlipH = s.FlipH; c.FlipV = s.FlipV; break;
             case ClipAttr.Key: c.Key = s.Key?.Clone(); break;
             case ClipAttr.Pin: c.Pin = s.Pin?.Clone(); break;

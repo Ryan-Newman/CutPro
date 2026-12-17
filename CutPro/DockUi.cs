@@ -601,6 +601,8 @@ public partial class MainWindow
         items.Add(mi(DockOf("Timeline")!.Zone == "Float" ? "Dock the Timeline" : "Timeline in a New Window", "", () => MoveDock("Timeline", DockOf("Timeline")!.Zone == "Float" ? "Bottom" : "Float"), false, true));
         items.Add(mi("Full-Screen Playback", "F11", ToggleFullScreen, fullWin != null, true));
         items.Add(mi("Maximize Panel Under the Mouse", "`", () => ToggleMaximizePanel(), maxed != null, true));
+        items.Add("-");
+        items.Add(mi("Node Comp…", "", () => OpenNodeComp(), false, ed.Selected is { Kind: ClipKind.Video or ClipKind.Image or ClipKind.Adjustment }));
         add(items.ToArray());
     }
 }

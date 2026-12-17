@@ -111,25 +111,26 @@ public static class Looks
         return string.Join(",", g);
     }
 
-    /// <summary>The picture-changing graph of a clip after its key: drawn look, then look effects ("" = none).</summary>
-    public static string ColourGraph(Clip c, int height, string tag = "")
+    /// <summary>The picture-changing graph of a clip after its key: drawn look, node comp, then look effects ("" = none).</summary>
+    public static string ColourGraph(Clip c, int height, string tag = "", int width = 0)
     {
         var parts = new List<string>();
         if (Toon.Active(c.Toon)) parts.Add(Toon.Graph(c.Toon!, height, tag));
+        if (NodeComp.Active(c.Comp)) parts.Add(NodeComp.Graph(c.Comp!, width > 0 ? width : Editor.OutW, height, tag));
         if (Active(c.Looks)) parts.Add(Graph(c.Looks!, height, tag));
         return string.Join(",", parts);
     }
 
-    /// <summary>The clip's picture needs its decoder to run a graph (key, drawn look, look effects; pin: the corner pin too — the preview
+    /// <summary>The clip's picture needs its decoder to run a graph (key, drawn look, node comp, look effects; pin: the corner pin too — the preview
     /// warps it with a shader unless <see cref="Warp.InDecoder"/>).</summary>
-    public static bool InDecoder(Clip c, bool pin = true) => Keyer.Active(c.Key) || Toon.Active(c.Toon) || Active(c.Looks) || pin && Warp.Active(c);
+    public static bool InDecoder(Clip c, bool pin = true) => Keyer.Active(c.Key) || Toon.Active(c.Toon) || NodeComp.Active(c.Comp) || Active(c.Looks) || pin && Warp.Active(c);
 
     /// <summary>The preview decoder's whole graph for a clip at w×h: key, colour work (matte carried around it), then the corner pin.
     /// srcAlpha: the picture has alpha of its own (a nested sequence) — carried around the key and colour work and multiplied with the key's
     /// matte, as the export does.</summary>
     public static string DecoderGraph(Clip c, int w, int h, bool srcAlpha = false, bool pin = true)
     {
-        var g = Keyer.DecoderGraph(c.Key, ColourGraph(c, h), w, h);
+        var g = Keyer.DecoderGraph(c.Key, ColourGraph(c, h, "", w), w, h);
         if (srcAlpha && g != "")
             g = Keyer.Active(c.Key)
                 ? $"split[sa][sb];[sa]alphaextract[sx];[sb]format=gbrp,{g},split[sk][sl];[sl]alphaextract[sy];[sy][sx]blend=all_mode=multiply[sz];[sk][sz]alphamerge,format=rgba"
