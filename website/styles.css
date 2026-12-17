@@ -390,16 +390,59 @@ a:hover { color: #f0d08a; }
 
 .donate .fine { margin-top: 1rem; }
 .donate .section-head p + p { margin-top: 0.85rem; }
+
+.support-prayer-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+.support-prayer-modal[hidden] { display: none; }
+.support-prayer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 12, 0.72);
+  backdrop-filter: blur(2px);
+}
 .support-prayer {
-  margin-top: 1.25rem;
-  max-width: 42rem;
-  padding: 1rem 1.15rem;
+  position: relative;
+  z-index: 1;
+  width: min(42rem, 100%);
+  max-height: min(85vh, 40rem);
+  overflow: auto;
+  margin: 0;
+  padding: 1.35rem 1.4rem 1.25rem;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(201, 147, 58, 0.08);
+  border-radius: 14px;
+  background: #16202b;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  outline: none;
 }
 .support-prayer p { margin: 0 0 0.75rem; }
 .support-prayer p:last-child { margin: 0.25rem 0 0; }
+.support-prayer-close {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.65rem;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mist);
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.support-prayer-close:hover,
+.support-prayer-close:focus-visible {
+  color: var(--paper);
+  background: rgba(233, 238, 242, 0.08);
+  outline: none;
+}
+body.support-prayer-open { overflow: hidden; }
 
 .fine {
   color: #7f8b97;

@@ -25,17 +25,47 @@
 
   const payUrl = "https://buy.stripe.com/4gMdR86XFgfvgos4MngUM00";
   const prayer = document.getElementById("support-prayer");
+  const prayerDialog = prayer?.querySelector(".support-prayer") || null;
+  let prayerShown = false;
+
+  const closePrayer = () => {
+    if (!prayer || prayer.hidden) return;
+    prayer.hidden = true;
+    document.body.classList.remove("support-prayer-open");
+  };
+
+  const openPrayer = () => {
+    if (!prayer) return;
+    prayer.hidden = false;
+    prayerShown = true;
+    document.body.classList.add("support-prayer-open");
+    (prayerDialog || prayer).focus({ preventScroll: true });
+  };
+
   const chooseSupport = () => {
     if (!prayer) return;
-    if (prayer.hidden) {
-      prayer.hidden = false;
-      prayer.scrollIntoView({ block: "nearest" });
+    // First click: floating prayer modal. After it has been shown once
+    // (even if dismissed), another Support/Donate click opens Stripe —
+    // same flow as Continue.
+    if (!prayerShown) {
+      openPrayer();
       return;
     }
+    closePrayer();
     window.open(payUrl, "_blank", "noopener,noreferrer");
   };
+
   const supportDonate = document.getElementById("support-donate-btn");
   if (supportDonate) supportDonate.addEventListener("click", chooseSupport);
+
+  if (prayer) {
+    prayer.querySelectorAll("[data-support-dismiss]").forEach((el) => {
+      el.addEventListener("click", closePrayer);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !prayer.hidden) closePrayer();
+    });
+  }
 
   const dlBtn = document.getElementById("download-btn");
   const dlMeta = document.getElementById("download-meta");
