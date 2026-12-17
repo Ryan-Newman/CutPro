@@ -88,6 +88,9 @@
             <!-- activity bar -->
             <local:Card x:Name="ActivityCard" Grid.Column="0" Region="Activity" Surface="B.Surf.Activity"><DockPanel>
                 <StackPanel DockPanel.Dock="Bottom">
+                    <Button x:Name="ActSupportDonate" Style="{StaticResource ActivityDonate}" Content="&#xEB52;"
+                            Click="SupportDonate_Click" ToolTip="Support/Donate"
+                            AutomationProperties.Name="Support/Donate"/>
                     <RadioButton x:Name="ActSettings" Style="{StaticResource Activity}" GroupName="act" Tag="Settings" Content="&#xE713;" Click="Activity_Click" ToolTip="Settings · Color Theme"/>
                 </StackPanel>
                 <StackPanel>
