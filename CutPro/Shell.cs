@@ -306,6 +306,7 @@ public partial class MainWindow
                     MI("VST3 Plug-ins…", "", () => Vst3.Show(this)),
                     MI(AppInfo.MinistryName + "…", "", () => OpenUrl(AppInfo.MinistryUrl)), "-",
                     MI("Website", "", () => OpenUrl(AppInfo.Website)),
+                    MI("Suggest improvements…", "", () => OpenUrl(AppInfo.SuggestUrl)),
                     MI("License", "", () => OpenUrl(AppInfo.LicenseUrl)),
                     MI("Privacy", "", () => OpenUrl(AppInfo.PrivacyUrl)),
                     MI("Third-party Notices", "", () => OpenUrl(AppInfo.NoticesUrl)),

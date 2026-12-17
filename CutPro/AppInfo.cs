@@ -15,6 +15,7 @@ public static class AppInfo
     public const string PrivacyUrl = Website + "/privacy.html";
     public const string LicenseUrl = Website + "/license.html";
     public const string NoticesUrl = Website + "/notices.html";
+    public const string SuggestUrl = Website + "/suggest.html";
     public const string DonateUrl = Website + "/#donate";
     /// <summary>Ministry site linked from the title-bar QR (All Glory To God Ministries).</summary>
     public const string MinistryUrl = "https://AllGloryToGodMinistries.org";

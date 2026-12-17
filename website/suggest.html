@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Suggest improvements — V-Edit</title>
+  <meta name="description" content="Suggest improvements for V-Edit. Opens your email app to message the owner." />
+  <link rel="icon" href="assets/vedit.ico" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand-mark" href="index.html" aria-label="V-Edit home">
+      <img src="assets/logo-h6b.png" width="28" height="28" alt="" />
+      <span>V-Edit</span>
+    </a>
+    <nav aria-label="Primary">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#upcoming">Upcoming</a>
+      <a href="index.html#donate">Support/Donate</a>
+    </nav>
+    <a class="btn btn-sm" href="index.html#download">Download</a>
+  </header>
+
+  <main id="main" class="section legal">
+    <header class="section-head">
+      <h1>Suggest improvements</h1>
+      <p>Tell the V-Edit owner what would help your editing. This page opens your email app — nothing is uploaded to this site.</p>
+    </header>
+
+    <form class="suggest-form" id="suggest-form" novalidate>
+      <label>
+        <span>Your idea</span>
+        <textarea id="suggest-body" name="body" rows="8" required maxlength="3500" placeholder="What should V-Edit do better or add next?"></textarea>
+      </label>
+      <label>
+        <span>Your name <em>(optional)</em></span>
+        <input id="suggest-name" name="name" type="text" maxlength="120" autocomplete="name" />
+      </label>
+      <label>
+        <span>Your email <em>(optional, for a reply)</em></span>
+        <input id="suggest-email" name="email" type="email" maxlength="160" autocomplete="email" />
+      </label>
+      <div class="suggest-actions">
+        <button type="submit" class="btn">Open email to send</button>
+        <a class="btn btn-ghost" id="suggest-mailto" href="mailto:AllGloryToGod.Ministries@Outlook.com?subject=V-Edit%20suggestion">Email the owner directly</a>
+      </div>
+      <p class="fine" id="suggest-hint">Uses your mail app to write <a href="mailto:AllGloryToGod.Ministries@Outlook.com">AllGloryToGod.Ministries@Outlook.com</a>. If that does not open, copy the address and send from any mail client.</p>
+    </form>
+  </main>
+
+  <footer class="foot">
+    <div><strong>V-Edit</strong> <span>Free · donation-supported</span></div>
+    <div class="foot-links">
+      <a href="index.html">Home</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="index.html#donate">Support/Donate</a>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const to = "AllGloryToGod.Ministries@Outlook.com";
+      const form = document.getElementById("suggest-form");
+      const bodyEl = document.getElementById("suggest-body");
+      const nameEl = document.getElementById("suggest-name");
+      const emailEl = document.getElementById("suggest-email");
+      const direct = document.getElementById("suggest-mailto");
+
+      const buildMailto = () => {
+        const idea = (bodyEl.value || "").trim();
+        const name = (nameEl.value || "").trim();
+        const email = (emailEl.value || "").trim();
+        const lines = [];
+        if (idea) lines.push(idea);
+        if (name || email) {
+          lines.push("");
+          lines.push("---");
+          if (name) lines.push("From: " + name);
+          if (email) lines.push("Reply-to: " + email);
+        }
+        const subject = encodeURIComponent("V-Edit suggestion");
+        const body = encodeURIComponent(lines.join("\n"));
+        return `mailto:${to}?subject=${subject}&body=${body}`;
+      };
+
+      const refreshDirect = () => {
+        if (direct) direct.href = buildMailto();
+      };
+
+      ["input", "change"].forEach((evt) => {
+        form.addEventListener(evt, refreshDirect);
+      });
+      refreshDirect();
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const idea = (bodyEl.value || "").trim();
+        if (!idea) {
+          bodyEl.focus();
+          return;
+        }
+        window.location.href = buildMailto();
+      });
+    })();
+  </script>
+</body>
+</html>
