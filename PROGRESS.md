@@ -26,6 +26,9 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ## Status legend
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
+## Recent (2026-12-17)
+- ✅ OCIO colour management step: config load (built-in ACES YAML or user `.ocio`), working spaces Rec.709 / ACEScct / ACEScg / ACES2065-1, display/view (sRGB / Rec.709 / Display P3), grade LUT export path (`Ocio.cs`, Sequence settings, `--ociotest`)
+
 ## Recent (2026-12-15)
 - ✅ Custom theme creator, Nature photo backgrounds, daily Bible verse, first-run tutorial (Do not show again)
 - ✅ Library: multi-layer packs, swappable SFX, new transition engines; curated title fonts

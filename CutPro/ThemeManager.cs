@@ -344,8 +344,14 @@ public class AppSettings
     public List<string>? LibraryFavorites { get; set; }
     /// <summary>Custom theme creator state (<see cref="CustomTheme"/>).</summary>
     public CustomThemeState? CustomTheme { get; set; }
-    /// <summary>Colour working space: 0 = Rec.709 display, 1 = ACEScct filmic (<see cref="Aces"/>).</summary>
+    /// <summary>Colour working space: 0 = Rec.709, 1 = ACEScct, 2 = ACEScg, 3 = ACES2065-1 (<see cref="Ocio"/>).</summary>
     public int ColorSpace { get; set; }
+    /// <summary>OCIO config path (empty = built-in ACES-compatible config).</summary>
+    public string? OcioConfigPath { get; set; }
+    /// <summary>OCIO display device name (sRGB, Rec.709, Display P3, …).</summary>
+    public string? OcioDisplay { get; set; }
+    /// <summary>OCIO view transform name for <see cref="OcioDisplay"/>.</summary>
+    public string? OcioView { get; set; }
     /// <summary>Right side bar shows two panels side by side instead of tabs.</summary>
     public bool SplitRight { get; set; }
     /// <summary>Clip id → VST3 bundle path (placeholder until native hosting).</summary>

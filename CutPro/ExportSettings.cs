@@ -215,6 +215,7 @@ public sealed class ExportSettings
             }
             a.AddRange(new[] { "-r", TimeUtil.Rate });
             if (WantsHdr) a.AddRange(CutPro.Hdr.FileTags(Hdr));
+            else if (CutPro.Ocio.FileTags() is { Length: > 0 } ocioTags) a.AddRange(ocioTags);
         }
         switch (Audio)
         {

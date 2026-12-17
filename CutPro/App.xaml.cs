@@ -76,6 +76,12 @@ public partial class App : Application
             try { rc = await ColorTest.Run(a[1]); } catch (Exception ex) { Directory.CreateDirectory(a[1]); File.WriteAllText(Path.Combine(a[1], "colortest.txt"), ex.ToString()); rc = 2; }
             Shutdown(rc); return;
         }
+        if (a.Length >= 2 && a[0] == "--ociotest")
+        {
+            int rc;
+            try { rc = await OcioTest.Run(a[1]); } catch (Exception ex) { Directory.CreateDirectory(a[1]); File.WriteAllText(Path.Combine(a[1], "ociotest.txt"), ex.ToString()); rc = 2; }
+            Shutdown(rc); return;
+        }
         if (a.Length >= 2 && a[0] == "--studiotest")
         {
             int rc;
