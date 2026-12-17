@@ -1,0 +1,12 @@
+{
+  "name": "vedit-download-counter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azure Static Web Apps API that counts V-Edit installer downloads from the site.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

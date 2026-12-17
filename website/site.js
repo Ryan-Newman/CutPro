@@ -41,6 +41,15 @@
   const dlMeta = document.getElementById("download-meta");
   const dlHash = document.getElementById("download-sha");
   const dlNote = document.getElementById("download-note");
+  const countedDownloadHref = (installerHref) => {
+    const host = location.hostname;
+    const live =
+      location.protocol === "https:" &&
+      (host === "v-edit.app" ||
+        host === "www.v-edit.app" ||
+        host.endsWith(".azurestaticapps.net"));
+    return live ? "/api/download" : installerHref;
+  };
 
   fetch("release.json", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
@@ -55,7 +64,7 @@
       }
 
       if (hasHash) {
-        dlBtn.href = href;
+        dlBtn.href = countedDownloadHref(href);
         dlBtn.removeAttribute("aria-disabled");
         dlBtn.classList.remove("btn-disabled");
         dlBtn.textContent = `Download V-Edit ${ver}`;
