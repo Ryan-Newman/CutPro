@@ -33,17 +33,28 @@ public static class MaskExport
         var ff = Exporter.FindFfmpeg();
         if (ff == null) return map;
         var tplan = Transitions.Compute(ed);
-        var jobs = Transitions.Extended(ed.Clips, tplan).Where(   // (lengthened by transitions)
-            c => c.Kind is ClipKind.Video or ClipKind.Image && !ed.TrackOff[c.Track] && ed.MediaOf(c) is { Offline: false })
-                           .SelectMany(c => Exported(c).Select(m => (c, m))).ToList();
+        var jobs = Transitions.Extended(ed.Clips, tplan).Where(c =>
+                !ed.TrackOff[c.Track] && (
+                    c.Kind is ClipKind.Video or ClipKind.Image && ed.MediaOf(c) is { Offline: false }
+                    || c.Kind == ClipKind.Adjustment && Adjust.Works(c)))   // (adjustment gates: sequence-sized mask videos)
+            .SelectMany(c => Exported(c).Select(m => (c, m))).ToList();
         if (jobs.Count == 0) return map;
         Directory.CreateDirectory(dir);
         int jobIndex = 0;
         foreach (var (c, m) in jobs)
         {
             // animated / rotated clips: masks at the layer's base size, feather and expand scaled to the displayed size per frame
-            var lp = LayerPlan.Needed(c) || Transitions.Moves(tplan, c) ? LayerPlan.For(ed.MediaOf(c), c, scale) : null;   // (the exporter's choice: masks at its layer size)
-            var (w, h) = Exporter.ClipSize(ed.MediaOf(c), c, scale, lp);
+            // adjustment layers: full sequence frame (the gate is in program space, like the preview's GateBrush)
+            int w, h;
+            if (c.Kind == ClipKind.Adjustment)
+            {
+                w = ExportSettings.Even(Editor.OutW * scale); h = ExportSettings.Even(Editor.OutH * scale);
+            }
+            else
+            {
+                var lp = LayerPlan.Needed(c) || Transitions.Moves(tplan, c) ? LayerPlan.For(ed.MediaOf(c), c, scale) : null;   // (the exporter's choice: masks at its layer size)
+                (w, h) = Exporter.ClipSize(ed.MediaOf(c), c, scale, lp);
+            }
 
             int n = Math.Max(1, (int)Math.Round(c.Dur * TimeUtil.Fps));
             var file = System.IO.Path.Combine(dir, $"mask_{c.Id}_{m.Id}.mkv");

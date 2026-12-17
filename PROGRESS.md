@@ -27,6 +27,7 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
 ## Recent (2026-12-17)
+- ✅ Adjustment-layer polish (#9): motion / transforms as spatial window, object-mask gates (preview OpacityMask overlay, export maskedmerge), look effects + node comp via `Looks.ColourGraph` in `Adjust.Graph` (export); inspector Motion / Looks / Masks / Node Comp on adj layers; `--adjusttest` cases; chroma keys on adj still out
 - ✅ Reorderable video effect stack beyond looks: `Clip.FxOrder` / `VideoFx` (key / toon / Node Comp / looks / warp / grade) with ↑↓ in Effect Controls; default = prior parity order; custom order shared by preview decoder and export; nested `LookFx.Order` unchanged
 - ✅ Publish polish #13: background **UploadQueue** in the Queue panel; chunk retry + resume (YouTube Range, Vimeo tus, Meta rupload); BYO local OAuth path documented (`website/oauth.html`, Accounts Setup guide). No shared hosted OAuth (platforms forbid one client for every install). `--uploadtest` covers retry / resume / queue.
 - ✅ Chroma matte view: Ultra key View → Composite / Matte — Matte solos the keyed clip's alpha as grayscale in the program monitor (white keeps, black is transparent); export unchanged (`ChromaKey.MatteView`, `Keyer.AlphaMatte`)
@@ -96,6 +97,7 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 Space play/pause · J/K/L · ←/→ frame (Shift = 1s) · ↑/↓ prev/next edit · V select · C razor · S snap on/off · Ctrl+K add edit (Shift = all tracks) · Q/W ripple trim to playhead · Ctrl+Shift+,/. trim In/Out 1 frame (Ctrl+Alt+Shift = 5) · Del delete · Shift+Del ripple delete · Ctrl+L link/unlink · Ctrl+A select all · Esc deselect · I/O/X marks · ; lift · ' extract · Ctrl+Z/Y undo/redo · Ctrl+I import · Ctrl+S save · Ctrl+O open · Ctrl+E export · Home/End
 
 ## Log
+- 2026-12-17: Adjustment-layer polish (roadmap #9). Motion + object masks gate where colour/blur/looks apply (`Adjust.GateBrush` / `BuildGateMerge`, `Preview.adjOver`, `MaskExport` for `ClipKind.Adjustment`). Look effects + node comp in `Adjust.Graph` via `Looks.ColourGraph`. Inspector shows Motion / Looks / Masks / Node Comp on adj layers. Keys on adj still not done. `--adjusttest` extended.
 - 2026-12-17: Publish polish #13 — UploadQueue + chunk retry/resume; BYO local OAuth (`website/oauth.html`); no shared hosted OAuth. `--uploadtest`.
 - 2026-12-17: Reorderable video FX stack — `VideoFx.cs` / `Clip.FxOrder`; Effect Controls → Video effect stack; export + decoder follow `OrderOf`; `--selftest` covers Move + lut3d-before-looks.
 - 2026-12-17: Hue↔Sat / Luma↔Sat curves (polish #12). `ColorGrade.CurveHueSat` / `CurveLumaSat`; grade pipeline after RGB curves (scale = 2·Y); Lumetri Curves toggles + hue/luma strips; ROADMAP + website Upcoming updated; extratest chroma checks.
