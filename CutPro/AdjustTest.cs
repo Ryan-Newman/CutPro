@@ -10,7 +10,8 @@ namespace CutPro;
 /// <summary>CutPro.exe --adjusttest dir: adjustment layers.
 /// - the preview's LUT shader (6×6 slices, trilinear in the shader) on a 256×256 colour grid × 4 blue levels = ffmpeg lut3d trilinear within 2 levels;
 /// - preview vs export on a timeline (video on V1, a title on V2): colour, look + vignette, blur, blur + colour at 60 %, mid fade-in, keyframed
-///   opacity, an adjustment on V2 that leaves the V3 title alone, one on V1 that changes nothing; and the picture really changes.</summary>
+///   opacity, an adjustment on V2 that leaves the V3 title alone, one on V1 that changes nothing; transform window, object-mask gate, look
+///   effects + contrast; and the picture really changes.</summary>
 public static class AdjustTest
 {
     public static async Task<int> Run(string dir)
@@ -104,8 +105,8 @@ public static class AdjustTest
             var cases = new List<(string name, double t, double min)>();
             Clip A(int track, double start, double dur) { var c = new Clip { Kind = ClipKind.Adjustment, Track = track, Start = start, Dur = dur, Text = "Adjustment layer", Grade = new ColorGrade() }; ed.Clips.Add(c); return c; }
             ed.Clips.Add(new Clip { MediaId = mP.Id, Kind = ClipKind.Image, Track = 2, Start = 0, Dur = 10 });
-            ed.Clips.Add(new Clip { MediaId = mV.Id, Kind = ClipKind.Video, Track = 2, Start = 10, Dur = 10, In = 1, NoAudio = true });
-            var title = new Clip { Kind = ClipKind.Text, Track = 1, Start = 0, Dur = 20, Text = "ADJUSTED", Role = TextRole.Title, Style = Themes.Get(ed.ThemeName).Title.Clone() };
+            ed.Clips.Add(new Clip { MediaId = mV.Id, Kind = ClipKind.Video, Track = 2, Start = 10, Dur = 14, In = 1, NoAudio = true });
+            var title = new Clip { Kind = ClipKind.Text, Track = 1, Start = 0, Dur = 24, Text = "ADJUSTED", Role = TextRole.Title, Style = Themes.Get(ed.ThemeName).Title.Clone() };
             title.Style!.Size = 120; ed.Clips.Add(title);
             var a1 = A(0, 0, 1); a1.Grade = grade.Clone2(); cases.Add(("colour (look, contrast, saturation, warmth)", 0.5, 33));   // (33: the export grades its 4:2:0 composite — saturation 125 % magnifies the chroma it lost in the trees)
             var a2 = A(0, 1, 1); a2.Grade = new ColorGrade { Look = "Black & White", Vignette = -60, VigFeather = 50 }; cases.Add(("black & white + vignette", 1.5, 38));
@@ -117,15 +118,32 @@ public static class AdjustTest
             title.Track = 0; a1.Track = a2.Track = a3.Track = a4.Track = a5.Track = a6.Track = 1;   // (adjustments on V2: the title on V3 stays as it is)
             var a7 = A(1, 10, 2); a7.Grade = new ColorGrade { Look = "Sepia", Contrast = 20 }; cases.Add(("on video, title above untouched", 10.6, 36));
             var a8 = A(2, 14, 2); a8.Grade = new ColorGrade { Look = "Black & White" };              // V1: nothing below
-            ed.Clips.Remove(ed.Clips.First(c => c.Kind == ClipKind.Video)); ed.Clips.Add(new Clip { MediaId = mV.Id, Kind = ClipKind.Video, Track = 2, Start = 10, Dur = 4, In = 1, NoAudio = true });
-            ed.Clips.Add(new Clip { MediaId = mV.Id, Kind = ClipKind.Video, Track = 2, Start = 16, Dur = 4, In = 7, NoAudio = true });
+            ed.Clips.Remove(ed.Clips.First(c => c.Kind == ClipKind.Video));
+            ed.Clips.Add(new Clip { MediaId = mV.Id, Kind = ClipKind.Video, Track = 2, Start = 10, Dur = 4, In = 1, NoAudio = true });
+            ed.Clips.Add(new Clip { MediaId = mV.Id, Kind = ClipKind.Video, Track = 2, Start = 16, Dur = 8, In = 7, NoAudio = true });
             a8.Track = 2; a8.Start = 14; a8.Dur = 2;
             cases.Add(("on V1: nothing changes", 14.5, 40));
+            // polish #9: transform window + object-mask gate + look effects
+            var a9 = A(1, 18, 2); a9.Grade = new ColorGrade { Saturation = 0 }; a9.Scale = 50;
+            cases.Add(("transform window (50% scale B&W)", 18.5, 28));
+            var a10 = A(1, 20, 2); a10.Grade = new ColorGrade { Exposure = 0.8 };
+            var gate = new ObjectMask { Kind = MaskKind.Ellipse, Name = "Window", Effect = MaskFx.Grade, Feather = 8 };
+            a10.Masks.Add(gate);
+            ed.MaskTracks[gate.Id] = new MaskTrack();
+            ed.MaskTracks[gate.Id].Set(Editor.SourceFrame(a10, a10.Start), new List<float[]> { MaskGeometry.Shape(MaskKind.Ellipse, new System.Windows.Rect(0.25, 0.2, 0.5, 0.6)) }, true);
+            cases.Add(("object-mask gate (ellipse exposure)", 20.5, 28));
+            var a11 = A(1, 22, 2); a11.Looks = new LookFx { Sharpen = 70 }; a11.Grade = new ColorGrade { Contrast = 20 };
+            cases.Add(("look effects + contrast (sharpen)", 22.5, 26));
+            Check(Adjust.HasTransform(a9, 18.5) && Adjust.SpatiallyLimited(a9, 18.5), "HasTransform / SpatiallyLimited for scaled adj");
+            Check(Adjust.GateMasks(a10).Count == 1 && Adjust.SpatiallyLimited(a10, 20.5), "GateMasks for ellipse adj");
+            Check(Adjust.HasLooks(a11) && Adjust.Effects(a11), "HasLooks / Effects for sharpen adj");
             var mkv = Path.Combine(dir, "adjust.mkv");
             var opts = new ExportSettings { Container = "mkv", Video = "ffv1", Audio = "none" };
             var titles = TitleVisual.PrepareExport(ed, Path.Combine(dir, "titles"), opts.OutW, opts.OutH);
+            var maskFiles = MaskExport.Prepare(ed, Path.Combine(dir, "adj_masks"), null, opts.Scale);
+            Check(maskFiles.ContainsKey($"{a10.Id}|{gate.Id}"), "MaskExport prepares adjustment-layer gate video");
             var sw = Stopwatch.StartNew();
-            var err = await Task.Run(() => Exporter.RunAsync(ff, ed, mkv, new Progress<double>(), CancellationToken.None, titles, null, opts));
+            var err = await Task.Run(() => Exporter.RunAsync(ff, ed, mkv, new Progress<double>(), CancellationToken.None, titles, maskFiles, opts));
             Check(err == null, $"export with adjustment layers ({sw.Elapsed.TotalSeconds:0.0} s)" + (err == null ? "" : ": " + err));
             if (err == null)
             {
@@ -146,12 +164,13 @@ public static class AdjustTest
                     bool off0 = ed.TrackOff[adj.Track]; double changed = 99;
                     if (Adjust.Works(adj))
                     {
-                        var keep = adj.Grade; var kb = adj.Blur; adj.Grade = null; adj.Blur = 0; ed.RaiseProps();
+                        var keep = adj.Grade; var kb = adj.Blur; var kl = adj.Looks; var ks = adj.Scale; var km = adj.Masks.ToList();
+                        adj.Grade = null; adj.Blur = 0; adj.Looks = null; adj.Scale = 100; adj.Masks.Clear(); ed.RaiseProps();
                         pv.Sync(t, false); await Task.Delay(50); pv.Sync(t, false); pv.UpdateLayout();
                         var r3 = new RenderTargetBitmap(Editor.W, Editor.H, 96, 96, PixelFormats.Pbgra32); r3.Render(pv);
                         var pc = new byte[pa.Length]; r3.CopyPixels(pc, Editor.W * 4, 0);
                         changed = FxTest.Compare(pa, pc).psnr;
-                        adj.Grade = keep; adj.Blur = kb;
+                        adj.Grade = keep; adj.Blur = kb; adj.Looks = kl; adj.Scale = ks; adj.Masks.Clear(); adj.Masks.AddRange(km);
                     }
                     bool works = Adjust.Works(adj) ? changed < 35 : true;
                     Check(psnr >= min && Math.Abs(sx) <= 1 && Math.Abs(sy) <= 1 && works,

@@ -11,6 +11,31 @@ public static class Exporter
     /// <summary>ffmpeg gblur sigma equivalent to a WPF BlurEffect radius (measured against WPF renders, see FxTest).</summary>
     public static double BlurSigma(double radius) => 0.37 * radius + 0.9;
 
+    /// <summary>Grey FFV1 mask video for an adjustment layer's transform window (255 = apply), sequence-sized — same geometry as
+    /// <see cref="Adjust.TransformGateFrame"/> / the preview's GateBrush.</summary>
+    static void WriteAdjustTransformGate(Clip c, string file, int w, int h, double scale)
+    {
+        var ff = FindFfmpeg();
+        if (ff == null) return;
+        int n = Math.Max(1, (int)Math.Round(c.Dur * TimeUtil.Fps));
+        var psi = new ProcessStartInfo(ff) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in new[] { "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", $"{w}x{h}", "-r", TimeUtil.Rate,
+                                  "-i", "-", "-c:v", "ffv1", file }) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        p.ErrorDataReceived += (_, _) => { }; p.BeginErrorReadLine();
+        var stdin = p.StandardInput.BaseStream;
+        byte[]? last = null; string lastKey = "";
+        for (int k = 0; k < n; k++)
+        {
+            double t = c.Start + k / TimeUtil.Fps;
+            string key = FormattableString.Invariant($"{Anim.Value(c, AnimProp.Scale, t):0.###}|{Anim.Value(c, AnimProp.X, t):0.###}|{Anim.Value(c, AnimProp.Y, t):0.###}|{Anim.Value(c, AnimProp.Rotation, t):0.###}|{Anim.Value(c, AnimProp.AnchorX, t):0.###}|{Anim.Value(c, AnimProp.AnchorY, t):0.###}");
+            if (last == null || key != lastKey) { last = Adjust.TransformGateFrame(c, t, w, h, scale); lastKey = key; }
+            stdin.Write(last, 0, last.Length);
+        }
+        stdin.Close();
+        p.WaitForExit();
+    }
+
     public static string? FindFfmpeg()
     {
         var saved = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "ffmpeg.txt");
@@ -604,9 +629,9 @@ public static class Exporter
                 if (Adjust.Is(c) || (c.Kind == ClipKind.Text && !bakedTitle.Contains(c.Id))) bse = DownloadIfCuda(bse);
                 if (Adjust.Is(c))
                 {
-                    // adjustment layer: the composite's frames under it → blur / colour / vignette at its strength (Adjust.Graph, the preview's rule) →
-                    // over black (WPF's canvas below has nothing under it) → back in place of those frames
-                    if (!Adjust.Works(c)) continue;
+                    // adjustment layer: the composite's frames under it → blur / colour / looks / vignette at its strength (Adjust.Graph) →
+                    // optional spatial gate (object masks ∪ transform window via maskedmerge) → over black → back in place
+                    if (!Adjust.Works(c) || !Adjust.Effects(c)) continue;
                     string? cube = null;
                     if (Grade.For(c.Grade) is { } alut)
                     {
@@ -620,27 +645,52 @@ public static class Exporter
                         Sta(() => Grade.VignettePng(avg, W, H, avig)); temps.Add(avig);
                         args.AddRange(new[] { "-loop", "1", "-framerate", fps, "-t", F(c.Dur + 1), "-i", avig }); avi = inputs++;
                     }
-                    if (cube == null && avig == null && !Adjust.Blurs(c)) continue;
+                    // transform gate when motion is non-default (or animated) anywhere in the clip; object masks always gate
+                    bool needXf = false;
+                    for (int fk = 0; fk < Math.Max(1, (int)Math.Round(c.Dur * TimeUtil.Fps)); fk++)
+                        if (Adjust.HasTransform(c, c.Start + fk / TimeUtil.Fps)) { needXf = true; break; }
+                    bool gated = Adjust.GateMasks(c).Count > 0 || needXf;
+                    var gateInputs = new Dictionary<string, int>();
+                    if (gated && masks != null)
+                        foreach (var mk in Adjust.GateMasks(c))
+                        {
+                            string key = $"{c.Id}|{mk.Id}";
+                            if (!masks.TryGetValue(key, out var mf)) continue;
+                            args.AddRange(new[] { "-i", mf });
+                            gateInputs[key] = inputs++;
+                        }
+                    int xfIn = -1;
+                    if (needXf)
+                    {
+                        var xfFile = Path.Combine(Path.GetTempPath(), $"cutpro_adjxf_{Guid.NewGuid().ToString("N")[..8]}.mkv");
+                        Sta(() => WriteAdjustTransformGate(c, xfFile, W, H, S)); temps.Add(xfFile);
+                        args.AddRange(new[] { "-i", xfFile }); xfIn = inputs++;
+                    }
                     int ak0 = (int)Math.Round(c.Start * TimeUtil.Fps), ak1 = Math.Max(ak0 + 1, (int)Math.Round(c.End * TimeUtil.Fps));
                     string aj = $"aj{bn}";
+                    string adjOut = gated ? $"{aj}g" : $"{aj}o";
                     if (alpha)
                     {   // transparent background: the adjusted frames replace the clip's frames (segments), alpha kept
                         sb.AppendLine($"[{bse}]split=3[{aj}m][{aj}p][{aj}n]");
                         if (ak0 > 0) sb.AppendLine($"[{aj}m]trim=end_frame={ak0},setpts=PTS-STARTPTS[{aj}s1]"); else sb.AppendLine($"[{aj}m]nullsink");
-                        sb.AppendLine($"[{aj}p]trim=start_frame={ak0}:end_frame={ak1},setpts=PTS-STARTPTS[{aj}i]");
-                        sb.Append(Adjust.Graph(c, aj, $"{aj}i", $"{aj}o", W, H, S, cube, avig, avi, temps));
-                        sb.AppendLine($"[{aj}o]format={PA}[{aj}s2]");
+                        if (gated) sb.AppendLine($"[{aj}p]trim=start_frame={ak0}:end_frame={ak1},setpts=PTS-STARTPTS,split[{aj}i][{aj}orig]");
+                        else sb.AppendLine($"[{aj}p]trim=start_frame={ak0}:end_frame={ak1},setpts=PTS-STARTPTS[{aj}i]");
+                        sb.Append(Adjust.Graph(c, aj, $"{aj}i", gated ? $"{aj}raw" : $"{aj}o", W, H, S, cube, avig, avi, temps));
+                        if (gated) sb.Append(Adjust.BuildGateMerge(c, aj, $"{aj}orig", $"{aj}raw", adjOut, gateInputs, xfIn, needXf));
+                        sb.AppendLine($"[{adjOut}]format={PA}[{aj}s2]");
                         sb.AppendLine($"[{aj}n]trim=start_frame={ak1},setpts=PTS-STARTPTS[{aj}s3]");
                         sb.AppendLine((ak0 > 0 ? $"[{aj}s1]" : "") + $"[{aj}s2][{aj}s3]concat=n={(ak0 > 0 ? 3 : 2)}:v=1:a=0,settb={tb},setpts=N[{next}]");
                     }
                     else
                     {
                         sb.AppendLine($"[{bse}]split[{aj}m][{aj}p]");
-                        sb.AppendLine($"[{aj}p]trim=start_frame={ak0}:end_frame={ak1},setpts=PTS-STARTPTS[{aj}i]");
-                        sb.Append(Adjust.Graph(c, aj, $"{aj}i", $"{aj}o", W, H, S, cube, avig, avi, temps));
+                        if (gated) sb.AppendLine($"[{aj}p]trim=start_frame={ak0}:end_frame={ak1},setpts=PTS-STARTPTS,split[{aj}i][{aj}orig]");
+                        else sb.AppendLine($"[{aj}p]trim=start_frame={ak0}:end_frame={ak1},setpts=PTS-STARTPTS[{aj}i]");
+                        sb.Append(Adjust.Graph(c, aj, $"{aj}i", gated ? $"{aj}raw" : $"{aj}o", W, H, S, cube, avig, avi, temps));
+                        if (gated) sb.Append(Adjust.BuildGateMerge(c, aj, $"{aj}orig", $"{aj}raw", adjOut, gateInputs, xfIn, needXf));
                         sb.AppendLine($"color=c=black:s={W}x{H}:r={fps}:d={F((ak1 - ak0 + 1) / TimeUtil.Fps)},format=gbrp,trim=end_frame={ak1 - ak0}[{aj}k]");
                         // (led by black frames up to the clip: the overlay below gets a frame for every time straight away — see BlendInto)
-                        sb.AppendLine($"[{aj}k][{aj}o]overlay=format=rgb:eof_action=pass,format={P},tpad=start={ak0}:start_mode=add:color=black[{aj}r]");
+                        sb.AppendLine($"[{aj}k][{adjOut}]overlay=format=rgb:eof_action=pass,format={P},tpad=start={ak0}:start_mode=add:color=black[{aj}r]");
                         sb.AppendLine($"[{aj}m][{aj}r]overlay=eof_action=pass{OV}:enable='between(n,{ak0},{ak1 - 1})'[{next}]");
                     }
                     Done(c, next);

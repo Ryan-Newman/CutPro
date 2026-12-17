@@ -134,8 +134,11 @@ public partial class MainWindow
     void OnShapeDrawn(Clip c, MaskKind kind, List<float[]> polys)
     {
         var mask = ed.AddMask(c, kind, polys, Editor.SourceFrame(c, ed.Time));
+        if (c.Kind == ClipKind.Adjustment) { mask.Effect = MaskFx.Grade; mask.Amount = 0; }   // gate only — layer effects apply inside
         Mo.ActiveMaskId = mask.Id;
-        SetTask($"{mask.Name} added — Track ▶ to follow the object", 4000);
+        SetTask(c.Kind == ClipKind.Adjustment
+            ? $"{mask.Name} added — limits where this adjustment applies"
+            : $"{mask.Name} added — Track ▶ to follow the object", 4000);
     }
 
     void OnCorrected(Clip c, ObjectMask m, int frame)
@@ -147,7 +150,7 @@ public partial class MainWindow
     // ---------------- keyframes ----------------
     ObjectMask? ActiveMask(out Clip? clip)
     {
-        clip = ed.Selected is { Kind: ClipKind.Video or ClipKind.Image } c ? c : null;
+        clip = ed.Selected is { Kind: ClipKind.Video or ClipKind.Image or ClipKind.Adjustment } c ? c : null;
         return clip?.Masks.FirstOrDefault(x => x.Id == Mo.ActiveMaskId) ?? clip?.Masks.LastOrDefault();
     }
 
@@ -199,7 +202,7 @@ public partial class MainWindow
     void TrackBtn_Click(object sender, RoutedEventArgs e)
     {
         if (ed.Selected is not { Kind: ClipKind.Video or ClipKind.Image } c || c.Masks.Count == 0)
-        { SetTask("Select a clip with an object mask first (✦ Select object)", 4000); return; }
+        { SetTask("Select a video clip with an object mask first (✦ Select object)", 4000); return; }
         var m = c.Masks.FirstOrDefault(x => x.Id == Mo.ActiveMaskId) ?? c.Masks[^1];
         _ = TrackMaskAsync(c, m, int.Parse((string)((FrameworkElement)sender).Tag));
     }
@@ -299,15 +302,18 @@ public partial class MainWindow
             b.Click += (_, _) => SetObjectTool(t);
             tools.Children.Add(b);
         }
-        ToolBtn("✦ Select object", ObjectTool.AI, "Click a person or object in the monitor (AI)");
+        bool adj = c.Kind == ClipKind.Adjustment;
+        if (!adj) ToolBtn("✦ Select object", ObjectTool.AI, "Click a person or object in the monitor (AI)");
         ToolBtn("◯", ObjectTool.Ellipse, "Ellipse"); ToolBtn("▭", ObjectTool.Rectangle, "Rectangle"); ToolBtn("✎", ObjectTool.Freehand, "Freehand");
         sec.Children.Add(tools);
         if (c.Masks.Count == 0)
         {
             sec.Children.Add(new TextBlock
             {
-                Text = "Select a person or object to blur it, pixelate or black it out, keep it sharp while the background blurs, spotlight it, " +
-                       "colour-pop it or cut it out. Put the playhead on a frame where it's visible, click ✦ Select object, click it in the monitor, then Track ▶.",
+                Text = adj
+                    ? "Draw an ellipse, rectangle or freehand mask to limit where this adjustment’s colour, blur and looks apply (Premiere-style power window). Invert to apply outside the shape. Scale / position also window the effect."
+                    : "Select a person or object to blur it, pixelate or black it out, keep it sharp while the background blurs, spotlight it, " +
+                      "colour-pop it or cut it out. Put the playhead on a frame where it's visible, click ✦ Select object, click it in the monitor, then Track ▶.",
                 TextWrapping = TextWrapping.Wrap, Foreground = Dim, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0)
             });
             return;
@@ -329,38 +335,48 @@ public partial class MainWindow
             head.Children.Add(del); head.Children.Add(on);
             head.Children.Add(new TextBlock { Text = $"{m.Name}  ·  {(m.Kind == MaskKind.AI ? "AI" : m.Kind.ToString())}", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
             card.Children.Add(head);
-            // effect preset
-            var preset = new ComboBox { ItemsSource = ObjectMask.Presets.Select(p => p.label).ToList(), SelectedIndex = Math.Max(0, m.PresetIndex) };
-            preset.SelectionChanged += (_, _) =>
+            if (adj)
             {
-                var p = ObjectMask.Presets[preset.SelectedIndex];
-                if (p.fx != m.Effect) m.Amount = p.fx switch { MaskFx.Pixelate => 20, MaskFx.Darken => 70, MaskFx.Tint => 45, _ => 25 };
-                if (p.fx == MaskFx.Grade && m.Grade == null) m.Grade = p.invert ? new ColorGrade { Exposure = -0.5, Saturation = 60 } : new ColorGrade { Exposure = 0.5, Vibrance = 20 };
-                m.Effect = p.fx; m.Invert = p.invert; ed.Touch(); Dispatcher.BeginInvoke(BuildInspector);
-            };
-            preset.Margin = new Thickness(0, 6, 0, 2); preset.ToolTip = "What happens to the selected object"; card.Children.Add(preset);
-            if (AmountSpec(m.Effect) is { } spec) Slider(spec.label, spec.min, spec.max, spec.step, m.Amount, v => m.Amount = v, card);
-            if (m.Effect == MaskFx.Tint) Row(card, "Color", new ColorField(m.TintColor, hex => { m.TintColor = hex; ed.Touch(); }));
-            if (m.Effect == MaskFx.Grade)
-            {   // the power window's correction
-                var wg = m.Grade ??= new ColorGrade();
-                Slider("Temperature", -100, 100, 1, wg.Temperature, v => wg.Temperature = v, card);
-                Slider("Tint", -100, 100, 1, wg.Tint, v => wg.Tint = v, card);
-                Slider("Exposure", -4, 4, 0.05, wg.Exposure, v => wg.Exposure = v, card);
-                Slider("Contrast", -100, 100, 1, wg.Contrast, v => wg.Contrast = v, card);
-                Slider("Saturation", 0, 200, 1, wg.Saturation, v => wg.Saturation = v, card);
-                Slider("Vibrance", -100, 100, 1, wg.Vibrance, v => wg.Vibrance = v, card);
+                // adjustment gates: outline only (the layer's colour / blur / looks apply inside; Invert = outside)
+                card.Children.Add(new TextBlock { Text = "Limits where this adjustment applies", Foreground = Dim, FontSize = 11, Margin = new Thickness(0, 6, 0, 2) });
+            }
+            else
+            {
+                // effect preset
+                var preset = new ComboBox { ItemsSource = ObjectMask.Presets.Select(p => p.label).ToList(), SelectedIndex = Math.Max(0, m.PresetIndex) };
+                preset.SelectionChanged += (_, _) =>
+                {
+                    var p = ObjectMask.Presets[preset.SelectedIndex];
+                    if (p.fx != m.Effect) m.Amount = p.fx switch { MaskFx.Pixelate => 20, MaskFx.Darken => 70, MaskFx.Tint => 45, _ => 25 };
+                    if (p.fx == MaskFx.Grade && m.Grade == null) m.Grade = p.invert ? new ColorGrade { Exposure = -0.5, Saturation = 60 } : new ColorGrade { Exposure = 0.5, Vibrance = 20 };
+                    m.Effect = p.fx; m.Invert = p.invert; ed.Touch(); Dispatcher.BeginInvoke(BuildInspector);
+                };
+                preset.Margin = new Thickness(0, 6, 0, 2); preset.ToolTip = "What happens to the selected object"; card.Children.Add(preset);
+                if (AmountSpec(m.Effect) is { } spec) Slider(spec.label, spec.min, spec.max, spec.step, m.Amount, v => m.Amount = v, card);
+                if (m.Effect == MaskFx.Tint) Row(card, "Color", new ColorField(m.TintColor, hex => { m.TintColor = hex; ed.Touch(); }));
+                if (m.Effect == MaskFx.Grade)
+                {   // the power window's correction
+                    var wg = m.Grade ??= new ColorGrade();
+                    Slider("Temperature", -100, 100, 1, wg.Temperature, v => wg.Temperature = v, card);
+                    Slider("Tint", -100, 100, 1, wg.Tint, v => wg.Tint = v, card);
+                    Slider("Exposure", -4, 4, 0.05, wg.Exposure, v => wg.Exposure = v, card);
+                    Slider("Contrast", -100, 100, 1, wg.Contrast, v => wg.Contrast = v, card);
+                    Slider("Saturation", 0, 200, 1, wg.Saturation, v => wg.Saturation = v, card);
+                    Slider("Vibrance", -100, 100, 1, wg.Vibrance, v => wg.Vibrance = v, card);
+                }
             }
             Slider("Feather", 0, 100, 0.5, m.Feather, v => m.Feather = v, card);
             Slider("Expand", -60, 60, 0.5, m.Expand, v => m.Expand = v, card);
-            var inv = new CheckBox { Content = "Invert (apply outside the object)", IsChecked = m.Invert, Margin = new Thickness(0, 4, 0, 2) };
+            var inv = new CheckBox { Content = adj ? "Invert (apply outside the shape)" : "Invert (apply outside the object)", IsChecked = m.Invert, Margin = new Thickness(0, 4, 0, 2) };
             inv.Click += (_, _) => { m.Invert = inv.IsChecked == true; ed.Touch(); Dispatcher.BeginInvoke(BuildInspector); };
             card.Children.Add(inv);
             // keyframes + tracking
             var tr = ed.MaskTracks.GetValueOrDefault(m.Id);
             int n = tr?.Frames.Count ?? 0, keysN = tr?.Keys.Count ?? 0, tracked = n - keysN;
-            string status = tracked <= 0 ? $"{keysN} keyframe{(keysN == 1 ? "" : "s")} — Track to follow the object"
-                          : $"{keysN} keyframe{(keysN == 1 ? "" : "s")} · {tracked} tracked frame{(tracked == 1 ? "" : "s")}";
+            string status = adj
+                ? $"{keysN} keyframe{(keysN == 1 ? "" : "s")} — drag the outline in the monitor to animate the window"
+                : tracked <= 0 ? $"{keysN} keyframe{(keysN == 1 ? "" : "s")} — Track to follow the object"
+                : $"{keysN} keyframe{(keysN == 1 ? "" : "s")} · {tracked} tracked frame{(tracked == 1 ? "" : "s")}";
             card.Children.Add(new TextBlock { Text = status, Foreground = Dim, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
             var strip = new MaskKeyStrip(ed, c, m.Id);
             card.Children.Add(strip);

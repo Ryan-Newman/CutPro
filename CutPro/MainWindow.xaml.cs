@@ -316,12 +316,23 @@ public partial class MainWindow : Window
         });
 
         if (c.Kind == ClipKind.Adjustment)
-        {   // adjustment layer: strength (opacity, keyframes, fades), blur and colour for everything on the tracks below
-            Inspector.Children.Add(new TextBlock { Text = Adjust.Works(c) ? "Its colour and blur apply to every track below it while it is on screen; opacity sets how much." : "On V1 there is nothing below it — move it to V2 or V3.",
-                                                   Foreground = Dim, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+        {   // adjustment layer: strength + blur + Lumetri + looks; motion / object masks gate where it applies
+            Inspector.Children.Add(new TextBlock
+            {
+                Text = Adjust.Works(c)
+                    ? "Colour, blur and look effects apply to every track below it while it is on screen. Opacity sets how much. Scale / position / rotation and object masks limit where it applies."
+                    : "On V1 there is nothing below it — move it to V2 or above.",
+                Foreground = Dim, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
+            });
+            Group("Motion");
+            PropRow(c, AnimProp.Scale); PropRow(c, AnimProp.X); PropRow(c, AnimProp.Y); PropRow(c, AnimProp.Rotation);
+            PropRow(c, AnimProp.AnchorX); PropRow(c, AnimProp.AnchorY);
             Group("Opacity"); PropRow(c, AnimProp.Opacity);
             Group("Gaussian blur"); PropRow(c, AnimProp.Blur);
             BuildColorInspector(c);
+            BuildLooksInspector(c);
+            BuildNodeCompInspector(c);
+            BuildMaskInspector(c);
             Group("Transitions (fade)");
             Slider("Fade in (s)", 0, 5, 0.1, c.FadeIn, v => c.FadeIn = v);
             Slider("Fade out (s)", 0, 5, 0.1, c.FadeOut, v => c.FadeOut = v);
