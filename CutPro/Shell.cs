@@ -54,6 +54,7 @@ public partial class MainWindow
         InitTimelineProps();
         UpdatePlayArt();
         InitThemeDrop();
+        SyncTimeSnapCombo(S.TimeSnapSeconds); Tl.TimeSnap = S.TimeSnapSeconds; Tl.SnapEnabled = SnapChk.IsChecked == true;
         ThemeManager.Changed += () => { ApplyCards(); UpdatePlayArt(); amb?.Apply(ThemeManager.Current.Name, S.ThemeEffects); Tl.ReloadTheme(); Ph.InvalidateVisual(); Kfe.InvalidateVisual(); BuildInspector(); BuildThemeCards(); SyncThemeDrop(); UpdateStatus(); };
         PreviewMouseDown += (_, e) =>
         {
@@ -61,6 +62,14 @@ public partial class MainWindow
         };
         UpdateStatus();
         Tutorial.MaybeStart(this);
+    }
+
+    /// <summary>Cycles Time Snap Off → 1 → 2 → 3 → 5 → 10 → Off (command palette / shortcut).</summary>
+    void CycleTimeSnap()
+    {
+        int i = TimeSnapCombo.SelectedIndex;
+        TimeSnapCombo.SelectedIndex = i < 0 || i >= TimeSnapCombo.Items.Count - 1 ? 0 : i + 1;
+        SetTask(Tl.TimeSnap > 0 ? $"Time snap: {Tl.TimeSnap:0.##} s" : "Time snap: Off", 2000);
     }
 
     bool themeDropBusy;
@@ -306,10 +315,11 @@ public partial class MainWindow
                     MI("VST3 Plug-ins…", "", () => Vst3.Show(this)),
                     MI(AppInfo.MinistryName + "…", "", () => OpenUrl(AppInfo.MinistryUrl)), "-",
                     MI("Website", "", () => OpenUrl(AppInfo.Website)),
+                    MI("Suggest improvements…", "", () => OpenUrl(AppInfo.SuggestUrl)),
                     MI("License", "", () => OpenUrl(AppInfo.LicenseUrl)),
                     MI("Privacy", "", () => OpenUrl(AppInfo.PrivacyUrl)),
                     MI("Third-party Notices", "", () => OpenUrl(AppInfo.NoticesUrl)),
-                    MI("Donate…", "", () => OpenUrl(AppInfo.DonateUrl)), "-",
+                    MI("Support/Donate", "", ShowSupportDonate), "-",
                     MI("Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)),
                     MI("About " + AppInfo.Name, "", () => ShowAbout()));
                 break;
@@ -514,7 +524,9 @@ public partial class MainWindow
         int sel = ed.Clips.Count(ed.IsSel);
         StatusSelText.Text = ed.Gap is { } g ? $"Gap {g.B - g.A:0.00}s selected"
                            : sel == 0 ? $"{ed.Clips.Count} clip{(ed.Clips.Count == 1 ? "" : "s")}" : $"{sel} of {ed.Clips.Count} selected";
-        StatusSnapText.Text = "Snap: " + (SnapChk.IsChecked == true ? "On" : "Off");
+        string snap = SnapChk.IsChecked == true ? "On" : "Off";
+        if (SnapChk.IsChecked == true && Tl.TimeSnap > 0) snap += $" · {Tl.TimeSnap:0.##}s";
+        StatusSnapText.Text = "Snap: " + snap;
         StatusResText.Text = "Playback: " + ((ResCombo.SelectedItem as ComboBoxItem)?.Content ?? "Full");
         StatusThemeText.Text = ThemeManager.Current.Name;
         StatusTimeText.Text = $"{TimeUtil.Format(ed.Time)} / {TimeUtil.Format(ed.End)}";
@@ -578,6 +590,7 @@ public partial class MainWindow
             new("Tools: Ripple Edit Tool", "B", () => SetTool(TrimTool.Ripple)), new("Tools: Rolling Edit Tool", "N", () => SetTool(TrimTool.Roll)),
             new("Tools: Rate Stretch Tool", "R", () => SetTool(TrimTool.Rate)), new("Tools: Slip Tool", "Y", () => SetTool(TrimTool.Slip)), new("Tools: Slide Tool", "U", () => SetTool(TrimTool.Slide)),
             new("Timeline: Toggle Snapping", "S", () => SnapChk.IsChecked = SnapChk.IsChecked != true),
+            new("Timeline: Cycle Time Snap", "", CycleTimeSnap),
             new("Title: Add Title", "", () => ed.AddTitle(TextRole.Title)), new("Title: Add Subtitle", "", () => ed.AddTitle(TextRole.Subtitle)),
             new("Title: Add Lower Third", "", () => ed.AddTitle(TextRole.LowerThird)), new("Title: Add Caption", "", () => ed.AddTitle(TextRole.Caption)),
             new("View: Toggle Side Bar", "Ctrl+B", () => SetSideBar(!sideVisible)),
@@ -611,6 +624,7 @@ public partial class MainWindow
         list.Add(new("Preferences: Nature Backgrounds…", "", () => NatureBgUi.Show(this)));
         list.Add(new("Preferences: Customize Theme…", "", () => CustomThemeUi.Show(this)));
         list.Add(new("Help: Tutorial…", "", () => Tutorial.Show(this, force: true)));
+        list.Add(new("Help: Support/Donate", "", ShowSupportDonate));
         list.Add(new("Help: Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)));
         list.Add(new("Help: About " + AppInfo.Name, "", ShowAbout));
         foreach (var t in Themes.All) list.Add(new($"Title Theme: {t.Name}", "", () => ThemeCombo.SelectedItem = t.Name));
@@ -723,14 +737,24 @@ public partial class MainWindow
         catch (Exception ex) { Alert.Show(null, "Could not open the link:\n" + ex.Message, "Help", AlertKind.Warning); }
     }
 
+    /// <summary>Help → Support/Donate: prayer first (no Stripe); Continue or a later click opens the Payment Link.</summary>
+    void ShowSupportDonate()
+    {
+        SupportDonate.Choose(
+            () => Alert.Show(this, SupportDonate.Message, SupportDonate.Title, AlertKind.Question, "Continue", "Close") == 0,
+            SupportDonate.OpenPayUrl);
+    }
+
     void ShowAbout()
     {
         int pick = Alert.Show(this,
             $"{AppInfo.Name} {AppInfo.Version}\n\n"
             + "A Premiere-style video editor for gospel films, sermons and Bible teaching.\nWPF · .NET 9 · ffmpeg · ONNX Runtime (MobileSAM)\n\n"
-            + AppInfo.Website + "\nHelp → License / Privacy / Notices for legal details.\n\n"
+            + AppInfo.Website + "\nHelp → License / Privacy / Notices / Support/Donate for legal details and optional support.\n\n"
+            + "V-Edit stays free. Support does not unlock features.\n\n"
             + "A newer published version is announced on startup. Installing it is always your choice.",
-            "About " + AppInfo.Name, AlertKind.Info, "Check for Updates", "Close");
+            "About " + AppInfo.Name, AlertKind.Info, "Check for Updates", "Support/Donate", "Close");
         if (pick == 0) _ = UpdateCheck.CheckFromMenuAsync(this);
+        else if (pick == 1) ShowSupportDonate();
     }
 }

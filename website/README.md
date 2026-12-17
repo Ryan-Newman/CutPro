@@ -62,3 +62,7 @@ Sign the Setup with Authenticode before calling a build a public signed release.
 ## Support/Donate / contact
 
 The Stripe Payment Link is live on the Support/Donate section. The first Support/Donate click opens a floating prayer modal (dimmed page behind it); Continue or a later Support/Donate click opens Stripe. Change the link in `website/site.js` and the Support/Donate markup together if the processor moves. The ministry Outlook address is on the privacy page.
+
+## Suggest improvements
+
+`suggest.html` is a small form that builds a `mailto:` to `AllGloryToGod.Ministries@Outlook.com`. The site does not store or forward the text. The app Help menu opens the same page via `AppInfo.SuggestUrl`.

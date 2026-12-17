@@ -798,6 +798,36 @@ public partial class Editor
         return targets.Count;
     }
 
+    /// <summary>Sets the selected clips' timeline length (keeps In and speed; trims or extends the Out). Linked partners move together.
+    /// Stops at the next clip on the track when ripple is off (same as Speed/Duration without changing speed).</summary>
+    public void SetClipDuration(IEnumerable<Clip> targets, double seconds, bool ripple = false)
+    {
+        double want = Math.Max(OneFrame, Math.Round(seconds * TimeUtil.Fps) / TimeUtil.Fps);
+        Edit(() =>
+        {
+            var all = WithPartners(targets).Where(Editable).Distinct().OrderByDescending(c => c.Start).ToList();
+            var ids = all.Select(c => c.Id).ToHashSet();
+            foreach (var c in all)
+            {
+                double dur = want, oldEnd = c.End;
+                // grow only as far as the media allows (holds / titles / images have no media limit)
+                if (c.Kind is ClipKind.Video or ClipKind.Audio && !c.Hold)
+                {
+                    while (dur > OneFrame + 1e-9 && !SourceFits(c, c.Start, c.In, dur)) dur = Math.Max(OneFrame, dur - OneFrame);
+                }
+                if (!ripple)
+                {
+                    var next = Clips.Where(x => x != c && x.Track == c.Track && x.Start >= oldEnd - Eps && !ids.Contains(x.Id)).OrderBy(x => x.Start).FirstOrDefault();
+                    if (next != null && c.Start + dur > next.Start + Eps) dur = Math.Max(OneFrame, next.Start - c.Start);
+                }
+                double delta = dur - c.Dur;
+                c.Dur = dur;
+                if (ripple && Math.Abs(delta) > Eps)
+                    foreach (var x in Clips.Where(x => x != c && x.Track == c.Track && x.Start >= oldEnd - Eps)) x.Start = Math.Max(0, x.Start + delta);
+            }
+        }, "Duration");
+    }
+
     /// <summary>Razor cut at t. The right-hand pieces of linked clips stay linked to each other.</summary>
     public void CutClips(IEnumerable<Clip> targets, double t)
     {
