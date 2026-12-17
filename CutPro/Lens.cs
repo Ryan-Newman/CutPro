@@ -75,8 +75,8 @@ public static class Lens
 public static class Warp
 {
     public static bool Active(Clip c) => Pin.Active(c) || Lens.Active(c) || Distorts.Active(c);
-    /// <summary>The preview's decoder runs the warps (base values): track mattes, or no shader compiler on this PC.</summary>
-    public static bool InDecoder(Clip c) => Active(c) && (c.Mask != MaskMode.None || (Distorts.Active(c) ? Distorts.Shader(c.Distort!.Kind) == null : Pin.Shader() == null));
+    /// <summary>The preview's decoder runs the warps (base values): track mattes, a custom <see cref="VideoFx"/> stack, or no shader compiler on this PC.</summary>
+    public static bool InDecoder(Clip c) => Active(c) && (VideoFx.Custom(c) || c.Mask != MaskMode.None || (Distorts.Active(c) ? Distorts.Shader(c.Distort!.Kind) == null : Pin.Shader() == null));
     public static bool InShader(Clip c) => Active(c) && !InDecoder(c);
 
     /// <summary>The whole graph from the clip's picture (scaled to w×h) to warped RGBA. temps = export: keyframed values (lens commands in

@@ -231,7 +231,7 @@ public class Preview : Canvas
     /// playing — the scrub cache. Nested sequences: their render (null while there is none yet — <see cref="Nest"/> queues it).</summary>
     Need? NeedFor(Clip c, MediaItem m, bool active, double t, int w, int h)
     {
-        string vf = DecoderGraph(c, w, h, m.Seq != null); bool alpha = Keyer.Active(c.Key) || Warp.InDecoder(c) || m.Seq != null;   // key / looks / (matte) corner pin: the decoder runs the export's graph
+        string vf = DecoderGraph(c, w, h, m.Seq != null); bool alpha = Keyer.Active(c.Key) || VideoFx.WarpInDecoder(c) || VideoFx.GradeInGraph(c) || m.Seq != null;   // key / looks / (matte) corner pin / custom stack: the decoder runs the export's graph
         if (m.Seq != null)
         {
             var (ns, ne) = plan.Range(c);
@@ -263,9 +263,9 @@ public class Preview : Canvas
     readonly Dictionary<(string, string, int), string> decGraphs = new();
     string DecoderGraph(Clip c, int w, int h, bool srcAlpha = false)
     {
-        bool pin = Warp.InDecoder(c);                                       // (otherwise the pin is the picture's shader: MaskFxHost.Pin)
+        bool pin = VideoFx.WarpInDecoder(c);                                       // (otherwise the pin is the picture's shader: MaskFxHost.Pin)
         if (!Looks.InDecoder(c, pin)) return "";
-        var key = (Keyer.Sig(c.Key), Toon.Sig(c.Toon) + "/" + Looks.Sig(c.Looks) + "/" + NodeComp.Sig(c.Comp) + "/" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + "/" + w + "/" + srcAlpha, h);
+        var key = (Keyer.Sig(c.Key), Toon.Sig(c.Toon) + "/" + Looks.Sig(c.Looks) + "/" + NodeComp.Sig(c.Comp) + "/" + VideoFx.Sig(c) + "/" + (Grade.For(c.Grade)?.Sig ?? "") + "/" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + "/" + w + "/" + srcAlpha, h);
         if (!decGraphs.TryGetValue(key, out var g)) { if (decGraphs.Count > 64) decGraphs.Clear(); decGraphs[key] = g = Looks.DecoderGraph(c, w, h, srcAlpha, pin); }
         return g;
     }
@@ -371,7 +371,7 @@ public class Preview : Canvas
             if (Ed.MediaOf(c) is not { Offline: false } m) continue;
             bool active = Covers(c, t);
             double first = plan.Range(c).s;                                   // (a transition shows it before its start)
-            if (!active && !(first > t && first - t <= PreRoll && (playing || atRest && (Looks.InDecoder(c, Warp.InDecoder(c)) || m.Seq != null)))) continue;
+            if (!active && !(first > t && first - t <= PreRoll && (playing || atRest && (Looks.InDecoder(c, VideoFx.WarpInDecoder(c)) || m.Seq != null)))) continue;
             DecodeSize(m, c, out int w, out int h);
             if (NeedFor(c, m, active, active ? t : first, w, h) is { } nd) need[c.Id] = nd;
             else if (active) nestWait = true;                                  // (a nested sequence still rendering)
@@ -447,16 +447,17 @@ public class Preview : Canvas
             // after an edit); if the decoder really can't keep up, show what it has at least every 150 ms
             if (buf != null && playing && L.HasFrame && fs!.Index(n.Src) - idx > 2 && now - L.LastShow < 150) { buf = null; L.ShownSrc = double.NaN; }
             var gl = keyMatte ? null : Grade.For(n.C.Grade);                        // matte view: alpha only (no grade)
+            var showLut = VideoFx.GradeInGraph(n.C) ? null : gl;               // (custom stack / grade before a later stage: already in the decoder)
             if (!exact && proxy && !keyMatte)
             {
                 // exact frame from the scrub cache now; the full-resolution frame replaces it as soon as it is decoded
                 long k = ScrubCache.FrameIndex(n.MapSrc);
-                if (k != L.ProxyIdx || L.Img.Source != L.ProxyWb || L.ProxyLut != gl)
+                if (k != L.ProxyIdx || L.Img.Source != L.ProxyWb || L.ProxyLut != showLut)
                 {
                     var pwb = L.ProxyWb;
-                    if (ScrubCache.Show(n.M.Path, n.MapSrc, ref pwb, gl) >= 0)
+                    if (ScrubCache.Show(n.M.Path, n.MapSrc, ref pwb, showLut) >= 0)
                     {
-                        L.ProxyWb = pwb; L.ProxyIdx = k; L.ProxyLut = gl; L.Stamp++;
+                        L.ProxyWb = pwb; L.ProxyIdx = k; L.ProxyLut = showLut; L.Stamp++;
                         if (L.Img.Source != L.ProxyWb) L.Img.Source = L.ProxyWb;
                         L.HasFrame = true; L.ShownFull = false; L.ShownSrc = k / (double)ScrubCache.Fps; L.LastShow = now;
                     }
@@ -467,10 +468,10 @@ public class Preview : Canvas
                 var fmt = fs.Alpha ? PixelFormats.Pbgra32 : PixelFormats.Bgr32;
                 if (L.Wb == null || L.Wb.PixelWidth != fs.W || L.Wb.PixelHeight != fs.H || L.Wb.Format != fmt)
                     L.Wb = new WriteableBitmap(fs.W, fs.H, 96, 96, fmt, null);
-                if (idx != L.ShownIdx || fs != L.ShownFs || L.Img.Source != L.Wb || L.ShownLut != gl || L.ShowingKeyMatte != keyMatte)
+                if (idx != L.ShownIdx || fs != L.ShownFs || L.Img.Source != L.Wb || L.ShownLut != showLut || L.ShowingKeyMatte != keyMatte)
                 {
                     var pix = buf;
-                    if (gl != null || fs.Alpha || keyMatte)
+                    if (showLut != null || fs.Alpha || keyMatte)
                     {   // (the stream keeps its frame: grade a copy, so a changed grade can redraw the same frame; a keyed frame is graded on
                         //  its straight colours like the export, then premultiplied for WPF; matte view = opaque grayscale of alpha)
                         int len = fs.W * fs.H * 4;
@@ -479,12 +480,12 @@ public class Preview : Canvas
                         if (keyMatte) Keyer.AlphaMatte(L.GradeBuf, fs.W, fs.H);
                         else
                         {
-                            if (gl != null) Grade.Apply(gl, L.GradeBuf, fs.W, fs.H, fs.W * 4);
+                            if (showLut != null) Grade.Apply(showLut, L.GradeBuf, fs.W, fs.H, fs.W * 4);
                             if (fs.Alpha) Premultiply(L.GradeBuf, fs.W, fs.H);
                         }
                         pix = L.GradeBuf;
                     }
-                    L.Wb.WritePixels(new Int32Rect(0, 0, fs.W, fs.H), pix, fs.W * 4, 0); L.Stamp++; L.ShownLut = gl; L.ShowingKeyMatte = keyMatte;
+                    L.Wb.WritePixels(new Int32Rect(0, 0, fs.W, fs.H), pix, fs.W * 4, 0); L.Stamp++; L.ShownLut = showLut; L.ShowingKeyMatte = keyMatte;
                     if (n.C.Mask != MaskMode.None) WriteMatte(ref L.MatteWb, pix, fs.W, fs.H, n.C, t, fs.Alpha);   // (alpha: a key, a pin or a nested sequence's own)
                 }
                 if (L.Img.Source != L.Wb) L.Img.Source = L.Wb;
@@ -960,10 +961,11 @@ public class Preview : Canvas
     ImageSource? ImageFor(Layer L, Clip c, MediaItem m, double w, double h, bool keyMatte = false)
     {
         var lut = keyMatte ? null : Grade.For(c.Grade);
-        bool pin = Warp.InDecoder(c), toon = Looks.InDecoder(c, pin);      // (key / drawn look / look effects / matte pin: through ffmpeg, the export's graph)
+        bool pin = VideoFx.WarpInDecoder(c), toon = Looks.InDecoder(c, pin);      // (key / drawn look / look effects / matte pin / custom stack: through ffmpeg)
+        bool gradeInGraph = VideoFx.GradeInGraph(c);
         if (lut == null && !toon) return L.Original;
         int pw = ExportSettings.Even(w), ph = ExportSettings.Even(h);
-        string key = (lut?.Sig ?? "") + "|" + (toon ? Toon.Sig(c.Toon) + "|" + Keyer.Sig(c.Key) + "|" + Looks.Sig(c.Looks) + "|" + NodeComp.Sig(c.Comp) + "|" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + $"|{pw}x{ph}" : "") + (keyMatte ? "|matte" : "");
+        string key = (lut?.Sig ?? "") + "|" + VideoFx.Sig(c) + "|" + (toon ? Toon.Sig(c.Toon) + "|" + Keyer.Sig(c.Key) + "|" + Looks.Sig(c.Looks) + "|" + NodeComp.Sig(c.Comp) + "|" + (pin ? Pin.Sig(c.Pin) + Lens.Sig(Lens.At(c, c.Start)) : "") + $"|{pw}x{ph}" : "") + (keyMatte ? "|matte" : "");
         if (key == L.ProcKey) return L.Processed ?? L.Original;
         if (!toon) { L.Processed = Grade.ApplyTo(L.Original!, lut!); L.ProcKey = key; return L.Processed; }
         if (L.ProcBusy == key || ffmpeg == null) return L.Processed ?? L.Original;
@@ -976,7 +978,7 @@ public class Preview : Canvas
             L.ProcBusy = "";
             if (t.Result is not { } px) return;
             if (matte) Keyer.AlphaMatte(px, pw, ph);
-            else if (lut != null) Grade.Apply(lut, px, pw, ph, pw * 4);
+            else if (lut != null && !gradeInGraph) Grade.Apply(lut, px, pw, ph, pw * 4);
             var wb = new WriteableBitmap(pw, ph, 96, 96, PixelFormats.Bgra32, null);
             wb.WritePixels(new Int32Rect(0, 0, pw, ph), px, pw * 4, 0); wb.Freeze();
             L.Processed = wb; L.ProcKey = key;
