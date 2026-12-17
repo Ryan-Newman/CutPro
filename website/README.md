@@ -28,19 +28,15 @@ Help in the app opens these via `AppInfo.Website` (`https://v-edit.app`). On sta
 
 ## Release artifacts
 
-1. From the repo root:
+The live site is https://v-edit.app, deployed from this `website/` folder by GitHub Actions. The Windows installer is hosted separately in Azure Blob Storage:
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File ./publish/publish.ps1 -Installer -StageWebsite
-   ```
+`https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-<version>.exe`
 
-2. That fills `release.json` (`sha256`, size, path) and copies Setup into `downloads/` (gitignored binaries).
+`release.json` holds the version, installer URL, SHA-256, and size. The download button reads that file.
 
-3. Host the whole `website/` folder on any static HTTPS host, including the staged `downloads/*.exe`, **or** upload Setup to GitHub Releases / object storage and point `release.json` → `installer` at that URL.
+To ship a new installer without a manual Azure portal upload, merge the **Publish V-Edit installer** workflow, add the GitHub secret `AZURE_STORAGE_RELEASES_SAS`, and run the workflow from `main`. Setup steps are in [`installer/README.md`](../installer/README.md).
 
-4. Sign the Setup with Authenticode before calling it a public 1.0.
-
-For Azure (Storage static website + CDN, not a SPA), see [AZURE.md](AZURE.md).
+Sign the Setup with Authenticode before calling a build a public signed release.
 
 ## Donate / contact
 

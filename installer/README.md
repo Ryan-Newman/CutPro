@@ -1,4 +1,4 @@
-# VEdiT installer
+# V-Edit installer
 
 1. From the repo root, publish a self-contained build:
 
@@ -8,8 +8,43 @@
 
 2. Install [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 
-3. Open `vedit.iss` and compile. Output lands in `artifacts/installer/`.
+3. Compile with the version you are shipping:
 
-4. Sign `VEdiT-Setup-*.exe` (and ideally `CutPro.exe`) with Authenticode before publishing the download link.
+   ```powershell
+   & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=1.0.0 installer\vedit.iss
+   ```
+
+   Or run `publish/build-installer.ps1 -Version 1.0.0`, which publishes and compiles in one step. Output lands in `artifacts/installer/V-Edit-Setup-<version>.exe`.
+
+4. Sign `V-Edit-Setup-*.exe` (and ideally `CutPro.exe`) with Authenticode before publishing the download link.
 
 ffmpeg stays separate unless counsel clears bundling a GPL build — see `FFMPEG.txt` in the publish folder.
+
+## Publish from GitHub Actions
+
+The workflow `.github/workflows/publish-vedit-installer.yml` builds the installer on `windows-latest`, uploads `V-Edit-Setup-<version>.exe` to the Azure Storage container `veditweb` / `releases`, updates `website/release.json` (`version`, `installer`, `sha256`, `sizeBytes`), commits that file to `main`, and redeploys https://v-edit.app.
+
+Do not put Azure keys or SAS tokens in the repository. Store them only as GitHub Actions secrets.
+
+### GitHub secrets
+
+| Secret | Purpose |
+|---|---|
+| `AZURE_STORAGE_RELEASES_SAS` | Container SAS for `veditweb` / `releases`. Permissions: **Create**, **Write**, and **Add**. HTTPS only. Do not use the storage account key. |
+| `AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910` | Already used to deploy the site. The publish workflow reuses it because a commit pushed with `GITHUB_TOKEN` does not start the existing site workflow. |
+
+Create the SAS in Azure: storage account **veditweb** → container **releases** → **Shared access tokens**. Allowed permissions: Create, Write, Add. Copy the SAS token query string (it starts with `sv=` or `?sv=`) into the GitHub secret. Least privilege is that container SAS. An account-wide key or connection string is broader than this workflow needs.
+
+Optional tighter RBAC alternative: a service principal with **Storage Blob Data Contributor** scoped to the `releases` container only. This workflow reads the container SAS, not a service principal.
+
+### First publish
+
+1. Merge the publish workflow to `main`.
+2. Add `AZURE_STORAGE_RELEASES_SAS` under the repo **Settings → Secrets and variables → Actions**.
+3. Confirm `AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910` is still present.
+4. Allow GitHub Actions to push to `main` if branch protection requires it (**Settings → Actions → General → Workflow permissions → Read and write**).
+5. Open **Actions → Publish V-Edit installer → Run workflow**. Choose `main`, enter the version, leave **dry_run** unchecked to publish. Check **dry_run** to build and hash without uploading.
+
+If `AppInfo.Version` is in the tree, the workflow version must match it. Bump `AppInfo.Version`, `CutPro.csproj`, `installer/vedit.iss`, and `website/release.json` together before publishing a new version.
+
+The live download URL pattern is `https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-<version>.exe`. The container already allows anonymous blob read.

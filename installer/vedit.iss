@@ -1,13 +1,18 @@
-; Inno Setup script skeleton for VEdiT.
+; Inno Setup script for V-Edit.
 ; 1. Run ../publish/publish.ps1
 ; 2. Install Inno Setup 6
-; 3. Open this file and compile (adjust Source paths if needed)
+; 3. Compile: ISCC.exe /DMyAppVersion=1.0.0 installer\vedit.iss
+;    or open this file in the Inno Setup GUI
 ; 4. Sign Setup.exe with your Authenticode certificate
+; Output lands in artifacts/installer/ as V-Edit-Setup-<version>.exe
 
 #define MyAppName "VEdiT"
 #define MyAppExe "CutPro.exe"
 ; Keep in lockstep with CutPro/AppInfo.cs Version, CutPro.csproj Version, and website/release.json.
-#define MyAppVersion "1.0.0"
+; GitHub Actions may override the compiled version with /DMyAppVersion=.
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
 #define PublishDir "..\artifacts\publish\win-x64"
 
 [Setup]
@@ -21,7 +26,7 @@ DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
 InfoBeforeFile=..\NOTICE
 OutputDir=..\artifacts\installer
-OutputBaseFilename=VEdiT-Setup-{#MyAppVersion}
+OutputBaseFilename=V-Edit-Setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
