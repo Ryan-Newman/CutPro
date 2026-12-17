@@ -185,7 +185,7 @@ public static class Loc
         "VHS|VHS|VHS|VHS", "Glitch|Glitch|Glitch|Glitch",
         "SDR (Rec.709)|SDR (Rec.709)|SDR (Rec.709)|SDR (Rec.709)", "HLG HDR|HLG-HDR|HDR HLG|HDR HLG", "HDR10 (PQ)|HDR10 (PQ)|HDR10 (PQ)|HDR10 (PQ)",
         "Crop and flip|Zuschneiden und spiegeln|Recortar y voltear|Recadrer et retourner", "Ultra key|Ultra-Key|Clave ultra|Incrustation ultra",
-        "Garbage matte|Garbage-Matte|Máscara basura|Cache de propreté", "Limiter|Begrenzer|Limitador|Limiteur",
+        "Matte|Matte|Mate|Cache", "Garbage matte|Garbage-Matte|Máscara basura|Cache de propreté", "Limiter|Begrenzer|Limitador|Limiteur",
         "Rolling shutter|Rolling Shutter|Obturador rodante|Obturateur déroulant",
         "Embed CEA-608/708|CEA-608/708 einbetten|Incrustar CEA-608/708|Intégrer CEA-608/708",
         "Burn into the video|Ins Bild brennen|Quemar en el vídeo|Graver dans l'image",

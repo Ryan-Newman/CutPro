@@ -27,6 +27,7 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
 ## Recent (2026-12-17)
+- ✅ Chroma matte view: Ultra key View → Composite / Matte — Matte solos the keyed clip's alpha as grayscale in the program monitor (white keeps, black is transparent); export unchanged (`ChromaKey.MatteView`, `Keyer.AlphaMatte`)
 - ✅ Hue↔Sat and Luma↔Sat curves in Lumetri ▸ Curves (with RGB); mid-line = no change; baked into the grade LUT (`CurveHueSat` / `CurveLumaSat`, `CurveEditor` channels 4–5); `--extratest` secondary checks
 - ✅ OCIO colour management step: config load (built-in ACES YAML or user `.ocio`), working spaces Rec.709 / ACEScct / ACEScg / ACES2065-1, display/view (sRGB / Rec.709 / Display P3), grade LUT export path (`Ocio.cs`, Sequence settings, `--ociotest`)
 - ✅ Native VST3 in-process hosting (`Vst3Host`): Help ▸ VST3 Plug-ins… attaches stereo inserts to clip Audio FX (mixer + export); no NuGet bridge; editor UI / instruments still out
