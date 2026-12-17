@@ -23,6 +23,23 @@ public static class SelfTest
         Check("video+audio imported as linked pair on V1/A1", v.LinkId != null && v.LinkId == a.LinkId && v.Track == 2 && a.Track == 3 && v.NoAudio);
         Check("clicking selects linked partner", ed.Sel.Count == 2);
 
+        // time snap grid: absolute marks + per-clip start + n × interval (e.g. 3 s into a clip)
+        {
+            var pts = new List<double>();
+            TimelineView.AddTimeSnapPoints(pts, 3, 10, new[] { v });
+            Check("time snap adds absolute 3/6/9 s marks", pts.Contains(3) && pts.Contains(6) && pts.Contains(9));
+            Check("time snap adds clip-relative marks from clip start", pts.Count(x => Near(x, v.Start + 3)) >= 1);
+            Check("sec label formats whole and fractional seconds", TimelineView.SecLabel(3) == "3s" && TimelineView.SecLabel(3.5) == "3.5s");
+            ed.Select(v); ed.SetClipDuration(new[] { v }, 3);
+            Check("SetClipDuration trims linked pair to 3 s", Near(v.Dur, 3) && Near(a.Dur, 3) && Near(v.Speed, 100));
+            string vid = v.Id, aid = a.Id;
+            ed.Undo();
+            // Undo replaces Clips from the snapshot — look the pieces up again (v/a are stale)
+            Check("SetClipDuration undo restores length",
+                  Near(ed.Clips.First(c => c.Id == vid).Dur, 10) && Near(ed.Clips.First(c => c.Id == aid).Dur, 10));
+            v = ed.Clips.First(c => c.Id == vid); a = ed.Clips.First(c => c.Id == aid);
+        }
+
         // razor cut twice -> three linked pairs
         ed.Edit(() => ed.CutClips(ed.Linked(v), 3.01));
         Check("razor cut is frame-accurate", ed.Clips.Any(c => Near(c.Start, 3.0)));
@@ -320,7 +337,7 @@ public static class SelfTest
             ta5.AudioFx = AudioDsp.VoicePreset();
         });
         var np = Transitions.Compute(en);
-        Check("shape transition resolved (mask merge) and Move transitions known", np.Wins.Any(w => w.D.Fx == Transitions.Fx.Mask) && Transitions.Get("Spin In").Fx == Transitions.Fx.Move && Transitions.VideoDefs.Length == 42);
+        Check("shape transition resolved (mask merge) and Move transitions known", np.Wins.Any(w => w.D.Fx == Transitions.Fx.Mask) && Transitions.Get("Spin In").Fx == Transitions.Fx.Move && Transitions.VideoDefs.Length == 47);
         Check("cinematic library has transitions with sound", Library.All.Length >= 250 && Library.All.Count(i => i.Kind == LibKind.Transition && i.Sfx != SfxKind.None) >= 80
               && Library.All.All(i => i.Kind != LibKind.Transition || Transitions.Get(i.TransKind!).Name == i.TransKind)
               && Transitions.Get("Heart Iris").Fx == Transitions.Fx.Mask && Transitions.Get("Zoom Punch").Fx == Transitions.Fx.Move

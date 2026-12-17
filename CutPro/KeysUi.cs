@@ -76,6 +76,7 @@ public partial class MainWindow
             ["tool.ripple"] = () => SetTool(TrimTool.Ripple), ["tool.roll"] = () => SetTool(TrimTool.Roll), ["tool.rate"] = () => SetTool(TrimTool.Rate),
             ["tool.slip"] = () => SetTool(TrimTool.Slip), ["tool.slide"] = () => SetTool(TrimTool.Slide),
         ["tl.snap"] = () => SnapChk.IsChecked = SnapChk.IsChecked != true,
+        ["tl.timeSnap"] = CycleTimeSnap,
         ["tl.zoomIn"] = () => Tl.ZoomAround(1.5, ed.Time), ["tl.zoomOut"] = () => Tl.ZoomAround(1 / 1.5, ed.Time),
         ["tl.zoomSeq"] = () => Tl.ZoomTo(0, Math.Max(ed.End, 1)), ["tl.zoomSel"] = ZoomToSelection,
         ["view.multicam"] = ToggleMultiCamView, ["mc.create"] = () => _ = CreateMultiCamDialog(),

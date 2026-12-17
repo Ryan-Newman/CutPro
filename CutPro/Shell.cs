@@ -54,6 +54,7 @@ public partial class MainWindow
         InitTimelineProps();
         UpdatePlayArt();
         InitThemeDrop();
+        SyncTimeSnapCombo(S.TimeSnapSeconds); Tl.TimeSnap = S.TimeSnapSeconds; Tl.SnapEnabled = SnapChk.IsChecked == true;
         ThemeManager.Changed += () => { ApplyCards(); UpdatePlayArt(); amb?.Apply(ThemeManager.Current.Name, S.ThemeEffects); Tl.ReloadTheme(); Ph.InvalidateVisual(); Kfe.InvalidateVisual(); BuildInspector(); BuildThemeCards(); SyncThemeDrop(); UpdateStatus(); };
         PreviewMouseDown += (_, e) =>
         {
@@ -61,6 +62,14 @@ public partial class MainWindow
         };
         UpdateStatus();
         Tutorial.MaybeStart(this);
+    }
+
+    /// <summary>Cycles Time Snap Off → 1 → 2 → 3 → 5 → 10 → Off (command palette / shortcut).</summary>
+    void CycleTimeSnap()
+    {
+        int i = TimeSnapCombo.SelectedIndex;
+        TimeSnapCombo.SelectedIndex = i < 0 || i >= TimeSnapCombo.Items.Count - 1 ? 0 : i + 1;
+        SetTask(Tl.TimeSnap > 0 ? $"Time snap: {Tl.TimeSnap:0.##} s" : "Time snap: Off", 2000);
     }
 
     bool themeDropBusy;
@@ -515,7 +524,9 @@ public partial class MainWindow
         int sel = ed.Clips.Count(ed.IsSel);
         StatusSelText.Text = ed.Gap is { } g ? $"Gap {g.B - g.A:0.00}s selected"
                            : sel == 0 ? $"{ed.Clips.Count} clip{(ed.Clips.Count == 1 ? "" : "s")}" : $"{sel} of {ed.Clips.Count} selected";
-        StatusSnapText.Text = "Snap: " + (SnapChk.IsChecked == true ? "On" : "Off");
+        string snap = SnapChk.IsChecked == true ? "On" : "Off";
+        if (SnapChk.IsChecked == true && Tl.TimeSnap > 0) snap += $" · {Tl.TimeSnap:0.##}s";
+        StatusSnapText.Text = "Snap: " + snap;
         StatusResText.Text = "Playback: " + ((ResCombo.SelectedItem as ComboBoxItem)?.Content ?? "Full");
         StatusThemeText.Text = ThemeManager.Current.Name;
         StatusTimeText.Text = $"{TimeUtil.Format(ed.Time)} / {TimeUtil.Format(ed.End)}";
@@ -579,6 +590,7 @@ public partial class MainWindow
             new("Tools: Ripple Edit Tool", "B", () => SetTool(TrimTool.Ripple)), new("Tools: Rolling Edit Tool", "N", () => SetTool(TrimTool.Roll)),
             new("Tools: Rate Stretch Tool", "R", () => SetTool(TrimTool.Rate)), new("Tools: Slip Tool", "Y", () => SetTool(TrimTool.Slip)), new("Tools: Slide Tool", "U", () => SetTool(TrimTool.Slide)),
             new("Timeline: Toggle Snapping", "S", () => SnapChk.IsChecked = SnapChk.IsChecked != true),
+            new("Timeline: Cycle Time Snap", "", CycleTimeSnap),
             new("Title: Add Title", "", () => ed.AddTitle(TextRole.Title)), new("Title: Add Subtitle", "", () => ed.AddTitle(TextRole.Subtitle)),
             new("Title: Add Lower Third", "", () => ed.AddTitle(TextRole.LowerThird)), new("Title: Add Caption", "", () => ed.AddTitle(TextRole.Caption)),
             new("View: Toggle Side Bar", "Ctrl+B", () => SetSideBar(!sideVisible)),

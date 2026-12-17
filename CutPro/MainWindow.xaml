@@ -449,7 +449,16 @@
                             <Button Style="{StaticResource Flat}" Content="Lift" Click="Lift_Click" ToolTip="Remove In..Out, leave a gap (;)"/>
                             <Button Style="{StaticResource Flat}" Content="Extract" Click="Extract_Click" ToolTip="Remove In..Out and close the gap (')"/>
                             <Rectangle Width="{DynamicResource Th.SepW}" Fill="{DynamicResource B.Th.Sep}" Margin="6,6"/>
-                            <CheckBox x:Name="SnapChk" Content="Snap" IsChecked="True" VerticalAlignment="Center" Margin="6,0,10,0" Checked="Snap_Changed" Unchecked="Snap_Changed" ToolTip="Snapping (S)"/>
+                            <CheckBox x:Name="SnapChk" Content="Snap" IsChecked="True" VerticalAlignment="Center" Margin="6,0,4,0" Checked="Snap_Changed" Unchecked="Snap_Changed" ToolTip="Snapping (S)"/>
+                            <ComboBox x:Name="TimeSnapCombo" Width="64" VerticalAlignment="Center" Margin="0,0,10,0" SelectionChanged="TimeSnap_Changed"
+                                      ToolTip="Time snap: also magnet to this many seconds on the timeline and from each clip's start (with Snap on). Use 3 s to cut exact 3-second pieces.">
+                                <ComboBoxItem Content="Off" Tag="0"/>
+                                <ComboBoxItem Content="1 s" Tag="1"/>
+                                <ComboBoxItem Content="2 s" Tag="2"/>
+                                <ComboBoxItem Content="3 s" Tag="3"/>
+                                <ComboBoxItem Content="5 s" Tag="5"/>
+                                <ComboBoxItem Content="10 s" Tag="10"/>
+                            </ComboBox>
                             <TextBlock Text="&#xE71F;" Style="{StaticResource IconText}" Foreground="{DynamicResource B.Fg.Dim}" Margin="4,0,4,0"/>
                             <Slider x:Name="ZoomSlider" Width="140" Minimum="-5.64" Maximum="8.97" Value="6.32" VerticalAlignment="Center" ValueChanged="Zoom_Changed" ToolTip="Zoom (Ctrl+wheel, = and -; backslash = the whole sequence)"/>
                             <TextBlock Text="&#xE8A3;" Style="{StaticResource IconText}" Foreground="{DynamicResource B.Fg.Dim}" Margin="4,0,0,0"/>

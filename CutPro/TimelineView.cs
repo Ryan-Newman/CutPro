@@ -16,9 +16,12 @@ public partial class TimelineView : FrameworkElement
     public Editor Ed = null!;
     public bool Razor { get => tool == TrimTool.Razor; set => Tool = value ? TrimTool.Razor : TrimTool.Select; }
     /// <summary>The active tool (Selection, Ripple Edit, Rolling Edit, Rate Stretch, Razor, Slip, Slide).</summary>
-    public TrimTool Tool { get => tool; set { tool = value; HoverT = null; Cursor = value == TrimTool.Razor ? RazorCursor() : Cursors.Arrow; OverlayChanged?.Invoke(); } }
+    public TrimTool Tool { get => tool; set { tool = value; HoverT = null; HoverRows.Clear(); HoverLens.Clear(); razorStatus = null; Cursor = value == TrimTool.Razor ? RazorCursor() : Cursors.Arrow; OverlayChanged?.Invoke(); } }
     TrimTool tool;
     public bool SnapEnabled = true;
+    /// <summary>When &gt; 0 and snapping is on, also magnet to this many seconds on the timeline and from each clip's start
+    /// (e.g. 3 → easy 3-second pieces with the razor or trims).</summary>
+    public double TimeSnap;
     /// <summary>The playhead is being dragged on the ruler (audio scrubbing plays grains meanwhile).</summary>
     public bool Scrubbing => mode == Mode.Scrub;
     public event Action? ViewChanged;
@@ -43,6 +46,8 @@ public partial class TimelineView : FrameworkElement
     /// <summary>Razor preview: the (frame/snap-adjusted) time and the rows the cut line is drawn on.</summary>
     public double? HoverT;
     public List<int> HoverRows = new();
+    /// <summary>Razor preview: per cut row, the resulting left and right piece lengths in seconds.</summary>
+    public List<(int Row, double Left, double Right)> HoverLens = new();
 
 
     double pps = 80, scrollX;
@@ -188,6 +193,16 @@ public partial class TimelineView : FrameworkElement
         // ruler
         dc.DrawRectangle(rulerBg, null, new Rect(HeaderW, 0, Math.Max(0, W - HeaderW), RulerH));
         dc.PushClip(new RectangleGeometry(new Rect(HeaderW, 0, Math.Max(0, W - HeaderW), RulerH)));
+        // time-snap grid: short ticks when an interval is set (and snapping is on)
+        if (SnapEnabled && TimeSnap > 0 && TimeSnap * pps >= 4)
+        {
+            double lo = X2T(HeaderW), hi = X2T(W);
+            for (double t = Math.Ceiling(lo / TimeSnap) * TimeSnap; t <= hi + 1e-9; t += TimeSnap)
+            {
+                double x = T2X(t); if (x < HeaderW) continue;
+                dc.DrawLine(tickPen, new Point(x, RulerH - 5), new Point(x, RulerH));
+            }
+        }
         double[] steps = { 1.0 / 30, 0.1, 0.5, 1, 2, 5, 10, 30, 60, 300, 600, 1800, 3600, 7200 };
         double step = steps.FirstOrDefault(s => s * pps >= 70, 7200);
         for (double t = Math.Floor(X2T(HeaderW) / step) * step; T2X(t) < W; t += step)
@@ -423,6 +438,15 @@ public partial class TimelineView : FrameworkElement
             dc.DrawText(Txt(label, 11, Brushes.Black, false, rect.Width - 8), new Point(x1 + 5, y + 3));
             dc.DrawText(Txt(label, 11, white, false, rect.Width - 8), new Point(x1 + 4, y + 2));
         }
+        // second counter: clip length in seconds (visible after razor cuts even on short pieces)
+        if (rect.Width > 28 && rect.Height > 18)
+        {
+            string secs = SecLabel(c.Dur);
+            var st = Txt(secs, 10, white, true);
+            double sx = Math.Max(x1 + 3, x2 - st.Width - 5), sy = y + rect.Height - st.Height - 2;
+            dc.DrawText(Txt(secs, 10, Brushes.Black, true), new Point(sx + 1, sy + 1));
+            dc.DrawText(st, new Point(sx, sy));
+        }
         if (c.FadeIn > 0) dc.DrawLine(fadePen, new Point(x1, y + rect.Height), new Point(x1 + c.FadeIn * pps, y));
         if (c.FadeOut > 0) dc.DrawLine(fadePen, new Point(x2 - c.FadeOut * pps, y), new Point(x2, y + rect.Height));
         DrawKeys(dc, c, rect);
@@ -432,6 +456,14 @@ public partial class TimelineView : FrameworkElement
         // hard black edit lines at both ends so every cut is visible, even between two pieces of the same shot
         dc.DrawLine(cutPen, new Point(x1 + 1, y), new Point(x1 + 1, y + rect.Height));
         dc.DrawLine(cutPen, new Point(x2 - 1, y), new Point(x2 - 1, y + rect.Height));
+    }
+
+    /// <summary>Compact seconds label for clip / razor feedback ("3s", "3.5s").</summary>
+    public static string SecLabel(double d)
+    {
+        d = Math.Max(0, d);
+        if (Math.Abs(d - Math.Round(d)) < 0.05) return $"{Math.Round(d):0}s";
+        return $"{d:0.#}s";
     }
 
     // ---------- razor cursor (a blade with a cut line; hotspot on the line) ----------
@@ -596,7 +628,7 @@ public partial class TimelineView : FrameworkElement
         return Ed.Clips.FirstOrDefault(c => c.Track == row && t >= c.Start && t < c.End && Ed.Editable(c));   // (a locked track's clips can't be picked)
     }
 
-    /// <summary>Snaps v (plus any of the offsets) to the playhead, marks and clip edges within 8 px, then to a frame.</summary>
+    /// <summary>Snaps v (plus any of the offsets) to the playhead, marks, clip edges and (when set) the time-snap grid within 8 px, then to a frame.</summary>
     double Snap(double v, ICollection<string>? ignore, params double[] offsets)
     {
         snapAt = null;
@@ -608,6 +640,7 @@ public partial class TimelineView : FrameworkElement
             if (Ed.MarkOut is double mo) pts.Add(mo);
             foreach (var c in Ed.Clips) if (ignore == null || !ignore.Contains(c.Id)) { pts.Add(c.Start); pts.Add(c.End); }
             foreach (var (mt, mk, _) in Ed.AllMarkers()) if (mk != markerDrag) pts.Add(mt);
+            AddTimeSnapPoints(pts, TimeSnap, Math.Max(Ed.End, v + TimeSnap + 1), Ed.Clips.Where(c => ignore == null || !ignore.Contains(c.Id)));
             double bd = 8 / pps;
             foreach (var p in pts) foreach (var off in offsets)
             {
@@ -616,6 +649,15 @@ public partial class TimelineView : FrameworkElement
             }
         }
         return snapAt != null ? best : sampleSnap ? Editor.Sample(best) : Editor.Frame(best);
+    }
+
+    /// <summary>Adds absolute and per-clip time-snap marks (clip start + n × interval) into pts. Used by snapping and tests.</summary>
+    public static void AddTimeSnapPoints(List<double> pts, double interval, double end, IEnumerable<Clip> clips)
+    {
+        if (interval <= 0) return;
+        for (double t = interval; t < end + 1e-9; t += interval) pts.Add(t);
+        foreach (var c in clips)
+            for (double t = c.Start + interval; t < c.End - 1e-6; t += interval) pts.Add(t);
     }
 
     /// <summary>Which clips a razor click at this point would cut (Shift = all tracks, Alt = ignore links).</summary>
@@ -630,16 +672,32 @@ public partial class TimelineView : FrameworkElement
     public void UpdateHover() => UpdateHover(lastMouse);
     void UpdateHover(Point p)
     {
-        HoverT = null; HoverRows.Clear();
+        HoverT = null; HoverRows.Clear(); HoverLens.Clear();
         if (Razor && mode == Mode.None && IsMouseOver && p.X >= HeaderW && p.Y > RulerH)
         {
             var hc = HitClip(p); sampleSnap = hc != null && Ed.SampleEdit(hc);
             double t = Snap(X2T(p.X), null, 0); snapAt = null; sampleSnap = false;
             var targets = RazorTargets(HitClip(p), t);
-            if (targets.Count > 0) { HoverT = t; HoverRows = targets.Select(c => c.Track).Distinct().ToList(); }
+            if (targets.Count > 0)
+            {
+                HoverT = t;
+                HoverRows = targets.Select(c => c.Track).Distinct().ToList();
+                // one length pair per cut row (video + linked audio share a cut time; show the longest piece on that row)
+                foreach (var g in targets.GroupBy(c => c.Track))
+                {
+                    var c = g.OrderByDescending(x => x.Dur).First();
+                    HoverLens.Add((c.Track, t - c.Start, c.End - t));
+                }
+                var top = HoverLens.OrderBy(x => x.Row).First();
+                string msg = $"Razor: {SecLabel(top.Left)} left · {SecLabel(top.Right)} right";
+                if (msg != razorStatus) { razorStatus = msg; Status?.Invoke(msg); }
+            }
+            else razorStatus = null;
         }
+        else razorStatus = null;
         OverlayChanged?.Invoke();
     }
+    string? razorStatus;
 
     // ---------- mouse ----------
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -726,7 +784,7 @@ public partial class TimelineView : FrameworkElement
         }
         if (mode == Mode.None)
         {
-            if (p.X < HeaderW) { Cursor = p.Y >= RulerH && SizeEdgeAt(p) != null ? Cursors.SizeNS : Cursors.Arrow; HoverT = null; HoverRows.Clear(); OverlayChanged?.Invoke(); return; }
+            if (p.X < HeaderW) { Cursor = p.Y >= RulerH && SizeEdgeAt(p) != null ? Cursors.SizeNS : Cursors.Arrow; HoverT = null; HoverRows.Clear(); HoverLens.Clear(); OverlayChanged?.Invoke(); return; }
             MarkerTip(p);
             if (Razor && Cursor != RazorCursor()) Cursor = RazorCursor();
             UpdateHover(p);
@@ -908,7 +966,7 @@ public partial class TimelineView : FrameworkElement
         return true;
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { HoverT = null; HoverRows.Clear(); OverlayChanged?.Invoke(); }
+    protected override void OnMouseLeave(MouseEventArgs e) { HoverT = null; HoverRows.Clear(); HoverLens.Clear(); OverlayChanged?.Invoke(); }
 
     // Right-click: select what's under the cursor and offer Premiere's clip / gap menu
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
@@ -962,7 +1020,14 @@ public partial class TimelineView : FrameworkElement
             menu.Items.Add(new Separator());
             Item("Apply Default Transitions", () => Ed.ApplyDefaultTransitions(true, true), "Shift+D");
             menu.Items.Add(new Separator());
-            if (!nested) Item("Speed/Duration…", () => SpeedRequested?.Invoke(), "Ctrl+R");   // (nested sequences play at 100 %)
+            if (!nested)
+            {
+                Item("Speed/Duration…", () => SpeedRequested?.Invoke(), "Ctrl+R");   // (nested sequences play at 100 %)
+                // quick clip length (keeps speed / In; trims the Out) — handy with Time Snap for N-second pieces
+                var setDur = new MenuItem { Header = "Set Duration" }; menu.Items.Add(setDur);
+                foreach (var s in new[] { 1.0, 2, 3, 5, 10 })
+                    Item($"{s:0.##} s", () => Ed.SetClipDuration(Ed.Clips.Where(Ed.IsSel), s), "", setDur, Math.Abs(c.Dur - s) < 1e-3);
+            }
             if (c.Kind == ClipKind.Video && !nested)
             {
                 // frame holds at the playhead when it is over the clip, else where the menu was opened

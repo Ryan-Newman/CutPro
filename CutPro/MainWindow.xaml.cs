@@ -201,6 +201,26 @@ public partial class MainWindow : Window
     void Lift_Click(object s, RoutedEventArgs e) => ed.LiftExtract(false);
     void Extract_Click(object s, RoutedEventArgs e) => ed.LiftExtract(true);
     void Snap_Changed(object s, RoutedEventArgs e) { if (ready) { Tl.SnapEnabled = SnapChk.IsChecked == true; UpdateStatus(); } }
+    void TimeSnap_Changed(object s, SelectionChangedEventArgs e)
+    {
+        if (!ready || TimeSnapCombo.SelectedItem is not ComboBoxItem it) return;
+        double secs = it.Tag is string ts && double.TryParse(ts, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v
+                    : it.Tag is double d ? d : it.Tag is int i ? i : 0;
+        Tl.TimeSnap = secs;
+        if (!AppSettings.ReadOnly) { S.TimeSnapSeconds = secs; AppSettings.Save(); }
+        Tl.InvalidateVisual(); UpdateStatus();
+    }
+    /// <summary>Selects the Time Snap combo item for the given seconds (nearest known preset).</summary>
+    void SyncTimeSnapCombo(double secs)
+    {
+        foreach (ComboBoxItem it in TimeSnapCombo.Items)
+        {
+            double v = it.Tag is string ts && double.TryParse(ts, NumberStyles.Float, CultureInfo.InvariantCulture, out var p) ? p
+                     : it.Tag is double d ? d : it.Tag is int i ? i : -1;
+            if (Math.Abs(v - secs) < 1e-6) { TimeSnapCombo.SelectedItem = it; return; }
+        }
+        TimeSnapCombo.SelectedIndex = 0;
+    }
     /// <summary>The zoom slider is logarithmic (pixels per second = 2^value: from a whole hour down to single frames).</summary>
     bool zoomSync;
     void Zoom_Changed(object s, RoutedPropertyChangedEventArgs<double> e) { if (ready && !zoomSync) Tl.Pps = Math.Pow(2, e.NewValue); }
