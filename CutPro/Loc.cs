@@ -138,7 +138,8 @@ public static class Loc
         "Update available|Update verfügbar|Actualización disponible|Mise à jour disponible",
         "Open Download Page|Download-Seite öffnen|Abrir página de descarga|Ouvrir la page de téléchargement",
         "Open Installer|Installer öffnen|Abrir instalador|Ouvrir le programme d'installation",
-        "Website|Website|Sitio web|Site web", "License|Lizenz|Licencia|Licence", "Privacy|Datenschutz|Privacidad|Confidentialité",
+        "Website|Website|Sitio web|Site web", "Suggest improvements…|Verbesserungen vorschlagen…|Sugerir mejoras…|Suggérer des améliorations…",
+        "License|Lizenz|Licencia|Licence", "Privacy|Datenschutz|Privacidad|Confidentialité",
         "Third-party Notices|Drittanbieterhinweise|Avisos de terceros|Mentions tierces", "Donate…|Spenden…|Donar…|Faire un don…",
         "Nature Backgrounds…|Natur-Hintergründe…|Fondos de naturaleza…|Arrière-plans nature…",
         // panels (headings and fixed labels)

@@ -383,7 +383,8 @@ public static class SelfTest
               ng.Contains("concat=n=") && ng.Contains("unsharp=") && ng.Contains("lutrgb=r=0:g=0:b=0") && ng.Contains("perspective=") && ngTemps.Any(t => t.Contains("cutpro_tmask_")));
         Check("VHS / glitch look graphs", Looks.Graph(new LookFx { Vhs = 60 }, 720).Contains("geq=lum=") && Looks.Graph(new LookFx { Glitch = 50 }, 720).Contains("rgbashift="));
         Check("product name is V-Edit", AppInfo.Name == "V-Edit");
-        Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license"));
+        Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license")
+              && AppInfo.SuggestUrl.EndsWith("/suggest.html"));
         Check("installed version is a dotted release", UpdateCheck.TryParseVersion(AppInfo.Version, out _));
         Check("release URL is the live site metadata", AppInfo.ReleaseUrl == AppInfo.Website.TrimEnd('/') + "/release.json" && AppInfo.Website == "https://v-edit.app");
         Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));
