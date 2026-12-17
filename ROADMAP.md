@@ -76,7 +76,7 @@ captions/hashtags suggested from speech (Whisper) + scenes (CLIP) + titles + Bib
 | Noise reduction (spatial / temporal) | R P V | done: Effect Controls ▸ Noise reduction (fast hqdn3d / high quality nlmeans / temporal atadenoise), rendered in the background with the stabilizer's machinery so preview and export show the same frames | M |
 | Animated title presets (fly in, typewriter, fade per word), rolling / crawling credits | P R F V C | done: Effect Controls ▸ Text animation — typewriter, fade by letter / word / line, rise and pop by word, in and out separately; roll (credits) and crawl (ticker) over the clip | M |
 | Motion graphics templates, shape layers, arrows, stickers | P F C | done: shape layers on titles (box, ellipse, polygon, star, line, arrow, speech bubble, extra texts, 14 vector stickers) with in / out animations, delays and loops, dragged / resized on the monitor; Titles view ▸ Graphics: 15 built-in templates + Save as Graphic Template… (your own); drawn by the title renderer (preview = export ~50 dB); not Premiere .mogrt files | L |
-| 3D titles, particles, Fusion-style node compositing | R (F) | | L |
+| 3D titles, particles, Fusion-style node compositing | R (F) | partial: Fusion-style **Node Comp** on clips (MediaIn, Solid, BrightnessContrast, Blur, Merge, MediaOut) — Window / Clip ▸ Edit Node Comp…, Effect Controls enable; preview = export via `Looks.ColourGraph`; 3D titles / particles still separate | L |
 | Picture-in-picture / split-screen layout presets | V C F | done: picture in picture (4 corners), side by side, top / bottom, three across, 2 × 2 grid, full frame | S |
 
 ## 4. AI features

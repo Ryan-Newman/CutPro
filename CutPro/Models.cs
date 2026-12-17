@@ -245,6 +245,8 @@ public class Clip
     public LensDistort? Lens { get; set; }
     /// <summary>Look effects: sharpen, glow, grain, VHS, glitch (null = none) — <see cref="CutPro.Looks"/>.</summary>
     public LookFx? Looks { get; set; }
+    /// <summary>Fusion-style node compositor on this clip (null = none) — <see cref="CutPro.NodeComp"/>.</summary>
+    public NodeGraph? Comp { get; set; }
     /// <summary>Drop shadow under the clip's picture (null = none).</summary>
     public DropShadow? Shadow { get; set; }
     /// <summary>Corner pin (null = off): <see cref="CutPro.Pin"/>.</summary>

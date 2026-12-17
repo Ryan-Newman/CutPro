@@ -346,6 +346,7 @@ public partial class MainWindow : Window
         BuildColorInspector(c);
         BuildToonInspector(c);
         BuildLooksInspector(c);
+        BuildNodeCompInspector(c);
         BuildShadowInspector(c);
         if (c.Kind is ClipKind.Video or ClipKind.Image) BuildMaskInspector(c);
         if (c.Kind == ClipKind.Audio || (c.Kind == ClipKind.Video && !c.NoAudio)) { Group("Audio"); PropRow(c, AnimProp.Volume); BuildPitchRow(c); }

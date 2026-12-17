@@ -904,7 +904,7 @@ public static class Exporter
                         chain = new StringBuilder($"[kc{v}]format=gbrp");   // (the colour branch: its alpha must go — the matte is multiplied back once, below)
                     }
                     // drawn look (cartoon / cel / anime: the preview's decoder runs the same graph) and colour (the LUT the preview applies)
-                    if (Looks.ColourGraph(c, oh, v) is { Length: > 0 } cg) chain.Append(",").Append(cg);   // (drawn look + look effects)
+                    if (Looks.ColourGraph(c, oh, v, ow) is { Length: > 0 } cg) chain.Append(",").Append(cg);   // (drawn look + node comp + look effects)
                     // lens distortion, then corner pin: warp the picture (the preview's shader does the same after the colour work); the coverage is
                     // alpha, multiplied in once below with the key's matte (warped the same way) — the colour branch drops its alpha
                     string? pinAlpha = null;

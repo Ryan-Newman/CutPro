@@ -117,6 +117,7 @@ public static class HistoryLabels
         ["KeyframeEditor"] = "Keyframes", ["KeyframeUi"] = "Keyframes", ["ObjectUi"] = "Object Mask", ["PinUi"] = "Corner Pin", ["StabUi"] = "Stabilize",
         ["CaptionsUi"] = "Captions", ["Captioning"] = "Captions", ["EffectsUi"] = "Transition", ["HookStudio"] = "Intro & Hook", ["Reframe"] = "Auto Reframe",
         ["TimelineBands"] = "Volume Band", ["MixerUi"] = "Audio Track Mixer", ["SpeedUi"] = "Speed", ["Lens"] = "Lens Distortion",
+        ["NodeCompUi"] = "Node Comp",
     };
     /// <summary>A known method's name, else the panel's (its source file), else the method name with spaces ("ApplyStyle" → "Apply Style").</summary>
     public static string Of(string member, string file)
