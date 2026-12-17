@@ -9,6 +9,8 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         var a = e.Args;
+        // Core opens Stripe without a WPF reference; wire the failure dialog here.
+        SupportDonate.ShowError ??= msg => Alert.Show(null, msg, "Help", AlertKind.Warning);
         DispatcherUnhandledException += (_, ex) =>
         {   // keep a crash log for bug reports: %LOCALAPPDATA%\CutPro\crash.log
             // (a WPF quirk, not ours: a tooltip outlives the window it came from — a floating panel docked back while the mouse was over it — and

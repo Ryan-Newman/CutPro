@@ -1,0 +1,42 @@
+# Portable Core + Avalonia Desktop on Windows / macOS / Linux.
+# Shipping WPF editor (CutPro) builds on windows-latest only.
+name: Cross-platform
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  portable:
+    name: Core + Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Build Core, Check, Desktop
+        run: |
+          dotnet build CutPro.Core/CutPro.Core.csproj -c Release
+          dotnet build CutPro.Core.Check/CutPro.Core.Check.csproj -c Release
+          dotnet build CutPro.Desktop/CutPro.Desktop.csproj -c Release
+      - name: Core self-test
+        run: dotnet run -c Release --no-build --project CutPro.Core.Check
+
+  wpf:
+    name: WPF CutPro (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Build shipping WPF editor
+        run: dotnet build CutPro/CutPro.csproj -c Release

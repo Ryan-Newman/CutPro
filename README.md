@@ -20,9 +20,11 @@ A Premiere Pro–style video editor for Windows, built with WPF and .NET 9. Prev
 
 ## Requirements
 
-- Windows 10 / 11
+- **Shipping editor:** Windows 10 / 11 (WPF)
 - [.NET 9 SDK](https://dotnet.microsoft.com/download)
 - ffmpeg + ffprobe 7 or newer on the PATH (for example `winget install Gyan.FFmpeg`)
+
+Portable pieces (`CutPro.Core`, Avalonia `CutPro.Desktop` scaffold) also build on macOS and Linux — see [`docs/cross-platform.md`](docs/cross-platform.md). The full timeline / preview / export UI is still Windows-only.
 
 The AI models (MobileSAM, Whisper base, CLIP B/32) are not in the repository. CutPro offers to download them the first time a feature needs one.
 
@@ -32,10 +34,22 @@ The AI models (MobileSAM, Whisper base, CLIP B/32) are not in the repository. Cu
 dotnet run -c Release --project CutPro
 ```
 
+Cross-platform Core self-test (any OS with .NET 9):
+
+```bash
+dotnet run -c Release --project CutPro.Core.Check
+```
+
+Avalonia scaffold shell:
+
+```bash
+dotnet run -c Release --project CutPro.Desktop
+```
+
 Tests (build, self test, export, formats; `-play` adds the playback measurements):
 
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File ./test.ps1 -play
 ```
 
-`Agent.md` describes the architecture, the design rules and every test command; `ROADMAP.md` lists what's planned and `PROGRESS.md` what was done when.
+`Agent.md` describes the architecture, the design rules and every test command; `ROADMAP.md` lists what's planned and `PROGRESS.md` what was done when. Solution: `CutPro.sln`.

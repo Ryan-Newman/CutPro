@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CutPro.Desktop.MainWindow"
+        Width="720" Height="480"
+        MinWidth="520" MinHeight="360"
+        Title="V-Edit"
+        WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="28">
+    <StackPanel Grid.Row="0" Spacing="6">
+      <TextBlock x:Name="Brand" Text="V-Edit" FontSize="36" FontWeight="SemiBold" />
+      <TextBlock Text="Cross-platform shell (Avalonia scaffold)" Opacity="0.75" FontSize="14" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Margin="0,28,0,0" Spacing="12" VerticalAlignment="Top">
+      <TextBlock TextWrapping="Wrap" Opacity="0.9"
+                 Text="The shipping editor remains the Windows WPF app (CutPro.exe). This Desktop project is the Avalonia scaffold so Core and a thin UI can build and run on macOS and Linux while the full editor port continues." />
+      <Border Background="#22FFFFFF" CornerRadius="8" Padding="14">
+        <TextBlock x:Name="Status" TextWrapping="Wrap" FontFamily="Consolas,Menlo,monospace" FontSize="12" />
+      </Border>
+      <TextBlock x:Name="CoreCheck" TextWrapping="Wrap" FontSize="13" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+      <Button Content="Run Core checks" Click="OnCoreCheck" />
+      <Button Content="Open website" Click="OnWebsite" />
+    </StackPanel>
+  </Grid>
+</Window>
