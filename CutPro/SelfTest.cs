@@ -446,6 +446,9 @@ public static class SelfTest
         var glass = ThemeManager.All.First(t => t.Name == "Frosted Glass");
         Check("Frosted Glass is Apple-style light glass over sky", !glass.Dark && glass.P["Surf.Win"] == "img:sky" && glass.Radius >= 20);
         Check("theme animations off by default", !new AppSettings().ThemeEffects);
+        Check("editor themes include Dark and Light",
+              ThemeManager.All.Any(t => t.Name == "Dark Theme" && t.Dark) && ThemeManager.All.Any(t => t.Name == "Light Theme" && !t.Dark));
+        Check("ThemeManager.Default is Dark Theme", ThemeManager.Default == "Dark Theme");
         {
             var lf = new LookFx { Sharpen = 50, Grain = 40, Order = new() { "grain", "sharpen", "glow", "vhs", "glitch" } };
             string lg = Looks.Graph(lf, 720);
