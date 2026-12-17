@@ -28,6 +28,7 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 
 ## Recent (2026-12-17)
 - ✅ OCIO colour management step: config load (built-in ACES YAML or user `.ocio`), working spaces Rec.709 / ACEScct / ACEScg / ACES2065-1, display/view (sRGB / Rec.709 / Display P3), grade LUT export path (`Ocio.cs`, Sequence settings, `--ociotest`)
+- ✅ GPU export titles + soft opacity/fade: Normal-blend titles bake into full-frame GPU cuts (`yuva420p` `hwupload_cuda` + `overlay_cuda` on each underlay's `scale_cuda`, same bake pattern as PiP); soft opacity / fade-in/out on an otherwise plain GPU fill keeps `scale_cuda` and composites with `overlay_cuda`. NVENC stay-on-GPU converts planar graphs with `scale_cuda=format=nv12`. Transitions / grades / keys / 10-bit / HDR still CPU. `--gputest` covers baked titles + soft-alpha. Roadmap item 7 partial ship.
 
 ## Recent (2026-12-15)
 - ✅ Custom theme creator, Nature photo backgrounds, daily Bible verse, first-run tutorial (Do not show again)
