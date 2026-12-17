@@ -470,6 +470,22 @@ public static class SelfTest
             Looks.Move(lf, "grain", 1);
             Check("look Move swaps neighbours", Looks.OrderOf(lf)[0] == "sharpen" && Looks.OrderOf(lf)[1] == "grain");
         }
+        {
+            var fx = new Clip { Kind = ClipKind.Video, Looks = new LookFx { Sharpen = 40 }, Grade = new ColorGrade { Contrast = 20 }, Toon = ToonStyle.Preset(ToonMode.Cel) };
+            Check("video FxOrder default is key→toon→comp→looks→warp→grade", string.Join(",", VideoFx.OrderOf(fx)) == "key,toon,comp,looks,warp,grade" && VideoFx.IsDefault(fx));
+            VideoFx.Move(fx, "grade", -1); // warp ↔ grade
+            VideoFx.Move(fx, "grade", -1); // looks ↔ grade → grade before looks
+            Check("video Fx Move places grade before looks", VideoFx.OrderOf(fx).IndexOf("grade") < VideoFx.OrderOf(fx).IndexOf("looks") && VideoFx.Custom(fx));
+            string cg = Looks.ColourGraph(fx, 720);
+            // colour graph only emits toon/comp/looks (grade is outside ColourGraph on the default path, but OrderOf still orders those three)
+            Check("ColourGraph keeps toon before looks after grade moved past looks in the full stack",
+                  cg.Contains("bilateral=") && cg.Contains("unsharp=") && cg.IndexOf("bilateral=") < cg.IndexOf("unsharp="));
+            string dg = Looks.DecoderGraph(fx, 64, 36);
+            Check("custom stack DecoderGraph bakes grade (lut3d) before look sharpen",
+                  dg.Contains("lut3d=") && dg.Contains("unsharp=") && dg.IndexOf("lut3d=") < dg.IndexOf("unsharp="));
+            fx.FxOrder = null;
+            Check("Reset FxOrder restores default", VideoFx.IsDefault(fx) && !VideoFx.GradeInGraph(fx));
+        }
         var nm = new Clip { Kind = ClipKind.Video, Mask = MaskMode.Reveal };
         Check("a track matte takes no transitions and a pinned clip covers the frame layer",
               !Transitions.Compute(new[] { new Clip { Kind = ClipKind.Video, Start = 0, Dur = 2 }, new Clip { Kind = ClipKind.Video, Start = 2, Dur = 2, Mask = MaskMode.Reveal, TransIn = new Transition() } }).Wins.Any()

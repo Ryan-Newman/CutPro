@@ -28,6 +28,7 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 
 ## Recent (2026-12-17)
 - ✅ macOS / Linux scaffolding (roadmap #14): `CutPro.Core` (`net9.0`) with Loudness, keyframe `Curve` stack, `AppPaths` / `FfmpegLocator`; Avalonia `CutPro.Desktop` shell; `CutPro.Core.Check` + CI matrix (ubuntu/macOS/windows). Shipping editor still Windows WPF. See `docs/cross-platform.md`.
+- ✅ Reorderable video effect stack beyond looks: `Clip.FxOrder` / `VideoFx` (key / toon / Node Comp / looks / warp / grade) with ↑↓ in Effect Controls; default = prior parity order; custom order shared by preview decoder and export; nested `LookFx.Order` unchanged
 - ✅ Publish polish #13: background **UploadQueue** in the Queue panel; chunk retry + resume (YouTube Range, Vimeo tus, Meta rupload); BYO local OAuth path documented (`website/oauth.html`, Accounts Setup guide). No shared hosted OAuth (platforms forbid one client for every install). `--uploadtest` covers retry / resume / queue.
 - ✅ Chroma matte view: Ultra key View → Composite / Matte — Matte solos the keyed clip's alpha as grayscale in the program monitor (white keeps, black is transparent); export unchanged (`ChromaKey.MatteView`, `Keyer.AlphaMatte`)
 - ✅ Hue↔Sat and Luma↔Sat curves in Lumetri ▸ Curves (with RGB); mid-line = no change; baked into the grade LUT (`CurveHueSat` / `CurveLumaSat`, `CurveEditor` channels 4–5); `--extratest` secondary checks
@@ -97,7 +98,8 @@ Space play/pause · J/K/L · ←/→ frame (Shift = 1s) · ↑/↓ prev/next edi
 
 ## Log
 - 2026-12-17: macOS / Linux slice — `CutPro.Core` + Avalonia `CutPro.Desktop` scaffold + `cross-platform.yml` CI; WPF unchanged as shipping editor. Docs: `docs/cross-platform.md`.
-- 2026-12-17: Publish polish #13 — UploadQueue, chunk retry/resume, BYO OAuth docs (`website/oauth.html`); no shared hosted OAuth.
+- 2026-12-17: Reorderable video FX stack — `VideoFx.cs` / `Clip.FxOrder`; Effect Controls → Video effect stack; export + decoder follow `OrderOf`; `--selftest` covers Move + lut3d-before-looks.
+- 2026-12-17: Publish polish #13 — UploadQueue + chunk retry/resume; BYO local OAuth (`website/oauth.html`); no shared hosted OAuth. `--uploadtest`.
 - 2026-12-17: Hue↔Sat / Luma↔Sat curves (polish #12). `ColorGrade.CurveHueSat` / `CurveLumaSat`; grade pipeline after RGB curves (scale = 2·Y); Lumetri Curves toggles + hue/luma strips; ROADMAP + website Upcoming updated; extratest chroma checks.
 - 2026-12-17: Native VST3 hosting — `Vst3Host.cs` (LoadLibrary + factory / IComponent / IAudioProcessor, stereo 48 kHz float, no NuGet); Help ▸ VST3 Plug-ins… attaches Kind=VST3 into clip `AudioFx` (mixer + export). Editor UI / instruments / AU still open.
 - 2026-10-29: Library (replaces Effects). Sonduck-style cinematic pack: 42 video transition engines (Zoom Punch, Shake Cut, Heart/Star iris, Block Glitch, Paint Stroke, Film Burn, Light Leak + the classics) and hundreds of named presets, each able to carry a synthesised WAV whoosh/hit/flash as a normal audio clip (preview = export). File / View ▸ Library…, LIBRARY panel with search and categories. Graphics (Cinematic / HUD / Social) and looks in the same list. Stock / templates browser of ROADMAP.
