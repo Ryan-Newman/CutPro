@@ -27,12 +27,10 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
 ## Recent (2026-12-17)
-<<<<<<< HEAD
+- ✅ Reorderable video effect stack beyond looks: `Clip.FxOrder` / `VideoFx` (key / toon / Node Comp / looks / warp / grade) with ↑↓ in Effect Controls; default = prior parity order; custom order shared by preview decoder and export; nested `LookFx.Order` unchanged
+- ✅ Publish polish #13: background **UploadQueue** in the Queue panel; chunk retry + resume (YouTube Range, Vimeo tus, Meta rupload); BYO local OAuth path documented (`website/oauth.html`, Accounts Setup guide). No shared hosted OAuth (platforms forbid one client for every install). `--uploadtest` covers retry / resume / queue.
 - ✅ Chroma matte view: Ultra key View → Composite / Matte — Matte solos the keyed clip's alpha as grayscale in the program monitor (white keeps, black is transparent); export unchanged (`ChromaKey.MatteView`, `Keyer.AlphaMatte`)
 - ✅ Hue↔Sat and Luma↔Sat curves in Lumetri ▸ Curves (with RGB); mid-line = no change; baked into the grade LUT (`CurveHueSat` / `CurveLumaSat`, `CurveEditor` channels 4–5); `--extratest` secondary checks
-=======
-- ✅ Publish polish #13: background **UploadQueue** in the Queue panel; chunk retry + resume (YouTube Range, Vimeo tus, Meta rupload); BYO local OAuth path documented (`website/oauth.html`, Accounts Setup guide). No shared hosted OAuth (platforms forbid one client for every install). `--uploadtest` covers retry / resume / queue.
->>>>>>> ede8c67 (Publish: upload queue, retry/resume, BYO OAuth guide)
 - ✅ OCIO colour management step: config load (built-in ACES YAML or user `.ocio`), working spaces Rec.709 / ACEScct / ACEScg / ACES2065-1, display/view (sRGB / Rec.709 / Display P3), grade LUT export path (`Ocio.cs`, Sequence settings, `--ociotest`)
 - ✅ Native VST3 in-process hosting (`Vst3Host`): Help ▸ VST3 Plug-ins… attaches stereo inserts to clip Audio FX (mixer + export); no NuGet bridge; editor UI / instruments still out
 - ✅ GPU export titles + soft opacity/fade: Normal-blend titles bake into full-frame GPU cuts (`yuva420p` `hwupload_cuda` + `overlay_cuda` on each underlay's `scale_cuda`, same bake pattern as PiP); soft opacity / fade-in/out on an otherwise plain GPU fill keeps `scale_cuda` and composites with `overlay_cuda`. NVENC stay-on-GPU converts planar graphs with `scale_cuda=format=nv12`. Transitions / grades / keys / 10-bit / HDR still CPU. `--gputest` covers baked titles + soft-alpha. Roadmap item 7 partial ship.
@@ -98,6 +96,8 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 Space play/pause · J/K/L · ←/→ frame (Shift = 1s) · ↑/↓ prev/next edit · V select · C razor · S snap on/off · Ctrl+K add edit (Shift = all tracks) · Q/W ripple trim to playhead · Ctrl+Shift+,/. trim In/Out 1 frame (Ctrl+Alt+Shift = 5) · Del delete · Shift+Del ripple delete · Ctrl+L link/unlink · Ctrl+A select all · Esc deselect · I/O/X marks · ; lift · ' extract · Ctrl+Z/Y undo/redo · Ctrl+I import · Ctrl+S save · Ctrl+O open · Ctrl+E export · Home/End
 
 ## Log
+- 2026-12-17: Publish polish #13 — UploadQueue + chunk retry/resume; BYO local OAuth (`website/oauth.html`); no shared hosted OAuth. `--uploadtest`.
+- 2026-12-17: Reorderable video FX stack — `VideoFx.cs` / `Clip.FxOrder`; Effect Controls → Video effect stack; export + decoder follow `OrderOf`; `--selftest` covers Move + lut3d-before-looks.
 - 2026-12-17: Hue↔Sat / Luma↔Sat curves (polish #12). `ColorGrade.CurveHueSat` / `CurveLumaSat`; grade pipeline after RGB curves (scale = 2·Y); Lumetri Curves toggles + hue/luma strips; ROADMAP + website Upcoming updated; extratest chroma checks.
 - 2026-12-17: Native VST3 hosting — `Vst3Host.cs` (LoadLibrary + factory / IComponent / IAudioProcessor, stereo 48 kHz float, no NuGet); Help ▸ VST3 Plug-ins… attaches Kind=VST3 into clip `AudioFx` (mixer + export). Editor UI / instruments / AU still open.
 - 2026-10-29: Library (replaces Effects). Sonduck-style cinematic pack: 42 video transition engines (Zoom Punch, Shake Cut, Heart/Star iris, Block Glitch, Paint Stroke, Film Burn, Light Leak + the classics) and hundreds of named presets, each able to carry a synthesised WAV whoosh/hit/flash as a normal audio clip (preview = export). File / View ▸ Library…, LIBRARY panel with search and categories. Graphics (Cinematic / HUD / Social) and looks in the same list. Stock / templates browser of ROADMAP.
