@@ -26,6 +26,9 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ## Status legend
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
+## Recent (2026-12-17)
+- ✅ GPU export titles + soft opacity/fade: Normal-blend titles bake into full-frame GPU cuts (`yuva420p` `hwupload_cuda` + `overlay_cuda` on each underlay's `scale_cuda`, same bake pattern as PiP); soft opacity / fade-in/out on an otherwise plain GPU fill keeps `scale_cuda` and composites with `overlay_cuda`. NVENC stay-on-GPU converts planar graphs with `scale_cuda=format=nv12`. Transitions / grades / keys / 10-bit / HDR still CPU. `--gputest` covers baked titles + soft-alpha. Roadmap item 7 partial ship.
+
 ## Recent (2026-12-15)
 - ✅ Custom theme creator, Nature photo backgrounds, daily Bible verse, first-run tutorial (Do not show again)
 - ✅ Library: multi-layer packs, swappable SFX, new transition engines; curated title fonts

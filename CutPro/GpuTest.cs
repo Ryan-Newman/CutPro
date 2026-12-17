@@ -8,11 +8,9 @@ namespace CutPro;
 
 /// <summary>
 /// --gputest: GPU scaling and compositing in the export (NVIDIA). Big files that the export shrinks are decoded and scaled on the GPU;
-/// full-frame 8-bit SDR cuts stay there and overlay_cuda, and picture-in-picture is baked into those cuts (titles / effects / transitions
-/// download and finish on the CPU). Checks: calibration finds it (not for a rotated file or one the GPU can't decode), the graph uses it
-/// for exactly the clips it should, the picture = the CPU path's (ProRes 4444 masters) for plain, scaled, graded / cropped, dissolving and
-/// HDR clips, overlay_cuda for a 4:2:0 cuts + PiP timeline, preview vs export no worse than the CPU path's, the fallback when the GPU chain
-/// fails, the speed-up. A PC without a CUDA decoder skips it (and passes).
+/// full-frame 8-bit SDR cuts stay there and overlay_cuda; picture-in-picture and Normal-blend titles are baked into those cuts (yuva420p
+/// overlay_cuda). Heavy effects / transitions / 10-bit / HDR still download and finish on the CPU. Checks: calibration, the graph, GPU =
+/// CPU (ProRes 4444), overlay_cuda cuts + PiP + titles, preview no worse, fallback, speed-up. A PC without a CUDA decoder skips it (and passes).
 /// </summary>
 public static class GpuTest
 {
@@ -206,15 +204,36 @@ public static class GpuTest
                 }
                 Check(worst >= 28, $"overlay_cuda = the CPU path's, worst {worst:0.0} dB (CUDA bicubic ≠ swscale): " + string.Join("; ", lines));
             }
-            // a title on top downloads the GPU composite and finishes on the CPU
+            // a Normal-blend title over GPU fills is baked with yuva420p overlay_cuda (no CPU title overlay / no download of the composite for the title)
             eo.Clips.Add(new Clip { Kind = ClipKind.Text, Track = Tracks.V(3), Start = 0.2, Dur = 3, Text = "GPU", Style = new TextStyle { Size = 80 } });
             Exporter.GpuScale = true;
             var hyTitles = TitleVisual.PrepareExport(eo, Path.Combine(dir, "t_hy"));
             var (_, hyScript, ht) = Exporter.Build(eo, Path.Combine(dir, "hy.mov"), hyTitles, null, oc);
             foreach (var t in ht) try { File.Delete(t); } catch { }
             int hyOv = System.Text.RegularExpressions.Regex.Matches(hyScript, "overlay_cuda=").Count;
-            Check(hyOv >= 2 && hyScript.Contains("hwdownload"),
-                  $"a title over GPU-composited clips: {hyOv} overlay_cuda then a download into the CPU title overlay");
+            bool titleGpu = hyScript.Contains("yuva420p") && hyScript.Contains("hwupload_cuda") && hyOv >= 3
+                            && !System.Text.RegularExpressions.Regex.IsMatch(hyScript, @"\[t\d+\]");   // CPU title labels are [tN]
+            Check(titleGpu,
+                  $"a title over GPU-composited clips: baked with yuva420p overlay_cuda ({hyOv} overlays), not a CPU title overlay");
+            var fHyG = Path.Combine(dir, "out_hy_gpu.mov"); var fHyC = Path.Combine(dir, "out_hy_cpu.mov");
+            var (ehg, thg) = await Export(eo, fHyG, oc, Path.Combine(dir, "t_hyg"), true);
+            var (ehc, thc) = await Export(eo, fHyC, oc, Path.Combine(dir, "t_hyc"), false);
+            if (ehg == null && ehc == null)
+            {
+                double worst = 99;
+                foreach (var t in new[] { 0.5, 1.5, 2.5 })
+                    worst = Math.Min(worst, Psnr(Frame(fHyG, t, W, H), Frame(fHyC, t, W, H)));
+                Check(worst >= 28, $"GPU-baked title = CPU path, worst {worst:0.0} dB ({thg:0.0} s vs {thc:0.0} s)");
+            }
+            else Check(false, $"GPU-baked title export" + ((ehg ?? ehc) is { } he ? ": " + he : ""));
+            // soft opacity on a plain GPU fill: scale_cuda then alpha + overlay_cuda
+            var es = new Editor(); es.Media.Add(m8);
+            es.Clips.Add(new Clip { MediaId = m8.Id, Kind = ClipKind.Video, Track = Tracks.V1, Start = 0, In = 0.5, Dur = 2, NoAudio = true, Opacity = 70, FadeIn = 0.4 });
+            Exporter.GpuScale = true;
+            var (_, softScript, softT) = Exporter.Build(es, Path.Combine(dir, "soft.mov"), null, null, oc);
+            foreach (var t in softT) try { File.Delete(t); } catch { }
+            Check(softScript.Contains("overlay_cuda=") && softScript.Contains("yuva420p") && softScript.Contains("fade=t=in"),
+                  "opacity + fade on a GPU fill: scale_cuda, yuva420p alpha, overlay_cuda");
         }
 
         // ---------- the fallback ----------
