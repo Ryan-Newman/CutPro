@@ -52,3 +52,13 @@ Fonts and website assets
 ------------------------
 Marketing site may load Google Fonts (Figtree, Syne) under their respective
 licenses. App UI uses system fonts unless otherwise noted.
+
+VST3 hosting
+------------
+VEdiT hosts third-party VST3 modules in-process via the Steinberg VST 3 module
+architecture (LoadLibrary + IPluginFactory / IComponent / IAudioProcessor).
+Interface identifiers and struct layouts follow the MIT-licensed Steinberg VST 3
+SDK headers (pluginterfaces). VST is a trademark of Steinberg Media Technologies
+GmbH. Plug-ins themselves remain under their vendors’ licenses; VEdiT does not
+redistribute plug-in binaries.
+https://github.com/steinbergmedia/vst3_pluginterfaces

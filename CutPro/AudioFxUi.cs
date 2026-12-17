@@ -71,7 +71,8 @@ public partial class MainWindow
     {
         var cb = new ComboBox { Width = 150, ToolTip = "Add an effect to the end of the chain", Margin = new Thickness(0, 0, 0, 4) };
         cb.Items.Add(new ComboBoxItem { Content = "Add effect…", IsEnabled = false });
-        foreach (var k in AudioDsp.Kinds) cb.Items.Add(new ComboBoxItem { Content = k.Name, Tag = k.Kind, ToolTip = k.Help });
+        foreach (var k in AudioDsp.Kinds.Where(k => k.Kind != "VST3"))
+            cb.Items.Add(new ComboBoxItem { Content = k.Name, Tag = k.Kind, ToolTip = k.Help });
         cb.SelectedIndex = 0;
         cb.SelectionChanged += (_, _) => { if (cb.SelectedItem is ComboBoxItem { Tag: string kind }) add(kind); };
         return cb;
@@ -85,19 +86,30 @@ public partial class MainWindow
         {
             var e = list[i]; int idx = i;
             var info = AudioDsp.Info(e.Kind);
+            string label = e.Kind == "VST3" ? (e.Str("name") is { Length: > 0 } n ? $"VST3 — {n}" : "VST3 plug-in") : info.Name;
+            string tip = e.Kind == "VST3" ? (e.Str("path") ?? info.Help) : info.Help;
             var head = new DockPanel { Margin = new Thickness(0, 8, 0, 2) };
-            Button Tiny(string glyph, string tip, Action a)
+            Button Tiny(string glyph, string tipText, Action a)
             {
-                var b = new Button { Content = glyph, Style = (Style)FindResource("Icon"), Width = 24, Height = 22, FontSize = 10, ToolTip = tip };
+                var b = new Button { Content = glyph, Style = (Style)FindResource("Icon"), Width = 24, Height = 22, FontSize = 10, ToolTip = tipText };
                 b.Click += (_, _) => a(); DockPanel.SetDock(b, Dock.Right); head.Children.Add(b); return b;
             }
             Tiny("", "Remove", () => { edit(() => setList(list.Where(x => !ReferenceEquals(x, e)).ToList() is { Count: > 0 } l ? l : null)); BuildInspector(); });
             if (idx > 0) Tiny("", "Move up (earlier in the chain)", () => { edit(() => { var l = list.ToList(); l.RemoveAt(idx); l.Insert(idx - 1, e); setList(l); }); BuildInspector(); });
             if (idx < list.Count - 1) Tiny("", "Move down (later in the chain)", () => { edit(() => { var l = list.ToList(); l.RemoveAt(idx); l.Insert(idx + 1, e); setList(l); }); BuildInspector(); });
-            var on = new CheckBox { Content = info.Name, IsChecked = e.On, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, ToolTip = info.Help };
+            var on = new CheckBox { Content = label, IsChecked = e.On, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, ToolTip = tip };
             on.Click += (_, _) => edit(() => e.On = on.IsChecked == true);
             head.Children.Add(on);
             body.Children.Add(head);
+            if (e.Kind == "VST3")
+            {
+                body.Children.Add(new TextBlock
+                {
+                    Text = "Runs in-process at 48 kHz stereo (default plug-in settings). Open Help ▸ VST3 Plug-ins… to attach another. Editor UI not hosted yet.",
+                    TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 2, 0, 4),
+                });
+                continue;
+            }
             foreach (var p in info.Ps)
             {
                 string key = p.Key;

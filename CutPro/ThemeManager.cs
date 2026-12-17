@@ -348,7 +348,7 @@ public class AppSettings
     public int ColorSpace { get; set; }
     /// <summary>Right side bar shows two panels side by side instead of tabs.</summary>
     public bool SplitRight { get; set; }
-    /// <summary>Clip id → VST3 bundle path (placeholder until native hosting).</summary>
+    /// <summary>Clip id → last attached VST3 bundle path (diagnostics / older builds; live FX live on <see cref="Clip.AudioFx"/>).</summary>
     public Dictionary<string, string>? VstPlaceholders { get; set; }
     /// <summary>Timeline time-snap interval in seconds (0 = off). When Snap is on, edits also magnet to this grid and to clip-start + n × interval.</summary>
     public double TimeSnapSeconds { get; set; }
