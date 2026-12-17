@@ -203,6 +203,26 @@ public partial class MainWindow
             heads = FindVisualChildren<TextBlock>(RootGrid).Select(t => t.Text).ToHashSet();
             Check((string)fileBtn.Content == "File" && heads.Contains("PROJECT") && !heads.Contains("PROJEKT") && StatusSnapText.Text.StartsWith("Snap"), $"back to English everywhere (status bar: {StatusSnapText.Text})");
 
+            // ---------- title-bar color theme dropdown ----------
+            Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(ThemeDrop),
+                  "title-bar ThemeDrop is hit-test visible in chrome (else WindowChrome eats clicks)");
+            Check(ThemeDrop.Items.Count == ThemeManager.All.Length && ThemeDrop.Items.OfType<string>().Count() == ThemeManager.All.Length,
+                  $"ThemeDrop lists every editor theme ({ThemeDrop.Items.Count} of {ThemeManager.All.Length})");
+            {
+                string original = ThemeManager.Current.Name;
+                string other = ThemeManager.All.First(t => t.Name != original).Name;
+                ThemeDrop.SelectedItem = other; await Settle(200);
+                Check(ThemeManager.Current.Name == other && Equals(ThemeDrop.SelectedItem, other) && StatusThemeText.Text == other,
+                      $"ThemeDrop selects {other} and applies it (was {original})");
+                ThemeDrop.SelectedItem = original == "Light Theme" ? "Dark Theme" : "Light Theme"; await Settle(200);
+                string flipped = (string)ThemeDrop.SelectedItem!;
+                Check(ThemeManager.Current.Name == flipped && S.Theme == flipped,
+                      $"ThemeDrop applies Light/Dark ({flipped}) and persists AppSettings.Theme");
+                SetEditorTheme(original, animate: false); await Settle(100);
+                Check(ThemeManager.Current.Name == original && Equals(ThemeDrop.SelectedItem, original),
+                      "ThemeDrop syncs back after SetEditorTheme restore");
+            }
+
             // ---------- interface size, accessibility ----------
             SetUiScale(1.3); await Settle();
             Check(RootGrid.LayoutTransform is ScaleTransform { ScaleX: 1.3 }, "interface size 130 %: the window's layout is scaled");

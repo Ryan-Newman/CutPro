@@ -353,6 +353,8 @@
         <Setter Property="MinHeight" Value="24"/>
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+        <!-- title-bar ThemeDrop (and any chrome ComboBox) must receive clicks under WindowChrome -->
+        <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">

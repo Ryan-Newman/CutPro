@@ -58,7 +58,8 @@
             </Button>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
                 <ComboBox x:Name="ThemeDrop" Width="148" Height="24" Margin="0,6,10,6" VerticalAlignment="Center"
-                          ToolTip="Editor color theme" SelectionChanged="ThemeDrop_Changed"/>
+                          ToolTip="Editor color theme" SelectionChanged="ThemeDrop_Changed"
+                          WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <Button x:Name="MinistryBtn" Style="{StaticResource Flat}" Width="28" Height="28" Margin="0,4,10,4" Padding="2"
                         Click="Ministry_Click" ToolTip="All Glory To God Ministries — AllGloryToGodMinistries.org"
                         WindowChrome.IsHitTestVisibleInChrome="True">
