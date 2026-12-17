@@ -11,3 +11,6 @@ obj/
 *.cutpro.bak
 out.mp4*
 TestResults/
+
+# local publish / installer output
+artifacts/

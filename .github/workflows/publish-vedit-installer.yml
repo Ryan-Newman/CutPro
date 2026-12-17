@@ -1,0 +1,182 @@
+# Build the Windows V-Edit installer, upload it to Azure Blob Storage, and
+# update website/release.json so https://v-edit.app points at the new file.
+#
+# Secrets (GitHub → Settings → Secrets and variables → Actions):
+#   AZURE_STORAGE_RELEASES_SAS
+#     Container SAS for storage account veditweb, container releases.
+#     Permissions: Create, Write, Add. HTTPS only. Do not use the account key.
+#   AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910
+#     Already used by the site deploy workflow. Needed here because a commit
+#     pushed with GITHUB_TOKEN does not start that workflow.
+#
+# Manual run: Actions → Publish V-Edit installer → Run workflow.
+
+name: Publish V-Edit installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Installer version (matches V-Edit-Setup-<version>.exe)
+        required: true
+        type: string
+      dry_run:
+        description: Build and hash only. Skip Azure upload, site deploy, and git commit.
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-vedit-installer
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish installer
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Require main for a real publish
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        shell: pwsh
+        run: |
+          Write-Error "A real publish must run from main. Use dry_run on other branches."
+          exit 1
+
+      - name: Require Azure SAS secret
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        env:
+          AZURE_STORAGE_RELEASES_SAS: ${{ secrets.AZURE_STORAGE_RELEASES_SAS }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:AZURE_STORAGE_RELEASES_SAS)) {
+            Write-Error "Missing GitHub Actions secret AZURE_STORAGE_RELEASES_SAS. Add a container SAS for veditweb/releases with Create, Write, and Add."
+            exit 1
+          }
+
+      - name: Require site deploy token
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        env:
+          SWA_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SWA_TOKEN)) {
+            Write-Error "Missing GitHub Actions secret AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 (already used by the site deploy workflow)."
+            exit 1
+          }
+
+      - name: Validate version
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if ($version -notmatch '^\d+\.\d+\.\d+([.-][0-9A-Za-z.]+)?$') {
+            Write-Error "Version must look like 1.0.1 (got '$version')."
+            exit 1
+          }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Set up .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        id: build
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/build-installer.ps1 -Version $env:VERSION
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: V-Edit-Setup-${{ inputs.version }}
+          path: artifacts/installer/V-Edit-Setup-${{ inputs.version }}.exe
+          if-no-files-found: error
+
+      - name: Upload installer to Azure releases container
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        env:
+          AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_RELEASES_SAS }}
+        run: |
+          $sas = $env:AZURE_STORAGE_SAS_TOKEN.Trim()
+          if ($sas.StartsWith("?")) { $sas = $sas.Substring(1) }
+          $env:AZURE_STORAGE_SAS_TOKEN = $sas
+          $blob = "V-Edit-Setup-$($env:VERSION).exe"
+          $file = "artifacts/installer/$blob"
+          az storage blob upload `
+            --account-name veditweb `
+            --container-name releases `
+            --name $blob `
+            --file $file `
+            --sas-token $env:AZURE_STORAGE_SAS_TOKEN `
+            --overwrite `
+            --content-type "application/x-msdownload" `
+            --content-disposition "attachment; filename=`"$blob`"" `
+            --only-show-errors
+          if ($LASTEXITCODE -ne 0) { throw "Azure blob upload failed." }
+
+      - name: Verify public installer download
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        run: |
+          $blob = "V-Edit-Setup-$($env:VERSION).exe"
+          $url = "https://veditweb.blob.core.windows.net/releases/$blob"
+          $dest = Join-Path $env:RUNNER_TEMP $blob
+          Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+          $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item $dest).Length
+          $expectedHash = "${{ steps.build.outputs.sha256 }}"
+          $expectedSize = [long]"${{ steps.build.outputs.size_bytes }}"
+          if ($hash -ne $expectedHash) {
+            throw "Public download SHA-256 $hash does not match built installer $expectedHash."
+          }
+          if ($size -ne $expectedSize) {
+            throw "Public download size $size does not match built installer $expectedSize."
+          }
+          Write-Host "Verified $url"
+
+      - name: Update website/release.json
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        run: |
+          $url = "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-$($env:VERSION).exe"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./publish/update-release-json.ps1 `
+            -Version $env:VERSION `
+            -InstallerUrl $url `
+            -Sha256 "${{ steps.build.outputs.sha256 }}" `
+            -SizeBytes "${{ steps.build.outputs.size_bytes }}"
+
+      - name: Commit release.json
+        if: ${{ !inputs.dry_run }}
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add website/release.json
+          if (git diff --cached --quiet) {
+            Write-Host "release.json already matches this installer."
+          } else {
+            git commit -m "Point the site at V-Edit $($env:VERSION)."
+            git push origin HEAD:main
+          }
+
+      - name: Deploy website
+        if: ${{ !inputs.dry_run }}
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: "website"
+          api_location: ""
+          output_location: ""
+          skip_app_build: true
