@@ -312,6 +312,47 @@ public partial class MainWindow
                                           TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 4, 0, 0) });
     }
 
+    /// <summary>Clip-level video stack: key / toon / comp / looks / warp / grade (beyond nested look FX order).</summary>
+    void BuildVideoFxStackInspector(Clip c)
+    {
+        if (c.Kind is not (ClipKind.Video or ClipKind.Image)) return;
+        var body = Section("Video effect stack", open: VideoFx.Custom(c) || VideoFx.Stages.Any(s => VideoFx.Active(c, s)));
+        var targets = GradeTargets(c);
+        body.Children.Add(new TextBlock
+        {
+            Text = "Order (top first). Ultra key, drawn look, Node Comp, look effects, warp and Lumetri follow this list in preview and export. Nested look FX (sharpen / glow / …) still have their own order below.",
+            TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 2, 0, 4)
+        });
+        var order = VideoFx.OrderOf(c);
+        for (int i = 0; i < order.Count; i++)
+        {
+            string name = order[i]; int idx = i;
+            string label = VideoFx.Labels.FirstOrDefault(x => x.id == name).label ?? name;
+            bool on = VideoFx.Active(c, name);
+            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1) };
+            var up = new Button { Content = "↑", Width = 26, Padding = new Thickness(0), Margin = new Thickness(2, 0, 0, 0), IsEnabled = idx > 0, ToolTip = "Move up (earlier in the chain)" };
+            var down = new Button { Content = "↓", Width = 26, Padding = new Thickness(0), IsEnabled = idx < order.Count - 1, ToolTip = "Move down (later in the chain)" };
+            up.Click += (_, _) => { ed.Edit(() => { foreach (var x in targets) VideoFx.Move(x, name, -1); }, "Effect stack order"); BuildInspector(); };
+            down.Click += (_, _) => { ed.Edit(() => { foreach (var x in targets) VideoFx.Move(x, name, 1); }, "Effect stack order"); BuildInspector(); };
+            DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right);
+            row.Children.Add(down); row.Children.Add(up);
+            row.Children.Add(new TextBlock
+            {
+                Text = on ? label : label + " (off)",
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = on ? 1 : 0.55
+            });
+            body.Children.Add(row);
+        }
+        if (VideoFx.Custom(c))
+        {
+            var reset = new Button { Content = "Reset to default order", Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 2, 8, 2),
+                                     ToolTip = "key → drawn look → Node Comp → look effects → warp → Lumetri" };
+            reset.Click += (_, _) => { ed.Edit(() => { foreach (var x in targets) x.FxOrder = null; }, "Effect stack order"); BuildInspector(); };
+            body.Children.Add(reset);
+        }
+    }
+
     /// <summary>Look effects: sharpen, glow, film grain (run in the decoder like the drawn looks: applied once a slider rests).</summary>
     void BuildLooksInspector(Clip c)
     {
@@ -333,7 +374,7 @@ public partial class MainWindow
         Slider("VHS", 0, 100, 1, l.Vhs, v => Later(x => x.Vhs = v), body);
         Slider("Glitch", 0, 100, 1, l.Glitch, v => Later(x => x.Glitch = v), body);
         var order = Looks.OrderOf(l);
-        body.Children.Add(new TextBlock { Text = "Order (top first)", FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 8, 0, 2) });
+        body.Children.Add(new TextBlock { Text = "Look FX order (top first)", FontSize = 11, Foreground = Dim, Margin = new Thickness(0, 8, 0, 2) });
         for (int i = 0; i < order.Count; i++)
         {
             string name = order[i]; int idx = i;

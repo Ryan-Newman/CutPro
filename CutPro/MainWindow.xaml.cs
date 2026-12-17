@@ -338,6 +338,7 @@ public partial class MainWindow : Window
             Group("Opacity"); PropRow(c, AnimProp.Opacity); BuildBlendRow(c); BuildMatteRow(c);
             Group("Gaussian blur"); PropRow(c, AnimProp.Blur);
         }
+        BuildVideoFxStackInspector(c);
         BuildKeyInspector(c);
         BuildCropInspector(c);
         BuildPinInspector(c);

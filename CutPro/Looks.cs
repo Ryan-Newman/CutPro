@@ -111,32 +111,20 @@ public static class Looks
         return string.Join(",", g);
     }
 
-    /// <summary>The picture-changing graph of a clip after its key: drawn look, node comp, then look effects ("" = none).</summary>
-    public static string ColourGraph(Clip c, int height, string tag = "", int width = 0)
-    {
-        var parts = new List<string>();
-        if (Toon.Active(c.Toon)) parts.Add(Toon.Graph(c.Toon!, height, tag));
-        if (NodeComp.Active(c.Comp)) parts.Add(NodeComp.Graph(c.Comp!, width > 0 ? width : Editor.OutW, height, tag));
-        if (Active(c.Looks)) parts.Add(Graph(c.Looks!, height, tag));
-        return string.Join(",", parts);
-    }
+    /// <summary>The picture-changing graph of a clip after its key: drawn look, node comp, look effects in <see cref="VideoFx.OrderOf"/> ("" = none).</summary>
+    public static string ColourGraph(Clip c, int height, string tag = "", int width = 0) => VideoFx.ColourGraph(c, height, tag, width);
 
     /// <summary>The clip's picture needs its decoder to run a graph (key, drawn look, node comp, look effects; pin: the corner pin too — the preview
-    /// warps it with a shader unless <see cref="Warp.InDecoder"/>).</summary>
-    public static bool InDecoder(Clip c, bool pin = true) => Keyer.Active(c.Key) || Toon.Active(c.Toon) || NodeComp.Active(c.Comp) || Active(c.Looks) || pin && Warp.Active(c);
+    /// warps it with a shader unless <see cref="Warp.InDecoder"/> / a custom <see cref="VideoFx"/> stack).</summary>
+    public static bool InDecoder(Clip c, bool pin = true) =>
+        Keyer.Active(c.Key) || Toon.Active(c.Toon) || NodeComp.Active(c.Comp) || Active(c.Looks) || VideoFx.GradeInGraph(c)
+        || pin && Warp.InDecoder(c);
 
-    /// <summary>The preview decoder's whole graph for a clip at w×h: key, colour work (matte carried around it), then the corner pin.
+    /// <summary>The preview decoder's whole graph for a clip at w×h — stages in <see cref="VideoFx.OrderOf"/>.
     /// srcAlpha: the picture has alpha of its own (a nested sequence) — carried around the key and colour work and multiplied with the key's
     /// matte, as the export does.</summary>
-    public static string DecoderGraph(Clip c, int w, int h, bool srcAlpha = false, bool pin = true)
-    {
-        var g = Keyer.DecoderGraph(c.Key, ColourGraph(c, h, "", w), w, h);
-        if (srcAlpha && g != "")
-            g = Keyer.Active(c.Key)
-                ? $"split[sa][sb];[sa]alphaextract[sx];[sb]format=gbrp,{g},split[sk][sl];[sl]alphaextract[sy];[sy][sx]blend=all_mode=multiply[sz];[sk][sz]alphamerge,format=rgba"
-                : $"split[sa][sb];[sa]alphaextract[sx];[sb]format=gbrp,{g}[st];[st][sx]alphamerge,format=rgba";
-        return pin && Warp.Active(c) ? (g == "" ? "" : g + ",") + Warp.Graph(c, w, h, "", null) : g;     // (base values: a track matte's or the no-shader fallback)
-    }
+    public static string DecoderGraph(Clip c, int w, int h, bool srcAlpha = false, bool pin = true) =>
+        VideoFx.DecoderGraph(c, w, h, srcAlpha, pin);
 
     /// <summary>Shadow offset in logical px (x right, y down).</summary>
     public static (double dx, double dy) Offset(DropShadow s)

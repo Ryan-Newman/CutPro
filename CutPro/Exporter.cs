@@ -223,7 +223,7 @@ public static class Exporter
         bool subOut = outFmt != null && (outFmt.Contains("420") || outFmt.Contains("422") || outFmt is "nv12" or "p010le");
         // same-size clips: the chroma upsampled the way the preview's decoder does it — a plain clip goes to BGR with repeated chroma (swscale's
         // unscaled converter), one whose decoder runs a graph (key, looks, warp) through its bilinear scale, a picture through Windows' decoder
-        string Chroma(Clip c) => c.Kind == ClipKind.Image || Looks.InDecoder(c, Warp.InDecoder(c)) ? "bilinear" : "neighbor";
+        string Chroma(Clip c) => c.Kind == ClipKind.Image || Looks.InDecoder(c, VideoFx.WarpInDecoder(c)) ? "bilinear" : "neighbor";
         output = Path.GetFullPath(o.OutputPath(output));  // ffmpeg runs in the temp folder (an image sequence: its frame number pattern)
         double total = ed.End;
         var args = new List<string> { "-y", "-hide_banner", "-progress", "pipe:1", "-nostats" };
@@ -892,41 +892,45 @@ public static class Exporter
                         keyAlpha = $"na{v}"; framed = true;
                         chain = new StringBuilder($"[nc{v}]format=gbrp");
                     }
-                    // chroma key (the preview's decoder runs the same graph): the matte is taken off here and multiplied back after the colour
-                    // work below, which sees the keyed clip's colours just as the preview's does
-                    if (Keyer.Active(c.Key))
-                    {
-                        sb.AppendLine(chain + $"{(framed ? "" : $",fps={fps}")},{Keyer.Graph(c.Key!, ow, oh)},split[kc{v}][ks{v}]");
-                        sb.AppendLine($"[ks{v}]alphaextract[ka{v}]");
-                        if (keyAlpha != null) { sb.AppendLine($"[ka{v}][{keyAlpha}]blend=all_mode=multiply:shortest=1[kn{v}]"); keyAlpha = $"kn{v}"; }
-                        else keyAlpha = $"ka{v}";
-                        framed = true;
-                        chain = new StringBuilder($"[kc{v}]format=gbrp");   // (the colour branch: its alpha must go — the matte is multiplied back once, below)
-                    }
-                    // drawn look (cartoon / cel / anime: the preview's decoder runs the same graph) and colour (the LUT the preview applies)
-                    if (Looks.ColourGraph(c, oh, v, ow) is { Length: > 0 } cg) chain.Append(",").Append(cg);   // (drawn look + node comp + look effects)
-                    // lens distortion, then corner pin: warp the picture (the preview's shader does the same after the colour work); the coverage is
-                    // alpha, multiplied in once below with the key's matte (warped the same way) — the colour branch drops its alpha
+                    // video effect stack (VideoFx.OrderOf): key / toon / comp / looks / warp / grade — same order as the preview decoder
                     string? pinAlpha = null;
-                    if (Warp.Active(c))
+                    int fxStep = 0;
+                    foreach (var stage in VideoFx.OrderOf(c))
                     {
-                        if (!framed) { chain.Append($",fps={fps}"); framed = true; }
-                        if (keyAlpha != null)
-                        {   // the key's matte rides along as the picture's alpha: warped with it, it comes out multiplied by the coverage
-                            sb.AppendLine(chain + $",format=gbrap[wk{v}]");
-                            chain = new StringBuilder($"[wk{v}][{keyAlpha}]alphamerge");
-                            keyAlpha = null;
+                        if (!VideoFx.Active(c, stage)) continue;
+                        string tag = $"{v}{fxStep++}";
+                        if (stage == "key")
+                        {
+                            sb.AppendLine(chain + $"{(framed ? "" : $",fps={fps}")},{Keyer.Graph(c.Key!, ow, oh)},split[kc{tag}][ks{tag}]");
+                            sb.AppendLine($"[ks{tag}]alphaextract[ka{tag}]");
+                            if (keyAlpha != null) { sb.AppendLine($"[ka{tag}][{keyAlpha}]blend=all_mode=multiply:shortest=1[kn{tag}]"); keyAlpha = $"kn{tag}"; }
+                            else keyAlpha = $"ka{tag}";
+                            framed = true;
+                            chain = new StringBuilder($"[kc{tag}]format=gbrp");
                         }
-                        sb.AppendLine(chain + $",{Warp.Graph(c, ow, oh, v, temps)},split[pn{v}][pq{v}]");   // (keyframed: per-frame expressions / commands)
-                        sb.AppendLine($"[pq{v}]alphaextract[pa{v}]");
-                        pinAlpha = $"pa{v}";
-                        chain = new StringBuilder($"[pn{v}]format=gbrp");
-                    }
-                    if (Grade.For(c.Grade) is { } lut)
-                    {
-                        var cube = $"cutpro_lut_{Guid.NewGuid().ToString("N")[..8]}.cube";       // (bare name: ffmpeg runs in %TEMP%)
-                        Grade.WriteCube(lut, Path.Combine(Path.GetTempPath(), cube)); temps.Add(Path.Combine(Path.GetTempPath(), cube));
-                        chain.Append($",lut3d=file={cube}:interp=tetrahedral");
+                        else if (stage == "toon") chain.Append(",").Append(Toon.Graph(c.Toon!, oh, tag));
+                        else if (stage == "comp") chain.Append(",").Append(NodeComp.Graph(c.Comp!, ow, oh, tag));
+                        else if (stage == "looks") chain.Append(",").Append(Looks.Graph(c.Looks!, oh, tag));
+                        else if (stage == "warp")
+                        {
+                            if (!framed) { chain.Append($",fps={fps}"); framed = true; }
+                            if (keyAlpha != null)
+                            {
+                                sb.AppendLine(chain + $",format=gbrap[wk{tag}]");
+                                chain = new StringBuilder($"[wk{tag}][{keyAlpha}]alphamerge");
+                                keyAlpha = null;
+                            }
+                            sb.AppendLine(chain + $",{Warp.Graph(c, ow, oh, tag, temps)},split[pn{tag}][pq{tag}]");
+                            sb.AppendLine($"[pq{tag}]alphaextract[pa{tag}]");
+                            pinAlpha = $"pa{tag}";
+                            chain = new StringBuilder($"[pn{tag}]format=gbrp");
+                        }
+                        else if (stage == "grade" && Grade.For(c.Grade) is { } lut)
+                        {
+                            var cube = $"cutpro_lut_{Guid.NewGuid().ToString("N")[..8]}.cube";
+                            Grade.WriteCube(lut, Path.Combine(Path.GetTempPath(), cube)); temps.Add(Path.Combine(Path.GetTempPath(), cube));
+                            chain.Append($",lut3d=file={cube}:interp=tetrahedral");
+                        }
                     }
                     // object masks: an effected copy merged back through each mask video (see MaskExport)
                     if (masks != null)
