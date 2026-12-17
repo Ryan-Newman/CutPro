@@ -1,0 +1,8 @@
+# https://v-edit.app - allow public crawl; keep the owner console out of indexes
+User-agent: *
+Allow: /
+Disallow: /owner.html
+Disallow: /.auth/
+Disallow: /api/
+
+Sitemap: https://v-edit.app/sitemap.xml

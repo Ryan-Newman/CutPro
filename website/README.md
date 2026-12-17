@@ -18,6 +18,12 @@ Get-Content -Wait -Path NUL  # Ctrl+C to stop — or close the window
 
 While the listener is running, open that URL in a browser. A plain `file://` open works for layout but skips the download button wiring.
 
+## SEO / discovery
+
+Public pages ship with title, description, canonical URL, Open Graph / Twitter cards, and (on the home page) SoftwareApplication JSON-LD. `robots.txt` allows crawl of the marketing pages and points crawlers at `sitemap.xml`. The owner console, auth routes, and API routes are disallowed / `noindex`.
+
+Indexing still needs the site owner to verify the property in Google Search Console (and optionally Bing Webmaster Tools), submit the sitemap, and request URL inspection. Those steps cannot be done from this repository.
+
 ## Legal pages
 
 - `license.html` — freeware license (mirrors root `LICENSE`)
