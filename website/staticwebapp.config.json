@@ -1,0 +1,27 @@
+{
+  "platform": {
+    "apiRuntime": "node:20"
+  },
+  "routes": [
+    {
+      "route": "/owner.html",
+      "allowedRoles": ["authenticated"]
+    },
+    {
+      "route": "/api/download-count",
+      "methods": ["GET"],
+      "allowedRoles": ["authenticated"]
+    },
+    {
+      "route": "/api/download",
+      "methods": ["GET", "HEAD"],
+      "allowedRoles": ["anonymous"]
+    }
+  ],
+  "responseOverrides": {
+    "401": {
+      "statusCode": 302,
+      "redirect": "/.auth/login/github?post_login_redirect_uri=/owner.html"
+    }
+  }
+}

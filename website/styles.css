@@ -463,6 +463,14 @@ a:hover { color: #f0d08a; }
   .hero-copy { padding-bottom: 3rem; }
 }
 
+.owner-count {
+  margin: 0.4rem 0 0;
+  font-family: var(--font-display);
+  font-size: 3rem;
+  line-height: 1.1;
+  color: var(--paper);
+}
+
 .legal .section-head { max-width: 40rem; }
 .prose {
   max-width: 40rem;

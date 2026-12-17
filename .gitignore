@@ -14,3 +14,7 @@ TestResults/
 
 # local publish / installer output
 artifacts/
+
+# Azure Functions local API
+api/node_modules/
+api/local.settings.json
