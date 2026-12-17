@@ -18,7 +18,7 @@ reframe) · **export settings** (18 platform presets, H.264/HEVC/AV1/VP9/ProRes,
 captions/hashtags suggested from speech (Whisper) + scenes (CLIP) + titles + Bible references) · **Thumbnail Studio** (YouTube / Shorts covers, AI subject cut-out) · **Intro & Hook** (best opening moments, 5 intro templates) · VS Code-style UI with 3 themes, command palette, glass dialogs.
 
 ## Suggested order (most value for the effort first)
-1. AI voice isolation / upscaling / interpolation models (ask first). Native VST3 audio processing (browser + placeholders done; Help ▸ VST3 Plug-ins…). (Every "extra high" item is done, face blur included. Sync lock, track targeting, live distort keyframes, the Markers list, HDR output, DNxHR, glitch / VHS and 4-point fit-to-fill are done.)
+1. AI voice isolation / upscaling / interpolation models (ask first). Native VST3 audio processing done for stereo inserts (Help ▸ VST3 Plug-ins… → in-process host on clip FX; no editor UI / instruments yet). (Every "extra high" item is done, face blur included. Sync lock, track targeting, live distort keyframes, the Markers list, HDR output, DNxHR, glitch / VHS and 4-point fit-to-fill are done.)
 2. **Max-effort items**: GPU export compositing, HDR output and DNxHR are done.
 3. Remaining S/M items: **ACES filmic working space + looks done**; **OCIO config load + display/view + export LUT path done** (native OpenColorIO / full AP0 grade still L); **split right panels done**. Extra HSL blend modes and loudness range are done. Screen/webcam, look-effect reorder and the Library (cinematic transitions + layered / swappable SFX) are done.
 
@@ -113,7 +113,7 @@ captions/hashtags suggested from speech (Whisper) + scenes (CLIP) + titles + Bib
 | Audio crossfades: exponential fade, crossfade over gaps | all | done: constant power / constant gain crossfades (afade qsin / tri, preview mixer uses the same curve) | S |
 | Audio effects: parametric EQ, compressor, limiter, de-esser, reverb, pitch shift, noise gate | all | done: parametric EQ, compressor, limiter (brick-wall ceiling), noise gate, de-esser, hum removal, reverb (Freeverb), pitch shift (rubberband, formants kept or not, kept in sync), Voice clean-up / Room / Hall presets — on clips, tracks and submixes (pre-fader, reverb tails ring on past the clips); one C# chain run live by the mixer and rendered for the export | M–L |
 | Channel mapping, stereo / mono / 5.1 | P R A V | done: Audio ▸ Channels per clip (left or right on both, mono, swap), export Stereo / Mono / 5.1 (each audio track's header ▸ 5.1 Output: front, centre, surround, LFE); monitoring stays stereo | M |
-| VST3 / AU plugin hosting | P R F V (K) | partial: Help ▸ VST3 Plug-ins… scans Common Files\\VST3 and notes placeholders on selected clips; in-process native host still L (no NuGet bridge yet) | L |
+| VST3 / AU plugin hosting | P R F V (K) | partial: Help ▸ VST3 Plug-ins… scans Common Files\\VST3; attach loads a stereo insert in-process (`Vst3Host`, no NuGet) into clip Audio FX (mixer + export). Not yet: plug-in editor UI, instruments, AU, full parameter automation | L |
 | Audio scrubbing, sample-accurate audio edits | P R F A V | done: sound under the playhead while dragging (Shift+S), Sequence ▸ Audio Time Units (audio-only clips trim / move / cut at single samples, deeper zoom) | M |
 | Music remix / retime to a duration | P (R) | | L |
 
