@@ -539,6 +539,8 @@
 
         <!-- ================= OVERLAYS ================= -->
         <Grid x:Name="Overlay" Grid.RowSpan="3" IsHitTestVisible="False">
+            <!-- daily verse startup intro (fly from program monitor to status bar) -->
+            <Canvas x:Name="VerseIntroLayer" IsHitTestVisible="False" Visibility="Collapsed"/>
             <!-- command palette -->
             <Border x:Name="Palette" Visibility="Collapsed" IsHitTestVisible="True" VerticalAlignment="Top" HorizontalAlignment="Center" Width="600" Margin="0,40,0,0"
                     Background="{DynamicResource B.Popup.Bg}" BorderBrush="{DynamicResource B.Popup.Border}" BorderThickness="1" CornerRadius="8" Padding="6">

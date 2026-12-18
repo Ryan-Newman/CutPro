@@ -61,6 +61,7 @@ public partial class MainWindow
             if (Palette.Visibility == Visibility.Visible && e.OriginalSource is DependencyObject d && !Palette.IsAncestorOf(d)) ClosePalette();
         };
         UpdateStatus();
+        InitVerseIntro();
         Tutorial.MaybeStart(this);
     }
 
