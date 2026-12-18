@@ -109,6 +109,48 @@ public static class Exporter
         return file;
     }
 
+    /// <summary>Per-frame clip region during a Center Split Down transition (grey mask at export size).</summary>
+    static string ClipRegionMask(Transitions.Plan plan, Clip c, int w, int h, double s, List<string> temps)
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"cutpro_reg_{Guid.NewGuid().ToString("N")[..8]}.mkv");
+        temps.Add(file);
+        var psi = new ProcessStartInfo(FindFfmpeg()!) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in new[] { "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", $"{w}x{h}", "-r", TimeUtil.Rate, "-i", "-", "-c:v", "ffv1", file }) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        p.ErrorDataReceived += (_, _) => { }; p.BeginErrorReadLine();
+        var stdin = p.StandardInput.BaseStream;
+        int n = Math.Max(1, (int)Math.Round(c.Dur * TimeUtil.Fps));
+        Sta(() =>
+        {
+            var g = new byte[w * h];
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            for (int k = 0; k < n; k++)
+            {
+                double t = c.Start + k / TimeUtil.Fps;
+                var look = Transitions.Look(plan, c, t, _ => null);
+                Array.Fill(g, (byte)255);
+                if (look.Region is { } rg)
+                {
+                    var dv = new System.Windows.Media.DrawingVisual();
+                    using (var dc = dv.RenderOpen())
+                    {
+                        dc.DrawRectangle(System.Windows.Media.Brushes.Black, null, new System.Windows.Rect(0, 0, w, h));
+                        dc.PushTransform(new System.Windows.Media.ScaleTransform(s, s));
+                        dc.DrawGeometry(System.Windows.Media.Brushes.White, null, rg);
+                        dc.Pop();
+                    }
+                    rtb.Render(dv);
+                    var px = new byte[w * h * 4];
+                    rtb.CopyPixels(px, w * 4, 0);
+                    for (int i = 0; i < w * h; i++) g[i] = px[i * 4 + 2];
+                }
+                stdin.Write(g, 0, g.Length);
+            }
+        });
+        stdin.Close(); p.WaitForExit();
+        return file;
+    }
+
     /// <summary>A shape transition's mask video at the output size (W×H output px, s = output px per logical px): frame j of the window =
     /// <see cref="Transitions.Shape"/> at progress j / n, drawn by WPF like the preview's clip region (white = the incoming composite).</summary>
     static string TransitionMask(Transitions.Win w, int n, int W, int H, double s, List<string> temps)
@@ -445,6 +487,18 @@ public static class Exporter
                     terms.Add($"if(between(t,{F(w.T0)},{F(w.T1 - 0.5 / TimeUtil.Fps)}),{(isB ? $"{F(-sign * span)}*(1-{q})" : $"{F(sign * span)}*{q}")},0)");
                 }
                 return terms.Count == 0 ? "" : "+round(" + string.Join("+", terms) + ")";   // (overlay truncates: 167.9999 would become 166)
+            }
+            /// <summary>Vertical shift for mask transitions that move the incoming shot (Center Split Down).</summary>
+            string TransShiftY(Clip c)
+            {
+                var terms = new List<string>();
+                foreach (var w in new[] { plan.HeadOf(c), plan.TailOf(c) })
+                {
+                    if (w is not { D.Name: "Center Split Down" } || w.B?.Id != c.Id) continue;
+                    string q = $"(t-{F(w.T0)})/{F(w.Dur)}";
+                    terms.Add($"if(between(t,{F(w.T0)},{F(w.T1 - 0.5 / TimeUtil.Fps)}),{F(H)}*(1-{q}),0)");
+                }
+                return terms.Count == 0 ? "" : "+round(" + string.Join("+", terms) + ")";
             }
             // drop shadow: the clip's alpha (crop, key, masks, fades included) in the shadow colour × opacity, blurred like the preview's BlurEffect,
             // overlaid under the clip at the offset (even output pixels, like every 4:2:0 overlay). Returns the new base and the clip's label.
@@ -1098,6 +1152,18 @@ public static class Exporter
                         sb.AppendLine(lay.ToString());
                         string vl = v;
                         if (c.Shadow != null) (bse, vl) = ShadowUnder(bse, v, c, -lp.Pad, -lp.Pad, "", "");
+                        if (Transitions.RegionClip(plan, c))
+                        {
+                            var rfl = ClipRegionMask(plan, c, W, H, S, temps);
+                            args.AddRange(new[] { "-i", rfl });
+                            int ri = inputs++;
+                            sb.AppendLine($"[{ri}:v]format=gray,settb={tb},setpts=N[rg{vl}]");
+                            sb.AppendLine($"[{vl}]format=gbrap,split[ax{vl}][ay{vl}]");
+                            sb.AppendLine($"[ay{vl}]alphaextract[aa{vl}]");
+                            sb.AppendLine($"[aa{vl}][rg{vl}]blend=all_mode=multiply:shortest=1[ab{vl}]");
+                            sb.AppendLine($"[ax{vl}][ab{vl}]alphamerge[ac{vl}]");
+                            vl = $"ac{vl}";
+                        }
                         if (c.Blend != BlendMode.Normal) BlendInto(bse, vl, $"{-lp.Pad}", $"{-lp.Pad}", c, next);
                         else sb.AppendLine($"[{bse}][{vl}]overlay=x={Ei(-lp.Pad)}:y={Ei(-lp.Pad)}:eof_action=pass{OV}[{next}]");
                         Done(c, next);
@@ -1127,12 +1193,24 @@ public static class Exporter
                     if (c.Opacity < 100) chain.Append($",colorchannelmixer=aa={F(c.Opacity / 100)}");
                     chain.Append($",setpts=PTS+round({F(c.Start)}/TB)[{v}]");
                     sb.AppendLine(chain.ToString());
+                    string vc = v;
+                    if (Transitions.RegionClip(plan, c))
+                    {
+                        var rfl = ClipRegionMask(plan, c, W, H, S, temps);
+                        args.AddRange(new[] { "-i", rfl });
+                        int ri = inputs++;
+                        sb.AppendLine($"[{ri}:v]format=gray,settb={tb},setpts=N[rg{v}]");
+                        sb.AppendLine($"[{vc}]format=gbrap,split[ax{v}][ay{v}]");
+                        sb.AppendLine($"[ay{v}]alphaextract[aa{v}]");
+                        sb.AppendLine($"[aa{v}][rg{v}]blend=all_mode=multiply:shortest=1[ab{v}]");
+                        sb.AppendLine($"[ax{v}][ab{v}]alphamerge[ac{v}]");
+                        vc = $"ac{v}";
+                    }
                     var (px, py, pw, ph, _) = Editor.Placement(m, c, c.Start);
                     double x = 2 * Math.Round((px * S + (pw * S - ow) / 2) / 2), y = 2 * Math.Round((py * S + (ph * S - oh) / 2) / 2);   // (even pixels: a 4:2:0 overlay can only place there; the preview snaps the same way)
-                    string vc = v;
-                    if (c.Shadow != null) (bse, vc) = ShadowUnder(bse, v, c, x - bp, y - bp, PushX(c, false), PushX(c, true));
-                    if (c.Blend != BlendMode.Normal) BlendInto(bse, vc, $"{F(x - bp)}{PushX(c, false)}", $"{F(y - bp)}{PushX(c, true)}", c, next);
-                    else sb.AppendLine($"[{bse}][{vc}]overlay=x='{Ex(F(x - bp) + PushX(c, false))}':y='{Ex(F(y - bp) + PushX(c, true))}':eof_action=pass{OV}[{next}]");
+                    if (c.Shadow != null) (bse, vc) = ShadowUnder(bse, v, c, x - bp, y - bp, PushX(c, false), PushX(c, true) + TransShiftY(c));
+                    if (c.Blend != BlendMode.Normal) BlendInto(bse, vc, $"{F(x - bp)}{PushX(c, false)}", $"{F(y - bp)}{PushX(c, true)}{TransShiftY(c)}", c, next);
+                    else sb.AppendLine($"[{bse}][{vc}]overlay=x='{Ex(F(x - bp) + PushX(c, false))}':y='{Ex(F(y - bp) + PushX(c, true) + TransShiftY(c))}':eof_action=pass{OV}[{next}]");
                 }
                 Done(c, next);
             }
