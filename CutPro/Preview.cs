@@ -511,6 +511,8 @@ public class Preview : Canvas
                 L.Fx.Vignette(c.Grade, vw, vh); L.Fx.Crop(c, t, vw, vh);
             }
             ApplyLook(L.Host, L.Fx, look, px, py, vw, vh, rot);
+            if (look.MirrorBands) L.Fx.SetMirrorBands(look.MirrorY0, look.MirrorGrow, look.MirrorTh, Editor.H, vw, vh);
+            else L.Fx.ClearMirrorBands();
             SetBlur(L.Host, keyMatte ? 0 : Anim.Value(c, AnimProp.Blur, t));
             if (!keyMatte) Shadow(L.Host, c, px, py, vw, vh, rot, c.Track);
             L.LastTrack = c.Track;
@@ -940,6 +942,11 @@ public class Preview : Canvas
                     else { L.Fx.Vignette(c.Grade, w, h); L.Fx.Crop(c, t, w, h); }
                 }
                 ApplyLook(L.El, L.Fx, look, ix, iy, w, h, irot);
+                if (L.Fx != null)
+                {
+                    if (look.MirrorBands) L.Fx.SetMirrorBands(look.MirrorY0, look.MirrorGrow, look.MirrorTh, Editor.H, w, h);
+                    else L.Fx.ClearMirrorBands();
+                }
                 if (!keyMatte) Shadow(L.El, c, ix, iy, w, h, irot, c.Track);
             }
         }

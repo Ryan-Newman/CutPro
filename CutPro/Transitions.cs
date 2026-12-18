@@ -228,10 +228,12 @@ public static class Transitions
     // ---------------- what each clip looks like during a transition ----------------
     /// <summary>A clip's look at time t: opacity factor, clip region / opacity mask in FRAME coordinates (logical pixels),
     /// offset (push), and whether it is drawn above the other clip of the transition.</summary>
-    public readonly record struct LookInfo(double Opacity, Geometry? Region, Brush? Mask, double Dx, double Dy, bool Top, double S = 1, double Rot = 0, bool Moves = false, double Sx = double.NaN, double Sy = double.NaN, int FilmLim = -1)
+    public readonly record struct LookInfo(double Opacity, Geometry? Region, Brush? Mask, double Dx, double Dy, bool Top, double S = 1, double Rot = 0, bool Moves = false, double Sx = double.NaN, double Sy = double.NaN, int FilmLim = -1,
+                                           double MirrorY0 = double.NaN, double MirrorGrow = double.NaN, double MirrorTh = double.NaN)
     {
         public double SX => double.IsNaN(Sx) ? S : Sx;
         public double SY => double.IsNaN(Sy) ? S : Sy;
+        public bool MirrorBands => !double.IsNaN(MirrorY0);
         /// <summary>A clip's placement (left, top, size, rotation about its centre) moved by this look: offset, plus for Move transitions a
         /// scale and turn about the frame's centre — what the preview draws and LayerPlan exports.</summary>
         public (double x, double y, double w, double h, double rot) Apply((double x, double y, double w, double h, double rot) p)
@@ -261,6 +263,15 @@ public static class Transitions
         public double SY => double.IsNaN(Sy) ? S : Sy;
     }
     static double Ease(double x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+    /// <summary>Horizontal band layout for <see cref="Mirror Bands"/> at progress q (frame height H).</summary>
+    public static void MirrorBandLayout(double q, double H, out double y0, out double grow, out double th)
+    {
+        double e = Ease(q), bh = H / 3;
+        grow = bh * e;
+        y0 = H / 2 - grow / 2;
+        th = e > 0.15 ? bh * Math.Clamp((e - 0.15) / 0.85, 0, 1) : 0;
+    }
     /// <summary>True for Move transitions that move the outgoing shot (drawn on top of the incoming one).</summary>
     public static bool ATop(Def d) => d.Name is "Zoom Out" or "Spin Away";
     public static Xf XformOf(Win w, bool isB, double q)
@@ -519,18 +530,13 @@ public static class Transitions
             }
             case "Mirror Bands":
             {
-                // centre band grows first, then mirrored thirds above and below (same picture, flipped in the preview export path)
+                MirrorBandLayout(q, H, out double y0, out double grow, out double th);
                 var gg = new GeometryGroup();
-                double e = Ease(q);
-                double bh = H / 3;
-                double grow = bh * e;
-                gg.Children.Add(new RectangleGeometry(new Rect(0, H / 2 - grow / 2, W, grow)));
-                if (e > 0.15)
+                gg.Children.Add(new RectangleGeometry(new Rect(0, y0, W, grow)));
+                if (th > 0)
                 {
-                    double ue = Math.Clamp((e - 0.15) / 0.85, 0, 1);
-                    double th = bh * ue;
-                    gg.Children.Add(new RectangleGeometry(new Rect(0, H / 2 - grow / 2 - th, W, th)));
-                    gg.Children.Add(new RectangleGeometry(new Rect(0, H / 2 + grow / 2, W, th)));
+                    gg.Children.Add(new RectangleGeometry(new Rect(0, y0 - th, W, th)));
+                    gg.Children.Add(new RectangleGeometry(new Rect(0, y0 + grow, W, th)));
                 }
                 g = gg;
                 break;
@@ -627,6 +633,18 @@ public static class Transitions
                     sides.Children.Add(new RectangleGeometry(new Rect(2 * W / 3, 0, W / 3, H)));
                     sides.Freeze();
                     return new(1, sides, null, 0, 0, false);
+                }
+                if (w.D.Name == "Mirror Bands")
+                {
+                    var mbShape = Shape(w.D, q, W, H);
+                    Geometry mbRegion = isB ? mbShape : new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)), mbShape);
+                    mbRegion.Freeze();
+                    if (isB)
+                    {
+                        MirrorBandLayout(q, H, out double y0, out double grow, out double th);
+                        return new(1, mbRegion, null, 0, 0, true, MirrorY0: y0, MirrorGrow: grow, MirrorTh: th);
+                    }
+                    return new(1, mbRegion, null, 0, 0, false);
                 }
                 var shape = Shape(w.D, q, W, H);
                 Geometry region = isB ? shape : new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)), shape);

@@ -191,6 +191,24 @@ public static class Exporter
         return file;
     }
 
+    /// <summary>Build incoming B with vertically mirrored outer bands for <see cref="Transitions.Mirror Bands"/> (progress = frame n).</summary>
+    static void AppendMirrorBands(StringBuilder sb, int W, int H, int frames, string mb, string outp)
+    {
+        string nf = Math.Max(frames - 1, 1).ToString(CultureInfo.InvariantCulture);
+        string ease = frames <= 1 ? "1" : $"3*pow(min(1,n/{nf}),2)-2*pow(min(1,n/{nf}),3)";
+        string grow = $"(H/3)*({ease})";
+        string y0 = $"(H-({grow}))/2";
+        string ue = $"if(gt({ease},0.15),min(1,(({ease})-0.15)/0.85),0)";
+        string th = $"(H/3)*({ue})";
+        string th1 = $"max(1,{th})";
+        sb.AppendLine($"[{mb}]format=rgba,split=3[{mb}c][{mb}t][{mb}b]");
+        sb.AppendLine($"[{mb}c]crop=w=iw:h='{grow}':x=0:y='{y0}',pad={W}:{H}:0:0:color=black@0[{mb}mc]");
+        sb.AppendLine($"[{mb}t]crop=w=iw:h='{th1}':x=0:y='{y0}',vflip,pad={W}:{H}:0:'max(0,({y0})-({th}))':color=black@0[{mb}mt]");
+        sb.AppendLine($"[{mb}b]crop=w=iw:h='{th1}':x=0:y='({y0})+({grow})-({th1})',vflip,pad={W}:{H}:0:'({y0})+({grow})':color=black@0[{mb}mbo]");
+        sb.AppendLine($"[{mb}mc][{mb}mt]overlay=format=auto[{mb}m1]");
+        sb.AppendLine($"[{mb}m1][{mb}mbo]overlay=format=auto[{outp}]");
+    }
+
     /// <summary>The exported span: the whole timeline, or In to Out.</summary>
     /// <summary>An ffconcat list showing captions' PNGs (full frame, from <see cref="TitleVisual.PrepareExport"/>) at their frames on the timeline,
     /// a transparent frame between them: one input for a whole track of captions. Durations are whole frames (the fps filter rounds to them).</summary>
@@ -397,6 +415,12 @@ public static class Exporter
                     // (the mask becomes B's alpha and B is overlaid in 4:2:0 like any clip — no round trip through RGB)
                     sb.AppendLine($"[{x}a2]trim=start_frame={k0}:end_frame={k1},setpts=PTS-STARTPTS[{x}ma]");
                     sb.AppendLine($"[{x}b2]trim=start_frame={k0}:end_frame={k1},setpts=PTS-STARTPTS[{x}mb]");
+                    string mbTag = $"{x}mb";
+                    if (w.D.Name == "Mirror Bands")
+                    {
+                        AppendMirrorBands(sb, W, H, k1 - k0, mbTag, $"{x}mbr");
+                        mbTag = $"{x}mbr";
+                    }
                     sb.AppendLine($"[{x}b3]trim=start_frame={k1},setpts=PTS-STARTPTS[{x}s3]");
                     int pi = -1;
                     if (w.D.Name == "Bible Page Turn")
@@ -409,7 +433,7 @@ public static class Exporter
                     {
                         // transparent background: a select, premultiplied — A·(1 − m) + B·m (B's empty parts must not show A, as in the preview)
                         sb.AppendLine($"[{x}ma]format=yuva444p,premultiply=inplace=1[{x}pa]");
-                        sb.AppendLine($"[{x}mb]format=yuva444p,premultiply=inplace=1[{x}pb]");
+                        sb.AppendLine($"[{mbTag}]format=yuva444p,premultiply=inplace=1[{x}pb]");
                         sb.AppendLine($"[{mi}:v]format=gray,settb={tb},setpts=N,split=4[{x}k0][{x}k1][{x}k2][{x}k3]");
                         sb.AppendLine($"[{x}k0][{x}k1][{x}k2][{x}k3]mergeplanes=0x00102030:yuva444p[{x}mm]");   // (the mask in every plane, values untouched)
                         string aTag = $"{x}pa";
@@ -431,7 +455,7 @@ public static class Exporter
                             sb.AppendLine($"[{x}ma][{x}pg]overlay=eof_action=pass{OV}[{x}mp]");
                             aTag = $"{x}mp";
                         }
-                        sb.AppendLine($"[{x}mb][{x}mk]alphamerge[{x}mba]");
+                        sb.AppendLine($"[{mbTag}][{x}mk]alphamerge[{x}mba]");
                         sb.AppendLine($"[{aTag}][{x}mba]overlay=eof_action=pass{OV},format={P}[{x}s2]");
                     }
                     sb.AppendLine((k0 > 0 ? $"[{x}s1]" : "") + $"[{x}s2][{x}s3]concat=n={(k0 > 0 ? 3 : 2)}:v=1:a=0,settb={tb},setpts=N[xo{xn}]");

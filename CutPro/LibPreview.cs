@@ -198,9 +198,33 @@ public static class LibPreview
                 case Transitions.Fx.Mask:
                 {
                     dc.DrawRectangle(A, null, frame);
-                    dc.PushClip(Transitions.Shape(d, q, W, H));
-                    dc.DrawRectangle(Bb, null, frame);
-                    dc.Pop();
+                    if (d.Name == "Mirror Bands")
+                    {
+                        Transitions.MirrorBandLayout(q, H, out double y0, out double grow, out double th);
+                        dc.PushClip(new RectangleGeometry(new Rect(0, y0, W, grow)));
+                        dc.DrawRectangle(Bb, null, frame);
+                        dc.Pop();
+                        if (th > 0.5)
+                        {
+                            void FlipBand(double top, bool seamTop)
+                            {
+                                dc.PushClip(new RectangleGeometry(new Rect(0, top, W, th)));
+                                dc.PushTransform(new TranslateTransform(0, seamTop ? top + th : top));
+                                dc.PushTransform(new ScaleTransform(1, -1));
+                                dc.PushTransform(new TranslateTransform(0, seamTop ? -(top + th) : -top));
+                                dc.DrawRectangle(Bb, null, frame);
+                                dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
+                            }
+                            FlipBand(y0 - th, seamTop: false);
+                            FlipBand(y0 + grow, seamTop: true);
+                        }
+                    }
+                    else
+                    {
+                        dc.PushClip(Transitions.Shape(d, q, W, H));
+                        dc.DrawRectangle(Bb, null, frame);
+                        dc.Pop();
+                    }
                     break;
                 }
                 case Transitions.Fx.Move:

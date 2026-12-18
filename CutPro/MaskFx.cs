@@ -37,9 +37,15 @@ public sealed class MaskFxHost
 
     // Host > crop box (crop opacity mask, in the shown picture's space) > flip box (mirrors the picture, its mask effects and vignette)
     readonly Grid cropBox = new() { IsHitTestVisible = false }, flipBox = new() { IsHitTestVisible = false, RenderTransformOrigin = new Point(0.5, 0.5) };
+    readonly Image bandTop = new() { Stretch = Stretch.Fill, Visibility = Visibility.Collapsed, IsHitTestVisible = false },
+                  bandBot = new() { Stretch = Stretch.Fill, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+    string mirrorKey = "";
+
     public MaskFxHost()
     {
         fx.ClipToBounds = true;
+        flipBox.ClipToBounds = true;
+        flipBox.Children.Add(bandTop); flipBox.Children.Add(bandBot);
         flipBox.Children.Add(Img); flipBox.Children.Add(fx); flipBox.Children.Add(vig);
         cropBox.Children.Add(flipBox); Host.Children.Add(cropBox);
     }
@@ -51,6 +57,43 @@ public sealed class MaskFxHost
         if (h == flipX && v == flipY) return;
         flipX = h; flipY = v;
         flipBox.RenderTransform = h || v ? new ScaleTransform(h ? -1 : 1, v ? -1 : 1) : Transform.Identity;
+    }
+
+    /// <summary>Mirror Bands transition: centre strip normal, outer bands show a vertical flip of the centre edges (frame coordinates).</summary>
+    public void SetMirrorBands(double y0, double grow, double th, double frameH, double w, double h)
+    {
+        string key = FormattableString.Invariant($"{y0:0.###}|{grow:0.###}|{th:0.###}|{frameH:0.#}|{w:0.#}|{h:0.#}");
+        if (key == mirrorKey) { bandTop.Source = Img.Source; bandBot.Source = Img.Source; return; }
+        mirrorKey = key;
+        double sy = h / Math.Max(1, frameH);
+        if (grow < 0.5 || th < 0.5)
+        {
+            bandTop.Visibility = bandBot.Visibility = Visibility.Collapsed;
+            Img.ClearValue(UIElement.ClipProperty);
+            return;
+        }
+        double ty = y0 * sy, gh = grow * sy, thp = th * sy;
+        Img.Clip = new RectangleGeometry(new Rect(0, ty, w, gh));
+        void Band(Image im, Rect clip, double seamY)
+        {
+            im.Source = Img.Source;
+            im.Width = w; im.Height = h;
+            im.Margin = new Thickness(0);
+            im.Clip = new RectangleGeometry(clip);
+            im.RenderTransformOrigin = new Point(0.5, seamY / h);
+            im.RenderTransform = new ScaleTransform(1, -1);
+            im.Visibility = Visibility.Visible;
+        }
+        Band(bandTop, new Rect(0, ty, w, thp), ty);
+        Band(bandBot, new Rect(0, ty + gh - thp, w, thp), ty + gh);
+    }
+
+    public void ClearMirrorBands()
+    {
+        if (mirrorKey == "") return;
+        mirrorKey = "";
+        bandTop.Visibility = bandBot.Visibility = Visibility.Collapsed;
+        Img.ClearValue(UIElement.ClipProperty);
     }
 
     string pinKey = ""; double[]? pinM; int pinW, pinH; Transform? pinTurn; bool pinPin; (double, double, double, double)? pinLens;
