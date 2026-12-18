@@ -2,31 +2,37 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://v-edit.app/</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://v-edit.app/privacy.html</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://v-edit.app/license.html</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://v-edit.app/notices.html</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://v-edit.app/suggest.html</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://v-edit.app/oauth.html</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
