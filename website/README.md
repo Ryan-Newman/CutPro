@@ -20,9 +20,26 @@ While the listener is running, open that URL in a browser. A plain `file://` ope
 
 ## SEO / discovery
 
-Public pages ship with title, description, canonical URL, Open Graph / Twitter cards, and (on the home page) SoftwareApplication JSON-LD. `robots.txt` allows crawl of the marketing pages and points crawlers at `sitemap.xml`. The owner console, auth routes, and API routes are disallowed / `noindex`.
+Public pages ship with distinct title and description, canonical URL, Open Graph / Twitter cards (including image alt text), and JSON-LD (`WebSite` + `SoftwareApplication` on the home page; `WebPage` on other marketing pages). The home page also has a short `keywords` meta tag for parity with some product sites; Google does not use that tag for ranking. `robots.txt` allows crawl of the marketing pages and points crawlers at `sitemap.xml`. The owner console, auth routes, and API routes are disallowed / `noindex`.
 
 Indexing still needs the site owner to verify the property in Google Search Console (and optionally Bing Webmaster Tools), submit the sitemap, and request URL inspection. Those steps cannot be done from this repository.
+
+### Bing and DuckDuckGo
+
+Bing and Google read the same on-page signals on static HTML sites: `title`, `meta description`, `link rel="canonical"`, Open Graph tags, JSON-LD, and URLs listed in `sitemap.xml` (also referenced from `robots.txt`). No separate “Bing meta tags” are required beyond what the public HTML already ships.
+
+DuckDuckGo’s web results are largely sourced from Bing (plus its own crawlers for some properties), so **getting the site into Bing’s index is what matters for both**.
+
+**Bing Webmaster Tools (owner-only):**
+
+1. Sign in at [Bing Webmaster Tools](https://www.bing.com/webmasters) and add `https://v-edit.app`.
+2. Verify ownership using one of Microsoft’s methods (DNS CNAME, XML file upload, or `meta` tag). Bing assigns a unique verification token; do **not** commit a placeholder—add `BingSiteAuth.xml` or the `msvalidate.01` meta tag only after copying the real value from the Bing portal.
+3. Under **Sitemaps**, submit `https://v-edit.app/sitemap.xml` (same file as Google).
+4. Use **URL Inspection** / **Submit URL** for `https://v-edit.app/` after deploys.
+
+**IndexNow (optional, owner-generated key):**
+
+IndexNow notifies Bing (and other participants) when URLs change. It requires a random key the **site owner** generates in Bing Webmaster Tools or the [IndexNow](https://www.indexnow.org/) documentation. Host the key as a plain-text file at `https://v-edit.app/<your-key>.txt` containing only that key, then enable IndexNow in Bing for the property. This repository does not ship a key file because the key must come from the owner’s Bing/IndexNow setup—not from the repo.
 
 ## Legal pages
 

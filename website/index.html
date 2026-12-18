@@ -3,21 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>V-Edit — video editing for gospel film and teaching</title>
+  <title>V-Edit | Free Windows video editor for gospel film and teaching</title>
   <meta name="description" content="V-Edit is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported." />
+  <meta name="keywords" content="V-Edit, video editor, Windows, non-linear editor, gospel film, sermon video, Bible teaching" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://v-edit.app/" />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="V-Edit" />
   <meta property="og:url" content="https://v-edit.app/" />
-  <meta property="og:title" content="V-Edit — video editing for gospel film and teaching" />
+  <meta property="og:title" content="V-Edit | Free Windows video editor for gospel film and teaching" />
   <meta property="og:description" content="V-Edit is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported." />
   <meta property="og:image" content="https://v-edit.app/assets/hero.png" />
   <meta property="og:image:alt" content="V-Edit timeline and preview workspace" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="V-Edit — video editing for gospel film and teaching" />
+  <meta name="twitter:title" content="V-Edit | Free Windows video editor for gospel film and teaching" />
   <meta name="twitter:description" content="V-Edit is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported." />
   <meta name="twitter:image" content="https://v-edit.app/assets/hero.png" />
+  <meta name="twitter:image:alt" content="V-Edit timeline and preview workspace" />
   <link rel="icon" href="assets/vedit.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,18 +29,33 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "V-Edit",
-    "applicationCategory": "MultimediaApplication",
-    "operatingSystem": "Windows 10, Windows 11",
-    "url": "https://v-edit.app/",
-    "image": "https://v-edit.app/assets/hero.png",
-    "description": "V-Edit is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported.",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://v-edit.app/#website",
+        "url": "https://v-edit.app/",
+        "name": "V-Edit",
+        "description": "Official site for V-Edit, a free Windows video editor for gospel film and teaching.",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://v-edit.app/#software",
+        "name": "V-Edit",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Windows 10, Windows 11",
+        "url": "https://v-edit.app/",
+        "downloadUrl": "https://v-edit.app/#download",
+        "image": "https://v-edit.app/assets/hero.png",
+        "description": "V-Edit is a free Windows video editor for sermons, gospel films, and Bible teaching. Native WPF app with preview-equals-export. Donation supported.",
+        "isPartOf": { "@id": "https://v-edit.app/#website" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    ]
   }
   </script>
 </head>
