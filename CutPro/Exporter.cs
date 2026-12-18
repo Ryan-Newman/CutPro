@@ -89,7 +89,7 @@ public static class Exporter
         string file = Path.Combine(Path.GetTempPath(), $"cutpro_crop_{Guid.NewGuid().ToString("N")[..8]}" + (moving ? ".mkv" : ".pgm"));
         temps.Add(file);
         var g = new byte[w * h];
-        if (!moving) { Crop.Fill(Crop.At(c, c.Start), c.CropFeather, w, h, g, 1); Crop.WritePgm(file, g, w, h); return file; }
+        if (!moving) { Crop.WriteMask(c, c.Start, w, h, g, 1); Crop.WritePgm(file, g, w, h); return file; }
         var psi = new ProcessStartInfo(FindFfmpeg()!) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", $"{w}x{h}", "-r", TimeUtil.Rate, "-i", "-", "-c:v", "ffv1", file }) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
@@ -99,9 +99,10 @@ public static class Exporter
         string last = "";
         for (int k = 0; k < n; k++)
         {
-            var s = Crop.At(c, c.Start + k / TimeUtil.Fps);                // (the preview's crop at that frame's time)
-            var sig = Crop.Sig(s, c.CropFeather, w, h);
-            if (sig != last) { Crop.Fill(s, c.CropFeather, w, h, g, 1); last = sig; }
+            double t = c.Start + k / TimeUtil.Fps;
+            var s = Crop.At(c, t);                // (the preview's crop at that frame's time)
+            var sig = Crop.Sig(s, c.CropFeather, c.CornerRadius, w, h);
+            if (sig != last) { Crop.WriteMask(c, t, w, h, g, 1); last = sig; }
             stdin.Write(g, 0, g.Length);
         }
         stdin.Close(); p.WaitForExit();

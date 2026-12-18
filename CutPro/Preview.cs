@@ -1044,7 +1044,7 @@ public class Preview : Canvas
     WriteableBitmap? ImageMatte(Clip c, double t)
     {
         if (!layers.TryGetValue(c.Id, out var L) || L.Original is not { } src) return null;
-        string key = $"{c.MatteLuma}|{c.Mask}|" + (Crop.Applied(c) ? Crop.Sig(Crop.At(c, t), c.CropFeather, 0, 0) : "");
+        string key = $"{c.MatteLuma}|{c.Mask}|" + (Crop.Applied(c) ? Crop.Sig(Crop.At(c, t), c.CropFeather, c.CornerRadius, 0, 0) : "");
         if (key == L.MatteKey && L.MatteWb != null) return L.MatteWb;
         BitmapSource b = src.PixelWidth > 1920 ? new TransformedBitmap(src, new ScaleTransform(1920.0 / src.PixelWidth, 1920.0 / src.PixelWidth)) : src;
         var conv = new FormatConvertedBitmap(b, PixelFormats.Pbgra32, null, 0);           // (premultiplied = over black, like the export)
@@ -1061,7 +1061,7 @@ public class Preview : Canvas
         if (wb == null || wb.PixelWidth != w || wb.PixelHeight != h) wb = new WriteableBitmap(w, h, 96, 96, PixelFormats.Pbgra32, null);
         var m = FramePool.Rent(w * h * 4);                                // (pooled: video mattes run every frame)
         byte[]? crop = null;
-        if (Crop.Applied(c)) { crop = FramePool.Rent(w * h); Crop.Fill(Crop.At(c, t), c.CropFeather, w, h, crop, 1); }
+        if (Crop.Applied(c)) { crop = FramePool.Rent(w * h); Crop.WriteMask(c, t, w, h, crop, 1); }
         bool luma = c.MatteLuma, alpha = hasAlpha || Keyer.Active(c.Key), invert = c.Mask == MaskMode.CutOut;
         Parallel.For(0, h, y =>
         {
