@@ -144,7 +144,7 @@ public partial class Editor
         if (c.Grade != null) a |= ClipAttr.Color;
         if (c.Toon != null || c.Looks != null) a |= ClipAttr.Looks;
         if (c.Comp != null) a |= ClipAttr.Comp;
-        if (c.CropL != 0 || c.CropT != 0 || c.CropR != 0 || c.CropB != 0 || c.CropFeather != 0 || c.FlipH || c.FlipV || Keys(ClipAttr.Crop)) a |= ClipAttr.Crop;
+        if (c.CropL != 0 || c.CropT != 0 || c.CropR != 0 || c.CropB != 0 || c.CropFeather != 0 || c.CornerRadius != 0 || c.FlipH || c.FlipV || Keys(ClipAttr.Crop)) a |= ClipAttr.Crop;
         if (c.Key != null) a |= ClipAttr.Key;
         if (c.Pin != null) a |= ClipAttr.Pin;
         if (c.Lens != null) a |= ClipAttr.Lens;
@@ -244,7 +244,7 @@ public partial class Editor
             case ClipAttr.Color: c.Grade = s.Grade?.Clone(); c.FxOrder = s.FxOrder != null ? new List<string>(s.FxOrder) : null; break;
             case ClipAttr.Looks: c.Toon = s.Toon?.Clone(); c.Looks = s.Looks?.Clone(); c.FxOrder = s.FxOrder != null ? new List<string>(s.FxOrder) : c.FxOrder; break;
             case ClipAttr.Comp: c.Comp = s.Comp?.Clone(); c.FxOrder = s.FxOrder != null ? new List<string>(s.FxOrder) : c.FxOrder; break;
-            case ClipAttr.Crop: c.CropL = s.CropL; c.CropT = s.CropT; c.CropR = s.CropR; c.CropB = s.CropB; c.CropFeather = s.CropFeather; c.FlipH = s.FlipH; c.FlipV = s.FlipV; break;
+            case ClipAttr.Crop: c.CropL = s.CropL; c.CropT = s.CropT; c.CropR = s.CropR; c.CropB = s.CropB; c.CropFeather = s.CropFeather; c.CornerRadius = s.CornerRadius; c.FlipH = s.FlipH; c.FlipV = s.FlipV; break;
             case ClipAttr.Key: c.Key = s.Key?.Clone(); c.FxOrder = s.FxOrder != null ? new List<string>(s.FxOrder) : c.FxOrder; break;
             case ClipAttr.Pin: c.Pin = s.Pin?.Clone(); c.FxOrder = s.FxOrder != null ? new List<string>(s.FxOrder) : c.FxOrder; break;
             case ClipAttr.Lens: c.Lens = s.Lens?.Clone(); c.FxOrder = s.FxOrder != null ? new List<string>(s.FxOrder) : c.FxOrder; break;

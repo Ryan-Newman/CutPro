@@ -235,6 +235,9 @@ public class Clip
     public double CropR { get; set; }
     public double CropB { get; set; }
     public double CropFeather { get; set; }
+    /// <summary>Rounded corners on the clip's picture (video / image), logical px at a picture height of 720 — same space as
+    /// <see cref="CropFeather"/>; multiplied into its alpha in the preview and export.</summary>
+    public double CornerRadius { get; set; }
     public bool FlipH { get; set; }
     public bool FlipV { get; set; }
     /// <summary>Chroma key (null = none): <see cref="Keyer"/>.</summary>

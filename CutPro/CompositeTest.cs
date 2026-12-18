@@ -167,6 +167,8 @@ public static class CompositeTest
             // crop: static with a soft edge on a scaled clip; keyframed (a wipe); flips with a crop
             var cr = V(mFg, 1, t0, 1, 1); cr.CropL = 10; cr.CropT = 5; cr.CropR = 25; cr.CropB = 15; cr.CropFeather = 20; cr.Scale = 90;
             cases.Add(("crop (soft edge)", t0 + 0.5, 32)); t0 += 1;
+            var rd = V(mFg, 1, t0, 1, 1); rd.Scale = 55; rd.X = -12; rd.CornerRadius = 28;
+            cases.Add(("rounded corners (PiP)", t0 + 0.5, 32)); t0 += 1;
             var ca = V(mFg, 1, t0, 2, 2);
             Anim.SetKey(ca, AnimProp.CropR, ca.In, 0); Anim.SetKey(ca, AnimProp.CropR, ca.In + 2, 100); Anim.SetKey(ca, AnimProp.CropT, ca.In, 0); Anim.SetKey(ca, AnimProp.CropT, ca.In + 2, 40);
             cases.Add(("keyframed crop (wipe), 1/3", t0 + 0.7, 32)); cases.Add(("keyframed crop (wipe), 2/3", t0 + 1.3, 32)); t0 += 2;

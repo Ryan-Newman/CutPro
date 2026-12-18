@@ -231,6 +231,7 @@ public partial class MainWindow
         var body = Section("Crop and flip", open: Crop.Applied(c) || c.FlipH || c.FlipV);
         foreach (var p in Anim.Crop) PropRow(c, p, body);
         Slider("Edge feather", 0, 100, 1, c.CropFeather, v => { foreach (var x in GradeTargets(c)) x.CropFeather = v; }, body);
+        Slider("Corner radius", 0, 80, 1, c.CornerRadius, v => { foreach (var x in GradeTargets(c)) x.CornerRadius = v; }, body);
         var flips = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         CheckBox Flip(string text, bool on, Action<Clip, bool> set)
         {

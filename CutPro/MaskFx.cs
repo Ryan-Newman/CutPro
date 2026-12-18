@@ -130,7 +130,7 @@ public sealed class MaskFxHost
         if (!CutPro.Crop.Applied(c)) { if (cropKey != "") { cropKey = ""; cropBox.OpacityMask = null; } return; }
         int mw = Math.Clamp((int)Math.Round(w), 2, 4096), mh = Math.Clamp((int)Math.Round(h), 2, 4096);
         var s = CutPro.Crop.At(c, t);
-        string key = CutPro.Crop.Sig(s, c.CropFeather, mw, mh) + FormattableString.Invariant($"|{w:0.##}x{h:0.##}");
+        string key = CutPro.Crop.Sig(s, c.CropFeather, c.CornerRadius, mw, mh) + FormattableString.Invariant($"|{w:0.##}x{h:0.##}");
         if (key == cropKey) return;
         cropKey = key;
         if (cropBmp == null || cropBmp.PixelWidth != mw || cropBmp.PixelHeight != mh)
@@ -139,7 +139,7 @@ public sealed class MaskFxHost
             cropBrush = new ImageBrush(cropBmp) { Stretch = Stretch.Fill, ViewportUnits = BrushMappingMode.Absolute };
         }
         cropBrush!.Viewport = new Rect(0, 0, w, h);
-        CutPro.Crop.Fill(s, c.CropFeather, mw, mh, cropPx!, 4);
+        CutPro.Crop.WriteMask(c, t, mw, mh, cropPx!, 4);
         cropBmp.WritePixels(new Int32Rect(0, 0, mw, mh), cropPx, mw * 4, 0);
         if (!ReferenceEquals(cropBox.OpacityMask, cropBrush)) cropBox.OpacityMask = cropBrush;
     }
