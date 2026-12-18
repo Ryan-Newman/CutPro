@@ -83,6 +83,9 @@ public static class Transitions
         new("Doorway", Fx.Mask, null, 0, 0, "A doorway opens from the centre outward"),
         new("Pixel Wipe", Fx.Mask, null, 0, 0, "Coarse pixels of the next shot slam in"),
         new("Cross Burst", Fx.Mask, null, 0, 0, "A four-point burst opens onto the next shot"),
+        new("Center Split Down", Fx.Mask, null, 0, 1, "The center third slides down into the incoming shot; the sides keep the outgoing picture"),
+        new("Grid Collapse", Fx.Mask, null, 0, 0, "The incoming shot appears in four tiles that collapse to a single frame"),
+        new("Mirror Bands", Fx.Mask, null, 0, 1, "Three horizontal bands roll in: the center first, mirrored strips above and below"),
     };
     /// <summary>Effects panel group of a transition.</summary>
     public static string GroupOf(Def d) => d.Fx switch
@@ -91,7 +94,8 @@ public static class Transitions
         Fx.Wipe => "Wipe",
         Fx.Push => "Slide",
         Fx.Mask => d.Name is "Clock Wipe" or "Diagonal Wipe" or "Venetian Blinds" or "Inset" or "Block Glitch" or "Paint Stroke"
-                    or "Radial Wipe" or "Fan Wipe" or "Doorway" or "Pixel Wipe" or "Cross Burst" ? "Wipe"
+                    or "Radial Wipe" or "Fan Wipe" or "Doorway" or "Pixel Wipe" or "Cross Burst"
+                    or "Center Split Down" or "Grid Collapse" or "Mirror Bands" ? "Wipe"
                  : d.Name is "Page Peel" or "Bible Page Turn" ? "3D" : d.Name == "Film Dissolve" ? "Dissolve"
                  : d.Name is "Heart Iris" or "Star Iris" ? "Iris" : "Iris",
         Fx.Move => d.Name.StartsWith("Slide") ? "Slide" : d.Name == "Morph Cut" ? "Dissolve" : d.Name == "Cube Spin" ? "3D"
@@ -306,6 +310,10 @@ public static class Transitions
     /// <summary>True when the clip has a Move transition (exported per frame through LayerPlan / the per-frame title renderer).</summary>
     public static bool Moves(Plan plan, Clip c) => plan.HeadOf(c) is { D.Fx: Fx.Move } || plan.TailOf(c) is { D.Fx: Fx.Move };
 
+    /// <summary>Clips that clip to a per-frame region during a <see cref="Center Split Down"/> transition (preview and export).</summary>
+    public static bool RegionClip(Plan plan, Clip c) =>
+        plan.HeadOf(c) is { D.Name: "Center Split Down" } || plan.TailOf(c) is { D.Name: "Center Split Down" };
+
     /// <summary>Mask transitions: where the incoming shot shows at progress q, in frame coordinates (logical px). The preview clips the
     /// shots with it; the export renders the same geometry into a mask video (Exporter.TransitionMask).</summary>
     public static Geometry Shape(Def d, double q, double W, double H)
@@ -492,6 +500,41 @@ public static class Transitions
                 gg.Children.Add(yg);
                 g = gg; break;
             }
+            case "Center Split Down":
+                g = new RectangleGeometry(new Rect(W / 3, 0, W / 3, H * Ease(q)));
+                break;
+            case "Grid Collapse":
+            {
+                var gg = new GeometryGroup();
+                double e = Ease(q);
+                for (int row = 0; row < 2; row++)
+                    for (int col = 0; col < 2; col++)
+                    {
+                        double x = col * (W * 0.5) * (1 - e), y = row * (H * 0.5) * (1 - e);
+                        double rw = W * 0.5 * (1 - e) + W * e, rh = H * 0.5 * (1 - e) + H * e;
+                        gg.Children.Add(new RectangleGeometry(new Rect(x, y, rw, rh)));
+                    }
+                g = gg;
+                break;
+            }
+            case "Mirror Bands":
+            {
+                // centre band grows first, then mirrored thirds above and below (same picture, flipped in the preview export path)
+                var gg = new GeometryGroup();
+                double e = Ease(q);
+                double bh = H / 3;
+                double grow = bh * e;
+                gg.Children.Add(new RectangleGeometry(new Rect(0, H / 2 - grow / 2, W, grow)));
+                if (e > 0.15)
+                {
+                    double ue = Math.Clamp((e - 0.15) / 0.85, 0, 1);
+                    double th = bh * ue;
+                    gg.Children.Add(new RectangleGeometry(new Rect(0, H / 2 - grow / 2 - th, W, th)));
+                    gg.Children.Add(new RectangleGeometry(new Rect(0, H / 2 + grow / 2, W, th)));
+                }
+                g = gg;
+                break;
+            }
             case "Film Dissolve":
                 // preview / export use WriteFilmMask bytes (a 1 px Clip geometry antialiases into a dissolve on RenderTargetBitmap)
                 g = q >= 1 ? new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)) : Geometry.Empty;
@@ -574,6 +617,17 @@ public static class Transitions
                 if (!isB && w.A != null && w.B != null && rectOf(w.A) is { } ma && rectOf(w.B) is { } mb && mb.Contains(ma) && Opaque(w.B)) return Plain;
                 if (w.D.Name == "Film Dissolve")
                     return new(1, null, null, 0, 0, isB, FilmLim: (int)Math.Round(Math.Clamp(q, 0, 1) * 64));
+                if (w.D.Name == "Center Split Down")
+                {
+                    double e = Ease(q);
+                    var center = new RectangleGeometry(new Rect(W / 3, 0, W / 3, H * e));
+                    if (isB) return new(1, center, null, 0, H * (1 - e), true);
+                    var sides = new GeometryGroup();
+                    sides.Children.Add(new RectangleGeometry(new Rect(0, 0, W / 3, H)));
+                    sides.Children.Add(new RectangleGeometry(new Rect(2 * W / 3, 0, W / 3, H)));
+                    sides.Freeze();
+                    return new(1, sides, null, 0, 0, false);
+                }
                 var shape = Shape(w.D, q, W, H);
                 Geometry region = isB ? shape : new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)), shape);
                 region.Freeze();

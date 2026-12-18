@@ -33,7 +33,8 @@ public static class TransTest
                                "Clock Wipe", "Diagonal Wipe", "Venetian Blinds", "Inset", "Iris Box", "Iris Diamond", "Barn Doors", "Barn Doors Horizontal",
                                "Slide Left", "Slide Right", "Slide Up", "Slide Down", "Cross Zoom", "Zoom In", "Zoom Out", "Spin In", "Spin Away",
                                "Film Dissolve", "Morph Cut", "Cube Spin", "Page Peel", "Bible Page Turn",
-                               "Zoom Punch", "Shake Cut", "Heart Iris", "Star Iris", "Block Glitch", "Paint Stroke", "Film Burn", "Light Leak" };
+                               "Zoom Punch", "Shake Cut", "Heart Iris", "Star Iris", "Block Glitch", "Paint Stroke", "Film Burn", "Light Leak",
+                               "Center Split Down", "Grid Collapse", "Mirror Bands" };
             // V1: alternating pictures, 2 s each, a transition at every cut (centre, 1 s); a fade in from nothing at the start
             var v1 = new List<Clip>();
             for (int i = 0; i <= kinds.Length; i++)
