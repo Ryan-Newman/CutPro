@@ -636,15 +636,15 @@ public static class Transitions
                 }
                 if (w.D.Name == "Mirror Bands")
                 {
-                    var shape = Shape(w.D, q, W, H);
-                    Geometry region = isB ? shape : new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)), shape);
-                    region.Freeze();
+                    var mbShape = Shape(w.D, q, W, H);
+                    Geometry mbRegion = isB ? mbShape : new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)), mbShape);
+                    mbRegion.Freeze();
                     if (isB)
                     {
                         MirrorBandLayout(q, H, out double y0, out double grow, out double th);
-                        return new(1, region, null, 0, 0, true, MirrorY0: y0, MirrorGrow: grow, MirrorTh: th);
+                        return new(1, mbRegion, null, 0, 0, true, MirrorY0: y0, MirrorGrow: grow, MirrorTh: th);
                     }
-                    return new(1, region, null, 0, 0, false);
+                    return new(1, mbRegion, null, 0, 0, false);
                 }
                 var shape = Shape(w.D, q, W, H);
                 Geometry region = isB ? shape : new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-W, -H, 3 * W, 3 * H)), shape);
