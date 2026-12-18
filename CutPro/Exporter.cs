@@ -110,7 +110,7 @@ public static class Exporter
     }
 
     /// <summary>Per-frame clip region during a Center Split Down transition (grey mask at export size).</summary>
-    static string ClipRegionMask(Plan plan, Clip c, int w, int h, double s, List<string> temps)
+    static string ClipRegionMask(Transitions.Plan plan, Clip c, int w, int h, double s, List<string> temps)
     {
         string file = Path.Combine(Path.GetTempPath(), $"cutpro_reg_{Guid.NewGuid().ToString("N")[..8]}.mkv");
         temps.Add(file);
