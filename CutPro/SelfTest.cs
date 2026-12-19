@@ -426,15 +426,17 @@ public static class SelfTest
               && !SupportDonate.Message.Contains("owner.html", StringComparison.OrdinalIgnoreCase));
         Check("tutorial ends with Support / Donate",
               Tutorial.StepTitles.Count >= 1 && Tutorial.StepTitles[^1] == "Support / Donate");
-        Check("tutorial includes Auto-create Shorts, sections, auto-edit, and Black & Gold theme step",
+        Check("tutorial includes Auto-create Shorts, sections, auto-edit, thumbnail, and Black & Gold theme step",
               Tutorial.StepTitles.Contains("Auto-create Shorts")
               && Tutorial.StepTitles.Contains("Timeline sections")
               && Tutorial.StepTitles.Contains("Auto-edit")
+              && Tutorial.StepTitles.Contains("Thumbnail Studio")
               && Tutorial.StepTitles.Contains("Make it yours")
-              && AdvancedTutorial.StepTitles.Count >= 35);
-        Check("advanced tutorial covers viral template, auto-edit, and how-to",
+              && AdvancedTutorial.StepTitles.Count >= 36);
+        Check("advanced tutorial covers viral template, auto-edit, thumbnail, and how-to",
               AdvancedTutorial.StepTitles.Contains("Viral Video template")
               && AdvancedTutorial.StepTitles.Contains("Auto-edit")
+              && AdvancedTutorial.StepTitles.Contains("Thumbnail Studio")
               && AdvancedTutorial.StepTitles.Contains("How to & text mask"));
         Check("advanced tutorial covers publish, smart render, multicam, OCIO",
               AdvancedTutorial.StepTitles.Contains("Publish OAuth & accounts")

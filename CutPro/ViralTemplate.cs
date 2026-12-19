@@ -68,7 +68,12 @@ public static class ViralTemplate
             ed.RaiseMarkers();
         }, "Viral template markers");
 
-        ed.SetSections(SeqSections.Normalized(sections, ed.End), "Viral Video sections");
+        var normalized = SeqSections.Normalized(sections, ed.End);
+        foreach (var s in normalized)
+            s.TransitionAfter ??= new Transition { Kind = "Cross Dissolve", Dur = 0.45 };
+        ed.SplitClipsAtTimes(normalized.SelectMany(s => new[] { s.Start, s.End }).Distinct(), "Viral Video: container cuts");
+        ed.SetSections(normalized, "Viral Video sections");
+        ed.ApplySectionTransitions();
     }
 }
 
@@ -78,6 +83,7 @@ sealed class ViralTemplateDialog : Window
     readonly MainWindow main;
     readonly Editor ed;
     readonly Slider interval = new() { Minimum = 12, Maximum = 90, Value = 30, TickFrequency = 6, IsSnapToTickEnabled = true, Width = 220 };
+    readonly TextBlock intervalSec = new() { FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0) };
     readonly TextBox message = new() { Text = "Wait until the end — the payoff is worth it!", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 52 };
 
     public ViralTemplateDialog(MainWindow main, Editor ed)
@@ -97,6 +103,11 @@ sealed class ViralTemplateDialog : Window
         });
         stack.Children.Add(new TextBlock { Text = "Hook reminder every (seconds)", FontWeight = FontWeights.SemiBold });
         stack.Children.Add(interval);
+        intervalSec.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+        void SyncSec() => intervalSec.Text = $"{interval.Value:0} seconds";
+        interval.ValueChanged += (_, _) => SyncSec();
+        SyncSec();
+        stack.Children.Add(intervalSec);
         stack.Children.Add(new TextBlock { Text = "Intro message", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4) });
         stack.Children.Add(message);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };

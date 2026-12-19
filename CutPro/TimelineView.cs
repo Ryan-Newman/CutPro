@@ -176,6 +176,7 @@ public partial class TimelineView : FrameworkElement
         if (Ed.Gap is { } g)
             dc.DrawRectangle(gapBrush, null, new Rect(T2X(g.A), RowY(g.Track) + 3, Math.Max(2, (g.B - g.A) * pps), RowHt(g.Track) - 6));
         foreach (var c in Ed.Clips) DrawClip(dc, c);
+        DrawCollapsedSectionOverlays(dc);
         // locked tracks: diagonal lines over the whole row (Premiere's locked look)
         for (int r = 0; r < Tracks.Count; r++)
             if (Ed.Locked(r)) dc.DrawRectangle(LockHatch(), null, new Rect(HeaderW, RowY(r), Math.Max(0, W - HeaderW), RowHt(r)));
@@ -975,6 +976,7 @@ public partial class TimelineView : FrameworkElement
     {
         var p = e.GetPosition(this);
         if (MarkerMenu(p)) { e.Handled = true; return; }
+        if (SectionMenu(p)) { e.Handled = true; return; }
         if (p.Y < RulerH) return;
         if (p.X < HeaderW) { if (RowAt(p.Y) is >= 0 and var hr) { HeaderMenu(hr); e.Handled = true; } return; }
         var c = HitClip(p);
