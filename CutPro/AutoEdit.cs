@@ -30,7 +30,7 @@ public static class AutoEditEngine
         }
 
         bool hasSpeech = info?.HasSpeech == true;
-        var words = hasSpeech ? Transcript.Of(ed) : new List<Transcript.Word>();
+        var words = hasSpeech ? Transcript.Of(ed) : new List<Transcript.TWord>();
         bool scoped = scope != null;
         double spanBefore = ContentSpanSeconds(ed, scope, rangeA, rangeB);
 
