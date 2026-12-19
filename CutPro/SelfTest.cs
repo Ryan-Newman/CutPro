@@ -429,7 +429,12 @@ public static class SelfTest
         Check("tutorial includes Auto-create Shorts and points to Advanced Tutorial",
               Tutorial.StepTitles.Contains("Auto-create Shorts")
               && Tutorial.StepTitles[^2] == "Make it yours"
-              && AdvancedTutorial.StepTitles.Count >= 20);
+              && AdvancedTutorial.StepTitles.Count >= 30);
+        Check("advanced tutorial covers publish, smart render, multicam, OCIO",
+              AdvancedTutorial.StepTitles.Contains("Publish OAuth & accounts")
+              && AdvancedTutorial.StepTitles.Contains("Smart render")
+              && AdvancedTutorial.StepTitles.Contains("Multi-camera")
+              && AdvancedTutorial.StepTitles.Contains("OCIO colour"));
         {
             SupportDonate.Reset();
             var opened = new List<string>();
