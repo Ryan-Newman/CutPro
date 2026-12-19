@@ -413,6 +413,17 @@ public static class SelfTest
         Check("export graph: shape transition (alphamerge through a mask video), look effects, drop shadow, corner pin, audio effects file",
               ng.Contains("concat=n=") && ng.Contains("unsharp=") && ng.Contains("lutrgb=r=0:g=0:b=0") && ng.Contains("perspective=") && ngTemps.Any(t => t.Contains("cutpro_tmask_")));
         Check("VHS / glitch look graphs", Looks.Graph(new LookFx { Vhs = 60 }, 720).Contains("geq=lum=") && Looks.Graph(new LookFx { Glitch = 50 }, 720).Contains("rgbashift="));
+        Check("Intro / Hook containers are at least 3 s", SeqSections.MinDuration(SeqSectionKind.Intro) >= 3 && SeqSections.MinDuration(SeqSectionKind.Hook) >= 3);
+        {
+            var secs = new List<SeqSection>
+            {
+                new() { Kind = SeqSectionKind.Intro, Start = 0, End = 5 },
+                new() { Kind = SeqSectionKind.Footage, Start = 5, End = 20 },
+            };
+            var work = secs.Select(s => s.Clone()).ToList();
+            Check("container boundary resize keeps neighbours contiguous",
+                  SeqSections.TryResizeBoundary(work, work[0].Id, false, 7, 30) && work[0].End == 7 && work[1].Start == 7);
+        }
         Check("product name is V-Edit", AppInfo.Name == "V-Edit");
         Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license")
               && AppInfo.SuggestUrl.EndsWith("/suggest.html"));

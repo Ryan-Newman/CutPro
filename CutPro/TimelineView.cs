@@ -11,7 +11,7 @@ namespace CutPro;
 public partial class TimelineView : FrameworkElement
 {
     public const double HeaderW = 148, RulerH = 26;                      // (the header: patch, name, sync lock, padlock, eye or M S)
-    enum Mode { None, Scrub, Move, TrimL, TrimR, Marquee, Key, TransEdge, Band, Size, Marker, Tool }
+    enum Mode { None, Scrub, Move, TrimL, TrimR, Marquee, Key, TransEdge, Band, Size, Marker, Tool, SectionL, SectionR, SectionMove }
 
     public Editor Ed = null!;
     public bool Razor { get => tool == TrimTool.Razor; set => Tool = value ? TrimTool.Razor : TrimTool.Select; }
@@ -754,6 +754,7 @@ public partial class TimelineView : FrameworkElement
         if (c != null && ToolDown(p, c, alt)) return;                       // (ripple / roll / rate stretch / slip / slide)
         if (c == null)
         {
+            if (tool == TrimTool.Select && BeginSectionDrag(p)) return;
             // empty track area: start a marquee; a plain click (no drag) selects the gap under the cursor
             mode = Mode.Marquee; mStart = mCur = p; mAdditive = shift || ctrl;
             mBase = mAdditive ? new HashSet<string>(Ed.Sel) : new();
@@ -796,6 +797,7 @@ public partial class TimelineView : FrameworkElement
                 if (BandCursor(p) is { } bc) { Cursor = bc; return; }
                 var h = HitClip(p);
                 if (tool != TrimTool.Select) { Cursor = h != null ? ToolCursor(tool, h, p) : Cursors.Arrow; return; }
+                if (h == null && SectionCursor(p) is { } sc) { Cursor = sc; return; }
                 var tt = KeyHit(p) == null ? TransHit(p) : null;
                 Cursor = KeyHit(p) != null ? Cursors.Hand : tt is { edge: not 0 } ? Cursors.SizeWE : tt != null ? Cursors.Hand
                        : h != null && (p.X - T2X(h.Start) < 7 || T2X(h.End) - p.X < 7) ? Cursors.SizeWE : Cursors.Arrow;
@@ -813,6 +815,7 @@ public partial class TimelineView : FrameworkElement
         if (mode == Mode.Band) { BandDragTo(p); return; }
         if (mode == Mode.TransEdge) { TransEdgeTo(p); return; }
         if (mode == Mode.Tool) { ToolMove(p); return; }
+        if (mode is Mode.SectionL or Mode.SectionR or Mode.SectionMove) { SectionDragTo(p); return; }
         if (mode == Mode.Marquee)
         {
             mCur = p;
@@ -898,6 +901,7 @@ public partial class TimelineView : FrameworkElement
         if (mode == Mode.Band) EndBand();
         if (mode == Mode.TransEdge) { Ed.Commit(); transDrag = null; }
         if (mode == Mode.Tool) ToolUp();
+        if (mode is Mode.SectionL or Mode.SectionR or Mode.SectionMove) EndSectionDrag();
         if (mode == Mode.Marquee && (mCur - mStart).Length < 3 && !mAdditive) SelectGapAt(mStart);
         if (drag != null) Ed.Commit();
         mode = Mode.None; drag = null; group.Clear(); snapAt = null; sampleSnap = false;
@@ -976,10 +980,10 @@ public partial class TimelineView : FrameworkElement
     {
         var p = e.GetPosition(this);
         if (MarkerMenu(p)) { e.Handled = true; return; }
-        if (SectionMenu(p)) { e.Handled = true; return; }
         if (p.Y < RulerH) return;
         if (p.X < HeaderW) { if (RowAt(p.Y) is >= 0 and var hr) { HeaderMenu(hr); e.Handled = true; } return; }
         var c = HitClip(p);
+        if (c == null && SectionMenu(p)) { e.Handled = true; return; }
         var menu = new ContextMenu();
         MenuItem Item(string text, Action a, string gesture = "", ItemsControl? into = null, bool check = false)
         {

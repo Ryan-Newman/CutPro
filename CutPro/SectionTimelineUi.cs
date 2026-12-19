@@ -27,6 +27,8 @@ public partial class TimelineView
         Item("Transition after container…", () => SectionTransitionDialog.ShowFor(Ed, s));
         Item("Remove transition after container", () =>
             Ed.SectionEdit(() => { var x = Ed.Sections.FirstOrDefault(z => z.Id == s.Id); if (x != null) x.TransitionAfter = null; }, "Section transition"), enabled: s.TransitionAfter != null);
+        menu.Items.Add(new Separator());
+        Item("Remove container", () => Ed.RemoveSection(s.Id));
         menu.PlacementTarget = this; menu.IsOpen = true;
         return true;
     }

@@ -73,15 +73,86 @@ public static class SeqSections
 
     public static List<SeqSection> Of(Sequence seq) => seq.Sections ??= new();
 
+    /// <summary>Minimum span for timeline containers (Intro / Hook are at least 3 s).</summary>
+    public static double MinDuration(SeqSectionKind kind) => kind is SeqSectionKind.Intro or SeqSectionKind.Hook ? 3.0 : 1.0 / TimeUtil.Fps;
+
     public static List<SeqSection> Normalized(IEnumerable<SeqSection> raw, double duration)
     {
         var list = raw.Select(s => s.Clone()).OrderBy(s => s.Start).ToList();
         foreach (var s in list)
         {
             s.Start = Math.Max(0, s.Start);
-            s.End = Math.Min(duration, Math.Max(s.Start + 1.0 / TimeUtil.Fps, s.End));
+            double min = MinDuration(s.Kind);
+            s.End = Math.Min(duration, Math.Max(s.Start + min, s.End));
         }
         return list;
+    }
+
+    /// <summary>Moves a section boundary; keeps neighbours contiguous. Returns false when the move is illegal.</summary>
+    public static bool TryResizeBoundary(IList<SeqSection> sections, string sectionId, bool leftEdge, double newTime, double seqEnd)
+    {
+        var list = sections.OrderBy(s => s.Start).ToList();
+        int i = list.FindIndex(s => s.Id == sectionId);
+        if (i < 0) return false;
+        newTime = Editor.Frame(newTime);
+        var s = list[i];
+        double min = MinDuration(s.Kind);
+        if (leftEdge)
+        {
+            if (i > 0)
+            {
+                var prev = list[i - 1];
+                double floor = prev.Start + MinDuration(prev.Kind);
+                newTime = Math.Clamp(newTime, floor, s.End - min);
+                prev.End = newTime;
+            }
+            else newTime = Math.Clamp(newTime, 0, s.End - min);
+            s.Start = newTime;
+        }
+        else
+        {
+            if (i + 1 < list.Count)
+            {
+                var next = list[i + 1];
+                double ceil = next.End - MinDuration(next.Kind);
+                newTime = Math.Clamp(newTime, s.Start + min, ceil);
+                next.Start = newTime;
+            }
+            else newTime = Math.Clamp(newTime, s.Start + min, seqEnd);
+            s.End = newTime;
+        }
+        return true;
+    }
+
+    /// <summary>Slides a container along the timeline without changing its length.</summary>
+    public static bool TryMoveSection(IList<SeqSection> sections, string sectionId, double dt, double seqEnd)
+    {
+        var list = sections.OrderBy(s => s.Start).ToList();
+        int i = list.FindIndex(s => s.Id == sectionId);
+        if (i < 0) return false;
+        var s = list[i];
+        double len = s.End - s.Start;
+        double min = MinDuration(s.Kind);
+        if (len < min - 1e-6) return false;
+        if (i > 0)
+        {
+            var prev = list[i - 1];
+            double lo = prev.Start + MinDuration(prev.Kind) - s.Start;
+            dt = Math.Max(dt, lo);
+        }
+        else dt = Math.Max(dt, -s.Start);
+        if (i + 1 < list.Count)
+        {
+            var next = list[i + 1];
+            double hi = (next.End - MinDuration(next.Kind)) - s.End;
+            dt = Math.Min(dt, hi);
+        }
+        else dt = Math.Min(dt, seqEnd - s.End);
+        if (Math.Abs(dt) < 1e-9) return true;
+        s.Start += dt; s.End += dt;
+        if (i > 0) list[i - 1].End = s.Start;
+        if (i + 1 < list.Count) list[i + 1].Start = s.End;
+        return true;
     }
 
     /// <summary>Build section spans from chapter markers on the active sequence.</summary>
@@ -115,14 +186,34 @@ public partial class Editor
         Raise(SectionsChanged); Raise(Changed);
     }
 
+    string? pendingSections;
+
     public void SectionEdit(Action a, string label)
     {
-        Commit(); MixEnd(); MarkEnd();
+        Commit(); MixEnd(); MarkEnd(); SectionEnd();
         var before = SnapSections();
         a();
         var after = SnapSections();
         if (before != after) Push(new Hist(null, Sections: before, SeqId: seq.Id), label);
         RaiseSections();
+    }
+
+    /// <summary>Dragging a section edge or body: one undo step until <see cref="SectionEnd"/>.</summary>
+    public void SectionBegin() { Commit(); MixEnd(); MarkEnd(); pendingSections ??= SnapSections(); }
+
+    public void SectionEnd(string label = "Adjust container")
+    {
+        if (pendingSections != null && pendingSections != SnapSections())
+            Push(new Hist(null, Sections: pendingSections, SeqId: seq.Id), label);
+        pendingSections = null;
+        RaiseSections();
+    }
+
+    internal void SectionEndPendingOnly() => pendingSections = null;
+
+    public void RemoveSection(string sectionId, string label = "Remove container")
+    {
+        SectionEdit(() => seq.Sections?.RemoveAll(s => s.Id == sectionId), label);
     }
 
     public void SetSections(IReadOnlyList<SeqSection> list, string label = "Timeline sections")
