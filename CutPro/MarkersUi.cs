@@ -17,6 +17,7 @@ public partial class MainWindow
         ed.Changed += () => { markStale = true; if (MarkersView != null && Shows(MarkersView)) Dispatcher.BeginInvoke(RefreshMarkers); };
         Tl.MarkerEditRequested += (m, c) => EditMarker(m, c);
         Tl.ClipMenuOpening += ClipMenuExtras;
+        Tl.SectionPlayRequested += (a, b) => { ed.MarkIn = a; ed.MarkOut = b; ed.Seek(a); Play(); };
     }
 
     DockPanel MarkersView = null!;
@@ -172,7 +173,25 @@ public partial class MainWindow
         }
         menu.Items.Add(new Separator());
         Item("Add Clip Marker", () => ed.AddClipMarker(c, ed.Time >= c.Start && ed.Time < c.End ? ed.Time : t), K("marker.addClip"));
-        menu.Items.Add(new Separator());
+        if (c.Kind is ClipKind.Video or ClipKind.Audio or ClipKind.Image)
+        {
+            var auto = new MenuItem { Header = "Auto-edit" };
+            void AutoRow(AutoEditLevel lv, string name)
+            {
+                var mi = new MenuItem { Header = name };
+                mi.Click += (_, _) => _ = RunClipAutoEditAsync(c, lv);
+                auto.Items.Add(mi);
+            }
+            AutoRow(AutoEditLevel.Low, "Low");
+            AutoRow(AutoEditLevel.Medium, "Medium");
+            AutoRow(AutoEditLevel.High, "High");
+            auto.Items.Add(new Separator());
+            var dialog = new MenuItem { Header = "Auto-edit…" };
+            dialog.Click += (_, _) => new AutoEditWindow(this, ed, c) { Owner = this }.Show();
+            auto.Items.Add(dialog);
+            menu.Items.Add(auto);
+            menu.Items.Add(new Separator());
+        }
         Item("Cut", () => CopyClips(true), K("edit.cut")); Item("Copy", () => CopyClips(false), K("edit.copy"));
         Item("Paste Attributes…", PasteAttributesDialog, K("edit.pasteAttr"), Editor.CanPaste);
         Item("Remove Attributes…", RemoveAttributesDialog, K("edit.removeAttr"));
@@ -189,5 +208,15 @@ public partial class MainWindow
             Item("Properties…", () => ShowProperties(m));
         }
         ClipMenuHigh(menu, c);
+    }
+
+    async Task RunClipAutoEditAsync(Clip c, AutoEditLevel level)
+    {
+        try
+        {
+            await AutoEditEngine.ApplyAsync(this, ed, level, null, new Progress<string>(s => SetTask(s, 0)), CancellationToken.None, c);
+            SetTask("Auto-edit finished — review the timeline (Ctrl+Z undoes each step).", 4500);
+        }
+        catch (Exception ex) { SetTask("Auto-edit: " + ex.Message, 4500); }
     }
 }

@@ -18,6 +18,10 @@ public sealed class SeqSection
     public double Start { get; set; }
     public double End { get; set; }
     public string Label { get; set; } = "";
+    /// <summary>When true the container folds to a thin band (clips stay on the timeline).</summary>
+    public bool Collapsed { get; set; }
+    /// <summary>Transition after this container ends (applied at the next cut on V1).</summary>
+    public Transition? TransitionAfter { get; set; }
     public SeqSection Clone() => (SeqSection)MemberwiseClone();
 
     public string DisplayLabel => Label.Trim().Length > 0 ? Label.Trim() : SeqSections.DefaultLabel(Kind);
@@ -128,5 +132,38 @@ public partial class Editor
     {
         var built = SeqSections.FromMarkers(Markers, End);
         if (built.Count > 0) SetSections(built, label);
+    }
+
+    /// <summary>Razor every unlocked clip that crosses a time (latest times first).</summary>
+    public void SplitClipsAtTimes(IEnumerable<double> times, string label = "Split at sections")
+    {
+        var cuts = times.Select(Frame).Where(t => t > OneFrame && t < End - OneFrame).Distinct().OrderByDescending(t => t).ToList();
+        if (cuts.Count == 0) return;
+        Edit(() =>
+        {
+            foreach (var t in cuts)
+            {
+                var at = Clips.Where(c => Editable(c) && c.Kind is ClipKind.Video or ClipKind.Audio or ClipKind.Image)
+                    .Where(c => t > c.Start + Eps && t < c.End - Eps).ToList();
+                if (at.Count > 0) CutClips(at, t);
+            }
+        }, label);
+    }
+
+    /// <summary>Writes each section's <see cref="SeqSection.TransitionAfter"/> onto the incoming clip at that boundary.</summary>
+    public void ApplySectionTransitions(string label = "Section transitions")
+    {
+        var list = SeqSections.Normalized(Sections, End).Where(s => s.TransitionAfter != null).OrderBy(s => s.End).ToList();
+        if (list.Count == 0) return;
+        Edit(() =>
+        {
+            foreach (var s in list)
+            {
+                var tr = s.TransitionAfter!.Clone();
+                var inc = Clips.Where(c => c.Track == Tracks.V1 && c.Kind is ClipKind.Video or ClipKind.Image)
+                    .OrderBy(c => c.Start).FirstOrDefault(c => Math.Abs(c.Start - s.End) < 0.5 / TimeUtil.Fps + Eps);
+                if (inc != null) inc.TransIn = tr;
+            }
+        }, label);
     }
 }
