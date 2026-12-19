@@ -8,12 +8,40 @@ using ShapePath = System.Windows.Shapes.Path;
 
 namespace CutPro;
 
+/// <summary>Spotlight tour step: title, body, optional UI target for the cutout.</summary>
+internal readonly record struct SpotlightStep(string Title, string Body, Func<MainWindow, FrameworkElement?>? Target);
+
 /// <summary>
 /// First-run spotlight tour (Atlassian Spotlight / coach-mark style): short steps, cutout focus,
 /// compact card with progress, optional “Don’t show again”. Honours <see cref="AppSettings.TutorialDone"/>.
 /// </summary>
 public static class Tutorial
 {
+    static readonly SpotlightStep[] Steps =
+    {
+        new("Meet your desk",
+         "Import, preview, cut, and export — all on one screen. This takes under a minute.",
+         null),
+        new("Bring in your media",
+         "Import with Ctrl+I. Clips land here; drag them onto the timeline below.",
+         w => w.SideCard),
+        new("Watch and cut",
+         "Space plays. J / K / L shuttle. Select (V) and Razor (C) live on the timeline.",
+         w => w.EditorCard),
+        new("Shape the cut",
+         "Edit on the timeline. Click the Properties chip for a quick edit of the selected clip.",
+         w => w.PanelCard),
+        new("Auto-create Shorts",
+         "Auto-create Shorts (beside Auto reframe) analyzes this sequence and proposes vertical 1080×1920 Shorts you can add as new sequences. Same tool is under Publish → Auto-create Shorts….",
+         w => w.AutoShortsBtn.IsVisible ? w.AutoShortsBtn : w.EditorTools),
+        new("Make it yours",
+         "Theme menu (top right) restyles the desk. Library previews effects on your selected clip. Help → Tutorial reopens this tour; Help → Advanced Tutorial… covers every major feature.",
+         w => w.StatusCard),
+        new("Support / Donate",
+         "Optional support lives on the left icon bar (black & gold, above Settings). First click shows a short prayer prompt; Continue or a later click opens Stripe. V-Edit stays free — support does not unlock features.",
+         w => w.ActSupportDonate),
+    };
+
     public static void MaybeStart(MainWindow win)
     {
         if (AppSettings.Current.TutorialDone || AppSettings.ReadOnly) return;
@@ -23,16 +51,103 @@ public static class Tutorial
     public static void Show(MainWindow win, bool force = false)
     {
         if (!force && AppSettings.Current.TutorialDone) return;
-        new TutorialHost(win).Start();
+        new TutorialHost(win, Steps, persistTutorialDone: true, showDontShowAgain: true).Start();
     }
 
     /// <summary>Tutorial step titles (tests).</summary>
-    internal static IReadOnlyList<string> StepTitles => TutorialHost.StepTitles;
+    internal static IReadOnlyList<string> StepTitles => Steps.Select(s => s.Title).ToList();
+}
+
+/// <summary>Long-form spotlight tour of the editor (Help → Advanced Tutorial…). Does not change first-run skip.</summary>
+public static class AdvancedTutorial
+{
+    static readonly SpotlightStep[] Steps =
+    {
+        new("Advanced tour",
+         "This walkthrough names real menus and panels in V-Edit. Press Escape to close; reopen anytime from Help → Advanced Tutorial….",
+         null),
+        new("Menus & commands",
+         "File through Help across the top. Click the center bar or press Ctrl+Shift+P for the command palette (every action and shortcut).",
+         w => w.CommandCenterBtn),
+        new("Project & import",
+         "Project panel: bins, ratings, keywords, proxies. File → Import Media (Ctrl+I), Record Screen / Webcam / Voice-over, Relink Offline Media, Collect Files, Import Sequence (XML, OTIO, EDL).",
+         w => w.ActProject),
+        new("Source monitor",
+         "Window → Source Monitor (or the command palette) for Insert (, ) and Overwrite (. ) at the playhead, Match Frame (F), and In / Out marks.",
+         w => w.EditorCard),
+        new("Program monitor",
+         "Space and transport controls play the active sequence. Resolution 1/2 and 1/4 ease scrubbing; F11 is full-screen playback.",
+         w => w.EditorCard),
+        new("Formats & layout",
+         "16:9, Shorts (9:16), 1:1, and 4:5 toggles set the sequence shape. Layout chooses Fill (crop), Fit + blur, or Fit (bars). Sequence menu mirrors these and adds Sequence Settings….",
+         w => w.Fmt169),
+        new("Auto reframe",
+         "With Layout on Fill, Auto reframe pans V1 clips to keep a tracked object or subject in frame. Clip → Auto Reframe with Push-in… adds a zoom path.",
+         w => w.AutoReframeBtn.IsVisible ? w.AutoReframeBtn : w.EditorTools),
+        new("Auto-create Shorts",
+         "Auto-create Shorts scans markers, speech, loud moments, and cuts, then offers 1080×1920 Short sequences. Program monitor button or Publish → Auto-create Shorts….",
+         w => w.AutoShortsBtn.IsVisible ? w.AutoShortsBtn : w.EditorTools),
+        new("Objects & masks",
+         "Select object (AI click), ellipse, rectangle, or freehand masks on the Program monitor. ◀ Track / Track ▶ / ◀ Both ▶ propagate masks; keyframes live in Effect Controls.",
+         w => w.ToolAI),
+        new("Timeline tools",
+         "Select (V), Razor (C), Trim (B ripple, N rolling, R rate, Y slip, U slide). Add Edit (Ctrl+K), Delete / Ripple Delete, In–Out Lift (;) and Extract ('), Snap (S), time snap, zoom.",
+         w => w.ToolSelect),
+        new("Keyframes",
+         "KEYFRAMES tab: dope sheet and graph editor for the selected clip — Linear, Easy Ease, Hold, and more on the bar above.",
+         w => w.TabKeys),
+        new("Sequences & nests",
+         "Tabs across the timeline switch sequences (+ for New Sequence). Sequence → Nest…, Adjustment Layer, multi-camera, render previews, duplicate / rename / delete.",
+         w => w.SeqTabs),
+        new("Effect Controls",
+         "Motion, opacity, colour, transitions, and stacked effects for the selected clip. Ctrl+Alt+B toggles this panel; drag chips in the Inspector header to reorder FX.",
+         w => w.InspCard),
+        new("Clip menu",
+         "Clip menu: Speed/Duration (Ctrl+R), frame hold, presets, scene edit detection, sync by sound, beats / cut to the beat, auto ducking, colour match, node comp, remove background, blur faces, nest, and paste attributes (Edit menu).",
+         w => w.MenuBar),
+        new("Titles & captions",
+         "Titles panel: styled text, themes, roll/crawl, verse graphics. Titles on the timeline; Captions panel builds speech captions and SRT/VTT; Marker → Copy YouTube Chapters.",
+         w => w.ActTitles),
+        new("Library",
+         "Library: cinematic transitions (Ctrl+D / Ctrl+Shift+D / Shift+D), looks, stickers, and graphic templates — preview on the selected clip before you apply.",
+         w => w.ActEffects),
+        new("Colour & scopes",
+         "Lumetri Scopes (waveform, parade, vectorscope, histogram). Clip → Auto Colour or Colour Match; grade in Effect Controls — curves, HSL secondary, LUTs, HDR tone-map (media HDR menu).",
+         w => w.ActScopes),
+        new("Audio",
+         "Audio Track Mixer: volume, pan, mute, solo, automation, submixes, meters. Clip → Detect Beats, Auto Ducking…; Sequence → Match Loudness; VST3 under Help.",
+         w => w.ActMixer),
+        new("Transcript",
+         "Transcript panel: edit the video by editing words. Captions panel is separate for timed subtitles and export.",
+         w => w.ActTranscript),
+        new("Markers & history",
+         "Markers menu and Markers dock: sequence and clip markers, chapters. Edit → History lists undo steps; Edit → Markers opens the dock.",
+         w => w.PanelCard),
+        new("Export & queue",
+         "Export (Ctrl+E) with presets; title-bar Export is the same. File → Export EDL / OpenTimelineIO; Queue panel runs background exports; Smart Render where enabled.",
+         w => w.ActQueue),
+        new("Publish",
+         "Publish → Publish… (Ctrl+Shift+U), Thumbnail Studio…, Intro & Hook…, Auto-create Shorts…, per-platform upload, Accounts & Upload Settings, auto-upload after export.",
+         w => w.MenuBar),
+        new("View & workspaces",
+         "View: side bar (Ctrl+B), panels, color themes, Nature Backgrounds, Customize Theme…. Window: float Program / Timeline, workspaces, maximize panel under mouse (`).",
+         w => w.ActSettings),
+        new("Help & status",
+         "Status bar: task text, daily Bible verse, format chip. Help: Keyboard Shortcuts, Tutorial, Advanced Tutorial, Check for Updates, About.",
+         w => w.StatusCard),
+    };
+
+    public static void Show(MainWindow win) => new TutorialHost(win, Steps, persistTutorialDone: false, showDontShowAgain: false).Start();
+
+    internal static IReadOnlyList<string> StepTitles => Steps.Select(s => s.Title).ToList();
 }
 
 sealed class TutorialHost
 {
     readonly MainWindow win;
+    readonly SpotlightStep[] steps;
+    readonly bool persistTutorialDone;
+    readonly bool showDontShowAgain;
     readonly Canvas stage;
     readonly ShapePath dimPath = new() { IsHitTestVisible = true };
     readonly Border glow = new() { IsHitTestVisible = false, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2) };
@@ -41,39 +156,19 @@ sealed class TutorialHost
     readonly StackPanel dots = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 14) };
     readonly Button nextBtn, backBtn;
     readonly TranslateTransform cardShift = new();
+    readonly Button neverLink;
     int step;
     Rect hole;
     bool dismissForever;
 
-    // Short spotlight tour; last step points at the activity-bar Support/Donate control.
-    static readonly (string Title, string Body, Func<MainWindow, FrameworkElement?>? Target)[] Steps =
-    {
-        ("Meet your desk",
-         "Import, preview, cut, and export — all on one screen. This takes under a minute.",
-         null),
-        ("Bring in your media",
-         "Import with Ctrl+I. Clips land here; drag them onto the timeline below.",
-         w => w.SideCard),
-        ("Watch and cut",
-         "Space plays. J / K / L shuttle. Select (V) and Razor (C) live on the timeline.",
-         w => w.EditorCard),
-        ("Shape the cut",
-         "Edit on the timeline. Click the Properties chip for a quick edit of the selected clip.",
-         w => w.PanelCard),
-        ("Make it yours",
-         "Theme menu (top right) restyles the desk. Library previews effects on your selected clip. Help → Tutorial reopens this anytime.",
-         w => w.StatusCard),
-        ("Support / Donate",
-         "Optional support lives on the left icon bar (black & gold, above Settings). First click shows a short prayer prompt; Continue or a later click opens Stripe. V-Edit stays free — support does not unlock features.",
-         w => w.ActSupportDonate),
-    };
+    internal static IReadOnlyList<string> StepTitles => Tutorial.StepTitles;
 
-    /// <summary>Tutorial step titles (tests / docs).</summary>
-    internal static IReadOnlyList<string> StepTitles => Steps.Select(s => s.Title).ToList();
-
-    public TutorialHost(MainWindow win)
+    public TutorialHost(MainWindow win, SpotlightStep[] steps, bool persistTutorialDone, bool showDontShowAgain)
     {
         this.win = win;
+        this.steps = steps;
+        this.persistTutorialDone = persistTutorialDone;
+        this.showDontShowAgain = showDontShowAgain;
         stage = new Canvas { Background = Brushes.Transparent, ClipToBounds = true };
         Panel.SetZIndex(stage, 20000);
         if (win.Content is Grid root) { Grid.SetRowSpan(stage, 99); Grid.SetColumnSpan(stage, 99); root.Children.Add(stage); }
@@ -125,11 +220,12 @@ sealed class TutorialHost
         };
         skipLink.Click += (_, _) => Finish(dismissForever);
 
-        var neverLink = new Button
+        neverLink = new Button
         {
             Content = "Don’t show again", Padding = new Thickness(0, 0, 0, 0), Background = Brushes.Transparent,
             BorderThickness = new Thickness(0), Opacity = 0.5, Cursor = Cursors.Hand, FontSize = 11,
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0),
+            Visibility = showDontShowAgain ? Visibility.Visible : Visibility.Collapsed,
         };
         neverLink.Click += (_, _) => Finish(true);
 
@@ -173,7 +269,7 @@ sealed class TutorialHost
     void BuildDots()
     {
         dots.Children.Clear();
-        for (int i = 0; i < Steps.Length; i++)
+        for (int i = 0; i < steps.Length; i++)
         {
             var d = new Ellipse
             {
@@ -194,11 +290,11 @@ sealed class TutorialHost
     void Paint(bool animate)
     {
         double sw = Math.Max(1, stage.ActualWidth), sh = Math.Max(1, stage.ActualHeight);
-        var s = Steps[step];
-        stepLabel.Text = $"{step + 1} of {Steps.Length}";
+        var s = steps[step];
+        stepLabel.Text = $"{step + 1} of {steps.Length}";
         title.Text = s.Title;
         body.Text = s.Body;
-        bool last = step == Steps.Length - 1;
+        bool last = step == steps.Length - 1;
         nextBtn.Content = last ? "Done" : "Next";
         backBtn.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
 
@@ -226,7 +322,6 @@ sealed class TutorialHost
         if (!hasHole)
             hole = new Rect(sw / 2 - 1, sh / 2 - 1, 2, 2); // degenerate: full dim
 
-        // Spotlight cutout (dim everywhere except the hole)
         var full = new RectangleGeometry(new Rect(0, 0, sw, sh));
         Geometry cut = hasHole
             ? new CombinedGeometry(GeometryCombineMode.Exclude, full, new RectangleGeometry(hole, 10, 10))
@@ -256,11 +351,9 @@ sealed class TutorialHost
         }
         else
         {
-            // Prefer below the hole; flip above if needed. Keep 16px margin.
             bool below = hole.Bottom + 16 + ch < sh - 16;
             x = Math.Clamp(hole.Left + hole.Width / 2 - cw / 2, 16, Math.Max(16, sw - cw - 16));
             y = below ? hole.Bottom + 14 : Math.Max(16, hole.Top - ch - 14);
-            // If still overlaps badly (very tall hole), pin to opposite side of screen
             if (hole.Height > sh * 0.55)
             {
                 y = hole.Top > sh * 0.4 ? 24 : sh - ch - 24;
@@ -272,7 +365,6 @@ sealed class TutorialHost
         {
             var ax = new DoubleAnimation(x, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             var ay = new DoubleAnimation(y, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            // Canvas position via Left/Top animations
             card.BeginAnimation(Canvas.LeftProperty, ax);
             card.BeginAnimation(Canvas.TopProperty, ay);
             card.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(180)));
@@ -288,7 +380,7 @@ sealed class TutorialHost
 
     void Advance()
     {
-        if (step >= Steps.Length - 1) { Finish(dismissForever); return; }
+        if (step >= steps.Length - 1) { Finish(dismissForever); return; }
         step++;
         Paint(animate: true);
     }
@@ -296,7 +388,7 @@ sealed class TutorialHost
     void Finish(bool saveSkip)
     {
         dismissForever = saveSkip || dismissForever;
-        if (dismissForever)
+        if (persistTutorialDone && dismissForever)
         {
             AppSettings.Current.TutorialDone = true;
             AppSettings.Save();

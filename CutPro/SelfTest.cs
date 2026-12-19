@@ -426,6 +426,10 @@ public static class SelfTest
               && !SupportDonate.Message.Contains("owner.html", StringComparison.OrdinalIgnoreCase));
         Check("tutorial ends with Support / Donate",
               Tutorial.StepTitles.Count >= 1 && Tutorial.StepTitles[^1] == "Support / Donate");
+        Check("tutorial includes Auto-create Shorts and points to Advanced Tutorial",
+              Tutorial.StepTitles.Contains("Auto-create Shorts")
+              && Tutorial.StepTitles[^2] == "Make it yours"
+              && AdvancedTutorial.StepTitles.Count >= 20);
         {
             SupportDonate.Reset();
             var opened = new List<string>();
