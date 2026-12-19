@@ -314,6 +314,7 @@ public partial class MainWindow
             case "Help":
                 Add(MI("Keyboard Shortcuts", "", () => ShowSideView("Settings")), MI("Command Palette…", K("view.palette"), () => OpenPalette()),
                     MI("Tutorial…", "", () => Tutorial.Show(this, force: true)),
+                    MI("Advanced Tutorial…", "", () => AdvancedTutorial.Show(this)),
                     MI("VST3 Plug-ins…", "", () => Vst3.Show(this)),
                     MI(AppInfo.MinistryName + "…", "", () => OpenUrl(AppInfo.MinistryUrl)), "-",
                     MI("Website", "", () => OpenUrl(AppInfo.Website)),
@@ -629,6 +630,7 @@ public partial class MainWindow
         list.Add(new("Preferences: Nature Backgrounds…", "", () => NatureBgUi.Show(this)));
         list.Add(new("Preferences: Customize Theme…", "", () => CustomThemeUi.Show(this)));
         list.Add(new("Help: Tutorial…", "", () => Tutorial.Show(this, force: true)));
+        list.Add(new("Help: Advanced Tutorial…", "", () => AdvancedTutorial.Show(this)));
         list.Add(new("Help: Support/Donate", "", ShowSupportDonate));
         list.Add(new("Help: Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)));
         list.Add(new("Help: About " + AppInfo.Name, "", ShowAbout));
