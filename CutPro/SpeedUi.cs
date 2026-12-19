@@ -134,8 +134,10 @@ public partial class MainWindow
     }
 
 
-    /// <summary>Thumbnail Studio / Intro &amp; Hook windows (one each).</summary>
-    ThumbnailWindow? thumbWin; HookWindow? hookWin;
+    /// <summary>Thumbnail Studio / Intro &amp; Hook / Auto-create Shorts windows (one each).</summary>
+    ThumbnailWindow? thumbWin; HookWindow? hookWin; ShortsWindow? shortsWin;
+
+    void AutoShorts_Click(object s, RoutedEventArgs e) => OpenShorts();
     internal void OpenThumbnails()
     {
         if (ed.Clips.Count(c => c.Kind is ClipKind.Video or ClipKind.Image) == 0) { Alert.Show(this, "Add a video or picture to the timeline first.", "Thumbnail Studio"); return; }
@@ -149,6 +151,13 @@ public partial class MainWindow
         Pause();
         if (hookWin is { IsLoaded: true }) { hookWin.Activate(); return; }
         hookWin = new HookWindow(this, ed) { Owner = this }; hookWin.Show();
+    }
+    internal void OpenShorts()
+    {
+        if (ed.End < ShortsPlanner.MinDur - 0.1) { Alert.Show(this, "Add at least 15 seconds of video to the timeline first.", "Auto-create Shorts"); return; }
+        Pause();
+        if (shortsWin is { IsLoaded: true }) { shortsWin.Activate(); return; }
+        shortsWin = new ShortsWindow(this, ed) { Owner = this }; shortsWin.Show();
     }
     /// <summary>Background renders of speed changes show in the status bar.</summary>
     void InitSpeed()

@@ -346,6 +346,8 @@
                         </ComboBox>
                         <Button x:Name="AutoReframeBtn" Style="{StaticResource Flat}" Content="Auto reframe" Click="AutoReframe_Click" Visibility="Collapsed"
                                 ToolTip="Pan every V1 clip to keep the subject in frame (follows a tracked object mask when there is one)"/>
+                        <Button x:Name="AutoShortsBtn" Style="{StaticResource Flat}" Content="Auto-create Shorts" Click="AutoShorts_Click" Visibility="Collapsed"
+                                ToolTip="Analyze this sequence and add vertical 9:16 Short sequences from markers, speech, loud audio, and shot changes"/>
                         <Rectangle Width="{DynamicResource Th.SepW}" Fill="{DynamicResource B.Th.Sep}" Margin="8,6"/>
                         <TextBlock x:Name="ObjLabel" Text="Objects" Foreground="{DynamicResource B.Fg.Dim}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <ToggleButton x:Name="ToolAI" Style="{StaticResource Tool}" Tag="AI" Click="ObjTool_Click"

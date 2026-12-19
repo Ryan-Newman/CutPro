@@ -115,7 +115,7 @@ public static class HistoryLabels
     {
         ["ColorUi"] = "Lumetri Color", ["ColorControls"] = "Lumetri Color", ["CompositeUi"] = "Composite", ["AudioFxUi"] = "Audio Effects", ["InspectorText"] = "Title",
         ["KeyframeEditor"] = "Keyframes", ["KeyframeUi"] = "Keyframes", ["ObjectUi"] = "Object Mask", ["PinUi"] = "Corner Pin", ["StabUi"] = "Stabilize",
-        ["CaptionsUi"] = "Captions", ["Captioning"] = "Captions", ["EffectsUi"] = "Transition", ["HookStudio"] = "Intro & Hook", ["Reframe"] = "Auto Reframe",
+        ["CaptionsUi"] = "Captions", ["Captioning"] = "Captions", ["EffectsUi"] = "Transition", ["HookStudio"] = "Intro & Hook", ["ShortsStudio"] = "Auto-create Shorts", ["Reframe"] = "Auto Reframe",
         ["TimelineBands"] = "Volume Band", ["MixerUi"] = "Audio Track Mixer", ["SpeedUi"] = "Speed", ["Lens"] = "Lens Distortion",
         ["NodeCompUi"] = "Node Comp",
     };

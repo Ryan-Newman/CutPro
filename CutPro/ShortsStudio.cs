@@ -1,0 +1,327 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace CutPro;
+
+/// <summary>A proposed vertical clip from a long-form sequence (timeline seconds on the source sequence).</summary>
+public sealed record ShortProposal(double Start, double End, string Label, double Score, string Why);
+
+/// <summary>Finds Short-sized spans using speech scoring, loud moments, scene changes, markers, and V1 edits — no new AI models.</summary>
+public static class ShortsPlanner
+{
+    public const double MinDur = 15, DefaultMaxDur = 60, HardMaxDur = 180;
+
+    public static SeqFormat ShortFormat(Editor ed) =>
+        SeqFormat.Of(1080, 1920, TimeUtil.Fps, Editor.W > Editor.H ? ReframeMode.Fill : ed.Seq.Reframe);
+
+    static double Fr(double t) => Math.Round(t * TimeUtil.Fps) / TimeUtil.Fps;
+
+    /// <summary>Clamps and frames [start, end] to sensible Short length on [0, duration].</summary>
+    public static (double a, double b) NormalizeSpan(double start, double end, double duration, double maxDur = DefaultMaxDur)
+    {
+        maxDur = Math.Clamp(maxDur, MinDur, HardMaxDur);
+        double a = Fr(start), b = Fr(end);
+        if (b <= a) b = Fr(a + MinDur);
+        if (b - a < MinDur)
+        {
+            double need = MinDur - (b - a);
+            a = Math.Max(0, Fr(a - need * 0.35));
+            b = Fr(Math.Min(duration, b + need * 0.65));
+            if (b - a < MinDur) a = Math.Max(0, Fr(b - MinDur));
+        }
+        if (b - a > maxDur)
+        {
+            double mid = (a + b) / 2;
+            a = Fr(mid - maxDur / 2);
+            b = Fr(a + maxDur);
+            if (b > duration) { b = Fr(duration); a = Fr(Math.Max(0, b - maxDur)); }
+        }
+        if (b > duration + 1e-6) { double shift = b - duration; a = Math.Max(0, a - shift); b = duration; }
+        return (a, b);
+    }
+
+    static string LabelOf(string? text, string fallback) =>
+        text is { Length: > 2 } t ? Analyzer.Shorten(t.Replace('\n', ' ').Trim(), 42) : fallback;
+
+    static void Add(List<ShortProposal> list, double start, double end, string label, double score, string why, double duration, double maxDur)
+    {
+        if (duration < MinDur - 1e-6) return;
+        var (a, b) = NormalizeSpan(start, end, duration, maxDur);
+        if (b - a < MinDur - 1e-6) return;
+        list.Add(new ShortProposal(a, b, label, score, why));
+    }
+
+    /// <summary>Sequence markers (point or span) and chapter markers.</summary>
+    public static void FromMarkers(Editor ed, List<ShortProposal> list, double duration, double maxDur)
+    {
+        var marks = ed.Markers.OrderBy(m => m.T).ToList();
+        for (int i = 0; i < marks.Count; i++)
+        {
+            var m = marks[i];
+            double len = m.Dur > 0 ? m.Dur : Math.Min(maxDur, 45);
+            double end = m.T + len;
+            if (i + 1 < marks.Count && end > marks[i + 1].T - 5) end = marks[i + 1].T;
+            string name = m.Name.Trim().Length > 0 ? m.Name.Trim() : m.Chapter ? "Chapter" : "Marker";
+            double sc = 2.0 + (m.Chapter ? 0.6 : 0) + Math.Min(0.4, name.Length / 40.0);
+            Add(list, m.T, end, name, sc, m.Chapter ? "sequence chapter marker" : "sequence marker", duration, maxDur);
+        }
+    }
+
+    /// <summary>Transcript lines and on-screen titles (when present).</summary>
+    public static void FromSpeech(Editor ed, ContentInfo? info, List<ShortProposal> list, double duration, double maxDur)
+    {
+        if (info != null && info.HasSpeech)
+        {
+            foreach (var h in Hooks.FromTranscript(info))
+            {
+                double pad = Math.Max(4, (MinDur - (h.End - h.Start)) / 2);
+                Add(list, h.Start - pad, h.End + pad, LabelOf(h.Text, "Highlight"), 2.5 + h.Score, h.Why, duration, maxDur);
+            }
+        }
+        foreach (var c in ed.Clips.Where(c => c.Kind == ClipKind.Text && !ed.TrackOff[c.Track]).OrderBy(c => c.Start))
+        {
+            if (Themes.IsPlaceholder(c.Text)) continue;
+            var t = c.Text.Replace('\n', ' ').Trim();
+            if (t.Length < 4) continue;
+            double sc = 1.5 + Hooks.ScoreLine(t, c.Start) * 0.35;
+            Add(list, c.Start, c.End + 8, LabelOf(t, "On-screen text"), sc, "title or caption on the timeline", duration, maxDur);
+        }
+    }
+
+  /// <summary>Loudest stretches of the timeline mix.</summary>
+    public static void FromEnergy(Editor ed, List<ShortProposal> list, double duration, double maxDur)
+    {
+        var srcs = Mixer.Sources(ed, Transitions.Compute(ed), new()).ToArray();
+        var master = Mixer.MasterOf(ed);
+        foreach (var h in Hooks.FromLoudness(srcs, master, duration))
+            Add(list, h.Start - 6, h.End + 18, "Loud moment", 1.6 + h.Score * 0.08, h.Why, duration, maxDur);
+    }
+
+    /// <summary>Shot boundaries on V1 (ffmpeg scene score), mapped to timeline time.</summary>
+    public static void FromSceneCuts(Editor ed, string ff, IReadOnlyList<(Clip clip, List<double> srcTimes)> sceneHits, List<ShortProposal> list, double duration, double maxDur)
+    {
+        var cuts = new SortedSet<double> { 0 };
+        foreach (var (c, times) in sceneHits)
+            foreach (var s in times)
+            {
+                double t = Fr(TimeMap.Out(c, s));
+                if (t > 0.2 && t < duration - 0.2) cuts.Add(t);
+            }
+        foreach (var c in ed.Clips.Where(c => c.Track == Tracks.V1 && c.Kind is ClipKind.Video or ClipKind.Image && !ed.TrackOff[c.Track]))
+        {
+            if (c.Start > 0.2) cuts.Add(Fr(c.Start));
+            if (c.End < duration - 0.2) cuts.Add(Fr(c.End));
+        }
+        var points = cuts.ToList();
+        for (int i = 0; i < points.Count; i++)
+        {
+            double a = points[i], b = i + 1 < points.Count ? points[i + 1] : duration;
+            if (b - a < MinDur) continue;
+            while (b - a > maxDur && i + 1 < points.Count)
+            {
+                i++;
+                b = points[i];
+            }
+            if (b - a < MinDur) continue;
+            Add(list, a, b, $"Shot {list.Count + 1}", 1.2, "scene change on V1", duration, maxDur);
+        }
+    }
+
+    /// <summary>Merge overlaps, pick the best-scoring non-overlapping set (up to <paramref name="maxCount"/>).</summary>
+    public static List<ShortProposal> PickBest(IEnumerable<ShortProposal> raw, int maxCount = 8)
+    {
+        var ranked = raw.OrderByDescending(p => p.Score).ThenBy(p => p.Start).ToList();
+        var picked = new List<ShortProposal>();
+        foreach (var p in ranked)
+        {
+            if (picked.Any(q => p.Start < q.End - 3 && p.End > q.Start + 3)) continue;
+            picked.Add(p);
+            if (picked.Count >= maxCount) break;
+        }
+        return picked.OrderBy(p => p.Start).ToList();
+    }
+
+    public static List<ShortProposal> Plan(Editor ed, ContentInfo? info, IReadOnlyList<(Clip clip, List<double> srcTimes)>? scenes, double maxDur = DefaultMaxDur)
+    {
+        double duration = ed.End;
+        if (duration < MinDur) return new();
+        var list = new List<ShortProposal>();
+        FromMarkers(ed, list, duration, maxDur);
+        FromSpeech(ed, info, list, duration, maxDur);
+        FromEnergy(ed, list, duration, maxDur);
+        if (scenes != null && scenes.Count > 0)
+        {
+            var ff = Exporter.FindFfmpeg();
+            if (ff != null) FromSceneCuts(ed, ff, scenes, list, duration, maxDur);
+        }
+        return PickBest(list);
+    }
+}
+
+/// <summary>Auto-create Shorts: analyze the active sequence and add 9:16 sequences to the project.</summary>
+sealed class ShortsWindow : Window
+{
+    readonly MainWindow main; readonly Editor ed;
+    readonly StackPanel listPanel = new();
+    readonly TextBlock status = new() { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+    readonly Slider maxLen = new() { Minimum = 30, Maximum = 180, Value = ShortsPlanner.DefaultMaxDur, TickFrequency = 15, IsSnapToTickEnabled = true };
+    List<ShortProposal> proposals = new();
+    readonly HashSet<ShortProposal> chosen = new();
+
+    public ShortsWindow(MainWindow main, Editor ed)
+    {
+        this.main = main; this.ed = ed;
+        status.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+        Title = "Auto-create Shorts"; Width = 880; Height = 620; MinWidth = 720; MinHeight = 480;
+        ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.Transparent;
+        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; UseLayoutRounding = true;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 44, GlassFrameThickness = new Thickness(-1),
+            ResizeBorderThickness = new Thickness(6), CornerRadius = new CornerRadius(8), UseAeroCaptionButtons = false });
+        var root = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        root.SetResourceReference(Border.BackgroundProperty, "B.Glass.Tint");
+        root.SetResourceReference(Border.BorderBrushProperty, "B.Glass.Edge");
+        Content = root;
+        SourceInitialized += (_, _) => AlertWindow.Backdrop(this, root);
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 16) };
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition());
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        var head = new DockPanel();
+        var close = new Button { Content = "", FontSize = 10, Style = (Style)main.FindResource("Icon"), Width = 36, Height = 30, VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(close, true);
+        close.Click += (_, _) => Close(); DockPanel.SetDock(close, Dock.Right);
+        head.Children.Add(close);
+        head.Children.Add(Th(new TextBlock { Text = "Auto-create Shorts", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.Fg"));
+        Grid.SetRow(head, 0); grid.Children.Add(head);
+
+        var intro = new TextBlock
+        {
+            Text = "Finds vertical Short candidates from markers, speech or on-screen text, loud audio, and shot changes on V1 (ffmpeg scene score). "
+                 + "Nothing here understands your story — it ranks signals CutPro can measure. Each Short is a new 1080×1920 sequence (Fill layout).",
+            TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 8)
+        };
+        intro.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+        Grid.SetRow(intro, 1); grid.Children.Add(intro);
+
+        listPanel.Margin = new Thickness(0, 4, 0, 0);
+        Grid.SetRow(listPanel, 2); grid.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = listPanel });
+
+        var foot = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        foot.Children.Add(Th(new TextBlock { Text = "Max length per Short", FontWeight = FontWeights.SemiBold }, "B.Fg"));
+        foot.Children.Add(maxLen);
+        var analyze = Btn("Analyze again", () => _ = AnalyzeAsync());
+        var create = new Button { Content = "Create selected Shorts", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        create.SetResourceReference(StyleProperty, "Primary");
+        create.Click += (_, _) => Create();
+        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(analyze);
+        row.Children.Add(Btn("Select all", () => { foreach (var p in proposals) chosen.Add(p); RenderList(); }));
+        row.Children.Add(Btn("Select none", () => { chosen.Clear(); RenderList(); }));
+        foot.Children.Add(row);
+        foot.Children.Add(create);
+        foot.Children.Add(status);
+        Grid.SetRow(foot, 3); grid.Children.Add(foot);
+        root.Child = grid;
+
+        Loaded += async (_, _) => await AnalyzeAsync();
+    }
+
+    static T Th<T>(T e, string key) where T : FrameworkElement { e.SetResourceReference(TextBlock.ForegroundProperty, key); return e; }
+    TextBlock Dim(string s) => Th(new TextBlock { Text = s, FontSize = 11.5, TextWrapping = TextWrapping.Wrap }, "B.Fg.Dim");
+    Button Btn(string text, Action a) { var b = new Button { Content = text, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 8, 6) }; b.Click += (_, _) => a(); return b; }
+
+    void RenderList()
+    {
+        listPanel.Children.Clear();
+        if (proposals.Count == 0)
+        {
+            listPanel.Children.Add(Dim("No Short-sized spans found — try markers, speech (Whisper), or a longer video."));
+            return;
+        }
+        foreach (var p in proposals)
+        {
+            var card = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 0, 0, 6), BorderThickness = new Thickness(1) };
+            card.SetResourceReference(Border.BackgroundProperty, "B.Input.Bg"); card.SetResourceReference(Border.BorderBrushProperty, "B.Input.Border");
+            var dp = new DockPanel();
+            var cb = new CheckBox { IsChecked = chosen.Contains(p), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 8, 0) };
+            cb.Click += (_, _) => { if (cb.IsChecked == true) chosen.Add(p); else chosen.Remove(p); };
+            DockPanel.SetDock(cb, Dock.Left); dp.Children.Add(cb);
+            var play = new Button { Content = "", FontSize = 12, Style = (Style)main.FindResource("Icon"), Width = 28, ToolTip = "Go to this range in the timeline" };
+            play.Click += (_, _) => { ed.Seek(p.Start); ed.MarkIn = p.Start; ed.MarkOut = p.End; };
+            DockPanel.SetDock(play, Dock.Right); dp.Children.Add(play);
+            var col = new StackPanel();
+            col.Children.Add(Th(new TextBlock { Text = p.Label, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }, "B.Fg"));
+            col.Children.Add(Dim($"{TimeUtil.Format(p.Start, false)} – {TimeUtil.Format(p.End, false)} ({p.End - p.Start:0.#} s) · {p.Why}"));
+            dp.Children.Add(col);
+            card.Child = dp;
+            listPanel.Children.Add(card);
+        }
+    }
+
+    async Task AnalyzeAsync()
+    {
+        status.Text = "Analyzing…";
+        proposals.Clear(); chosen.Clear(); RenderList();
+        try
+        {
+            ContentInfo? info = main.LastAnalysis;
+            if (info == null || !info.HasSpeech)
+            {
+                if (Whisper.Present)
+                {
+                    status.Text = "Listening for speech (Whisper)…";
+                    info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, new Progress<(double p, string what)>(x => status.Text = x.what), CancellationToken.None, models: true);
+                    main.LastAnalysis = info;
+                }
+                else info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, null, CancellationToken.None, models: false);
+            }
+            var ff = Exporter.FindFfmpeg();
+            List<(Clip, List<double>)>? scenes = null;
+            if (ff != null)
+            {
+                var vids = ed.Clips.Where(c => c.Track == Tracks.V1 && c.Kind == ClipKind.Video && ed.MediaOf(c) is { Seq: null, Offline: false } m && m.Type == ClipKind.Video).ToList();
+                if (vids.Count > 0)
+                {
+                    status.Text = "Finding shot changes on V1…";
+                    scenes = new List<(Clip, List<double>)>();
+                    for (int i = 0; i < vids.Count; i++)
+                    {
+                        var c = vids[i]; var m = ed.MediaOf(c)!; var (lo, hi) = TimeMap.Span(c);
+                        var hits = await Task.Run(() => SceneDetect.Find(ff, m, lo, hi, 50, 0.5, CancellationToken.None));
+                        scenes.Add((c, hits));
+                        status.Text = $"Shot changes: clip {i + 1} of {vids.Count}…";
+                    }
+                }
+            }
+            double maxDur = maxLen.Value;
+            proposals = ShortsPlanner.Plan(ed, info, scenes, maxDur);
+            chosen.Clear();
+            foreach (var p in proposals) chosen.Add(p);
+            RenderList();
+            status.Text = proposals.Count == 0
+                ? "Nothing to propose — need at least 15 s of timeline and one strong signal."
+                : $"{proposals.Count} proposal{(proposals.Count == 1 ? "" : "s")}. Tick the ones to keep, then create sequences (review in the Project panel; open each to fine-tune pan with Auto reframe).";
+        }
+        catch (Exception ex) { status.Text = "Analysis failed: " + ex.Message; }
+    }
+
+    void Create()
+    {
+        var picked = proposals.Where(chosen.Contains).OrderBy(p => p.Start).ToList();
+        if (picked.Count == 0) { status.Text = "Select at least one proposal."; return; }
+        var fmt = ShortsPlanner.ShortFormat(ed);
+        var plans = picked.Select((p, i) => (p.Start, p.End, Regex.Replace(p.Label, @"[^\w\s\-#]+", "").Trim().Length > 0 ? "Short — " + p.Label : $"Short {i + 1:00}")).ToList();
+        var made = ed.CreateShortSequences(plans, fmt);
+        if (made.Count == 0) { status.Text = "Could not create sequences (empty ranges or offline media)."; return; }
+        ed.Activate(made[0]);
+        status.Text = $"Created {made.Count} Short sequence{(made.Count == 1 ? "" : "s")} in the Project panel. Open each to preview; use Auto reframe on V1 in Fill layout if needed; export with YouTube Shorts preset.";
+    }
+}

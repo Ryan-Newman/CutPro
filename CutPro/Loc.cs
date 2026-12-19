@@ -228,7 +228,8 @@ public static class Loc
         "Sequence Settings|Sequenzeinstellungen|Ajustes de secuencia|Paramètres de séquence", "Apply Title Theme|Titeldesign anwenden|Aplicar tema de títulos|Appliquer le thème des titres",
         "New Sequence|Neue Sequenz|Nueva secuencia|Nouvelle séquence", "Delete Sequence|Sequenz löschen|Eliminar secuencia|Supprimer la séquence", "Rename Sequence|Sequenz umbenennen|Cambiar nombre de secuencia|Renommer la séquence",
         "Keyframes|Keyframes|Fotogramas clave|Images clés", "Composite|Komposition|Composición|Composition", "Audio Effects|Audioeffekte|Efectos de audio|Effets audio", "Corner Pin|Eckpunkte|Anclaje de esquinas|Coins",
-        "Intro & Hook|Intro & Hook|Intro y gancho|Intro et accroche", "Speed|Geschwindigkeit|Velocidad|Vitesse", "Lens Distortion|Objektivverzerrung|Distorsión de lente|Distorsion de l'objectif",
+        "Intro & Hook|Intro & Hook|Intro y gancho|Intro et accroche", "Auto-create Shorts|Auto-create Shorts|Crear Shorts automáticamente|Créer des Shorts automatiquement",
+        "Speed|Geschwindigkeit|Velocidad|Vitesse", "Lens Distortion|Objektivverzerrung|Distorsión de lente|Distorsion de l'objectif",
         "Add Clip Marker|Clipmarke hinzufügen|Añadir marcador de clip|Ajouter un marqueur de plan", "Delete Marker|Marke löschen|Eliminar marcador|Supprimer le marqueur",
         "steps|Schritte|pasos|étapes", "undone|rückgängig|deshechos|annulées",
         // command palette / shortcut groups
