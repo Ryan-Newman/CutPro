@@ -218,8 +218,8 @@ public partial class MainWindow
                     MI("Audio Track Mixer…", "", () => ShowSideView("Mixer")),
                     MI("Match Loudness of Selected Clips (−14 LUFS)", "", () => _ = MatchLoudnessAsync()), "-",
                     MI("Sections from markers", "", () => ed.SyncSectionsFromMarkers()),
-                    MI($"{ViralTemplate.Name} Template…", "", () => new ViralTemplateDialog(this, ed).ShowDialog()),
-                    MI("Auto-edit…", "", () => new AutoEditWindow(this, ed).Show()));
+                    AutoEditMenu.Create(this, ed, null),
+                    MI($"{ViralTemplate.Name} Template…", "", () => new ViralTemplateDialog(this, ed).ShowDialog()));
                 break;
             }
             case "Clip":

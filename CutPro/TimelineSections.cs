@@ -6,7 +6,7 @@ namespace CutPro;
 /// <summary>Coloured section bands behind clips on the timeline (partial TimelineView).</summary>
 public partial class TimelineView
 {
-    const double CollapsedBandH = 22;
+    internal const double CollapsedSectionBandH = 22;
 
     void DrawSections(DrawingContext dc)
     {
@@ -24,7 +24,7 @@ public partial class TimelineView
                 if (x2 < HeaderW || x1 > W) continue;
                 if (s.Collapsed && r != Tracks.V1) continue;
                 var rect = s.Collapsed
-                    ? new Rect(Math.Max(HeaderW, x1), RulerH + 2, Math.Max(2, x2 - x1), CollapsedBandH)
+                    ? new Rect(Math.Max(HeaderW, x1), RulerH + 2, Math.Max(2, x2 - x1), CollapsedSectionBandH)
                     : new Rect(Math.Max(HeaderW, x1), y + 1, Math.Max(2, x2 - x1), rh - 2);
                 byte alpha = (byte)(video ? 0x48 : 0x38);
                 dc.DrawRectangle(SeqSections.Fill(s.Kind, alpha), null, rect);
