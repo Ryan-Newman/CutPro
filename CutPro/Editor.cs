@@ -321,9 +321,9 @@ public partial class Editor
     }
     /// <summary>Raised before undo/redo (running mask tracking stops first).</summary>
     public event Action? HistoryMoving;
-    public void Undo() { HistoryMoving?.Invoke(); Commit(); MixEnd(); MarkEnd(); if (undo.Count == 0) return; var h = undo.Pop(); Visit(h); redo.Push(Now(h)); Apply(h); Settle(); HistoryChanged?.Invoke(); }
-    public void Redo() { HistoryMoving?.Invoke(); Commit(); MixEnd(); MarkEnd(); if (redo.Count == 0) return; var h = redo.Pop(); Visit(h); undo.Push(Now(h)); Apply(h); Settle(); HistoryChanged?.Invoke(); }
-    public void ResetHistory() { undo.Clear(); redo.Clear(); pending = null; pendingMix = null; pendingMarks = null; Settle(); HistoryChanged?.Invoke(); }
+    public void Undo() { HistoryMoving?.Invoke(); Commit(); MixEnd(); MarkEnd(); SectionEnd(); if (undo.Count == 0) return; var h = undo.Pop(); Visit(h); redo.Push(Now(h)); Apply(h); Settle(); HistoryChanged?.Invoke(); }
+    public void Redo() { HistoryMoving?.Invoke(); Commit(); MixEnd(); MarkEnd(); SectionEnd(); if (redo.Count == 0) return; var h = redo.Pop(); Visit(h); undo.Push(Now(h)); Apply(h); Settle(); HistoryChanged?.Invoke(); }
+    public void ResetHistory() { undo.Clear(); redo.Clear(); pending = null; pendingMix = null; pendingMarks = null; SectionEndPendingOnly(); Settle(); HistoryChanged?.Invoke(); }
     /// <summary>An entry of another sequence: open that sequence first (its state is what the entry restores).</summary>
     void Visit(Hist h) { if (h.SeqId != null && h.SeqId != seq.Id && Sequences.FirstOrDefault(s => s.Id == h.SeqId) is { } s) Activate(s); }
     Hist Now(Hist h) => (h.Proj != null ? new Hist(null, Proj: SnapProj()) : h.Mix != null ? new Hist(null, Mix: SnapMix(), SeqId: seq.Id)
