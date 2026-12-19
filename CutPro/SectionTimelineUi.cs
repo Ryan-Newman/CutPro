@@ -12,9 +12,16 @@ public partial class TimelineView
 
     bool SectionMenu(Point p)
     {
-        if (p.Y < RulerH || p.X < HeaderW) return false;
         if (SectionAt(p) is not { } s) return false;
         var menu = new ContextMenu();
+        AddSectionMenuItems(menu, s);
+        menu.PlacementTarget = this; menu.IsOpen = true;
+        return true;
+    }
+
+    /// <summary>Container commands — used by the empty-area menu and as a submenu on clip right-click.</summary>
+    internal void AddSectionMenuItems(ItemsControl menu, SeqSection s)
+    {
         MenuItem Item(string text, Action a, ItemsControl? into = null, bool check = false, bool enabled = true)
         {
             var mi = new MenuItem { Header = text, IsChecked = check, IsEnabled = enabled };
@@ -29,8 +36,6 @@ public partial class TimelineView
             Ed.SectionEdit(() => { var x = Ed.Sections.FirstOrDefault(z => z.Id == s.Id); if (x != null) x.TransitionAfter = null; }, "Section transition"), enabled: s.TransitionAfter != null);
         menu.Items.Add(new Separator());
         Item("Remove container", () => Ed.RemoveSection(s.Id));
-        menu.PlacementTarget = this; menu.IsOpen = true;
-        return true;
     }
 }
 
