@@ -90,7 +90,7 @@ public static class AutoEditEngine
     }
 
     static async Task<List<(double A, double B)>> CollectRemovalRangesAsync(Editor ed, Clip? scope, double rangeA, double rangeB, AutoEditLevel level,
-        bool hasSpeech, List<Transcript.Word> words, CancellationToken ct)
+        bool hasSpeech, IReadOnlyList<Transcript.TWord> words, CancellationToken ct)
     {
         var ranges = new List<(double A, double B)>();
         if (hasSpeech && words.Count > 0)
