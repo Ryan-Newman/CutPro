@@ -165,6 +165,7 @@ public partial class TimelineView : FrameworkElement
 
         if (scrollY > Math.Max(0, ContentHeight - TrackViewport)) scrollY = Math.Max(0, ContentHeight - TrackViewport);   // (tracks removed / shrunk)
         dc.PushClip(new RectangleGeometry(new Rect(HeaderW, RulerH, Math.Max(0, W - HeaderW), Math.Max(0, H - RulerH))));
+        DrawSections(dc);
         for (int r = 0; r < Tracks.Count; r++)
         {
             double y = RowY(r), rh = RowHt(r);
@@ -222,6 +223,7 @@ public partial class TimelineView : FrameworkElement
             double a = T2X(0), b = T2X(pvEnd);
             dc.DrawRectangle(pvReady ? rangeBarBrush : rangeBrush, null, new Rect(Math.Max(HeaderW, a), 1, Math.Max(2, b - a), 3));
         }
+        DrawSectionRuler(dc);
         DrawRulerMarkers(dc);
         dc.Pop();
 

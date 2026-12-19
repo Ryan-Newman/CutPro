@@ -325,6 +325,8 @@ public class Sequence
     public double? MarkOut { get; set; }
     /// <summary>Sequence markers (timeline seconds; chapters for the export / YouTube). See <see cref="Marker"/>.</summary>
     public List<Marker>? Markers { get; set; }
+    /// <summary>Coloured timeline regions (Intro, Hook, Ending, …). See <see cref="SeqSection"/>.</summary>
+    public List<SeqSection>? Sections { get; set; }
     /// <summary>Set on a multi-camera source sequence (camera n on video track n; <see cref="MultiCamInfo"/>).</summary>
     public MultiCamInfo? MultiCam { get; set; }
     [JsonIgnore] public double End => Clips.Count == 0 ? 0 : Clips.Max(c => c.End);

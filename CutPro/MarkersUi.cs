@@ -13,6 +13,7 @@ public partial class MainWindow
     void InitMarkers()
     {
         ed.MarkersChanged += () => { Tl.InvalidateVisual(); Ph.InvalidateVisual(); markStale = true; if (MarkersView != null && Shows(MarkersView)) Dispatcher.BeginInvoke(RefreshMarkers); };
+        ed.SectionsChanged += () => Tl.InvalidateVisual();
         ed.Changed += () => { markStale = true; if (MarkersView != null && Shows(MarkersView)) Dispatcher.BeginInvoke(RefreshMarkers); };
         Tl.MarkerEditRequested += (m, c) => EditMarker(m, c);
         Tl.ClipMenuOpening += ClipMenuExtras;

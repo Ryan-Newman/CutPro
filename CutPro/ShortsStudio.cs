@@ -169,8 +169,11 @@ sealed class ShortsWindow : Window
     readonly StackPanel listPanel = new();
     readonly TextBlock status = new() { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
     readonly Slider maxLen = new() { Minimum = 30, Maximum = 180, Value = ShortsPlanner.DefaultMaxDur, TickFrequency = 15, IsSnapToTickEnabled = true };
+    readonly TextBlock maxLenSecs = new() { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
+    readonly CheckBox autoEdit = new() { Content = "Auto-edit each new Short (Medium)", Margin = new Thickness(0, 8, 0, 0) };
     List<ShortProposal> proposals = new();
     readonly HashSet<ShortProposal> chosen = new();
+    CancellationTokenSource? analyzeCts;
 
     public ShortsWindow(MainWindow main, Editor ed)
     {
@@ -186,7 +189,8 @@ sealed class ShortsWindow : Window
         root.SetResourceReference(Border.BorderBrushProperty, "B.Glass.Edge");
         Content = root;
         SourceInitialized += (_, _) => AlertWindow.Backdrop(this, root);
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
+        Closing += (_, _) => analyzeCts?.Cancel();
 
         var grid = new Grid { Margin = new Thickness(16, 0, 16, 16) };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
@@ -197,7 +201,10 @@ sealed class ShortsWindow : Window
         var head = new DockPanel();
         var close = new Button { Content = "", FontSize = 10, Style = (Style)main.FindResource("Icon"), Width = 36, Height = 30, VerticalAlignment = VerticalAlignment.Center };
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(close, true);
-        close.Click += (_, _) => Close(); DockPanel.SetDock(close, Dock.Right);
+        void DoClose() { analyzeCts?.Cancel(); Hide(); Close(); }
+        close.Click += (_, _) => DoClose();
+        close.PreviewMouseLeftButtonUp += (_, e) => { e.Handled = true; DoClose(); };
+        DockPanel.SetDock(close, Dock.Right);
         head.Children.Add(close);
         head.Children.Add(Th(new TextBlock { Text = "Auto-create Shorts", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.Fg"));
         Grid.SetRow(head, 0); grid.Children.Add(head);
@@ -217,6 +224,11 @@ sealed class ShortsWindow : Window
         var foot = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         foot.Children.Add(Th(new TextBlock { Text = "Max length per Short", FontWeight = FontWeights.SemiBold }, "B.Fg"));
         foot.Children.Add(maxLen);
+        maxLenSecs.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+        UpdateMaxLenLabel();
+        maxLen.ValueChanged += (_, _) => UpdateMaxLenLabel();
+        foot.Children.Add(maxLenSecs);
+        foot.Children.Add(autoEdit);
         var analyze = Btn("Analyze again", () => _ = AnalyzeAsync());
         var create = new Button { Content = "Create selected Shorts", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         create.SetResourceReference(StyleProperty, "Primary");
@@ -237,6 +249,8 @@ sealed class ShortsWindow : Window
     static T Th<T>(T e, string key) where T : FrameworkElement { e.SetResourceReference(TextBlock.ForegroundProperty, key); return e; }
     TextBlock Dim(string s) => Th(new TextBlock { Text = s, FontSize = 11.5, TextWrapping = TextWrapping.Wrap }, "B.Fg.Dim");
     Button Btn(string text, Action a) { var b = new Button { Content = text, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 8, 6) }; b.Click += (_, _) => a(); return b; }
+
+    void UpdateMaxLenLabel() => maxLenSecs.Text = $"{maxLen.Value:0} seconds";
 
     void RenderList()
     {
@@ -268,6 +282,9 @@ sealed class ShortsWindow : Window
 
     async Task AnalyzeAsync()
     {
+        analyzeCts?.Cancel();
+        analyzeCts = new CancellationTokenSource();
+        var ct = analyzeCts.Token;
         status.Text = "Analyzing…";
         proposals.Clear(); chosen.Clear(); RenderList();
         try
@@ -278,10 +295,10 @@ sealed class ShortsWindow : Window
                 if (Whisper.Present)
                 {
                     status.Text = "Listening for speech (Whisper)…";
-                    info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, new Progress<(double p, string what)>(x => status.Text = x.what), CancellationToken.None, models: true);
+                    info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, new Progress<(double p, string what)>(x => status.Text = x.what), ct, models: true);
                     main.LastAnalysis = info;
                 }
-                else info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, null, CancellationToken.None, models: false);
+                else info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, null, ct, models: false);
             }
             var ff = Exporter.FindFfmpeg();
             List<(Clip, List<double>)>? scenes = null;
@@ -295,7 +312,7 @@ sealed class ShortsWindow : Window
                     for (int i = 0; i < vids.Count; i++)
                     {
                         var c = vids[i]; var m = ed.MediaOf(c)!; var (lo, hi) = TimeMap.Span(c);
-                        var hits = await Task.Run(() => SceneDetect.Find(ff, m, lo, hi, 50, 0.5, CancellationToken.None));
+                        var hits = await Task.Run(() => SceneDetect.Find(ff, m, lo, hi, 50, 0.5, ct), ct);
                         scenes.Add((c, hits));
                         status.Text = $"Shot changes: clip {i + 1} of {vids.Count}…";
                     }
@@ -310,6 +327,7 @@ sealed class ShortsWindow : Window
                 ? "Nothing to propose — need at least 15 s of timeline and one strong signal."
                 : $"{proposals.Count} proposal{(proposals.Count == 1 ? "" : "s")}. Tick the ones to keep, then create sequences (review in the Project panel; open each to fine-tune pan with Auto reframe).";
         }
+        catch (OperationCanceledException) { status.Text = "Analysis cancelled."; }
         catch (Exception ex) { status.Text = "Analysis failed: " + ex.Message; }
     }
 
@@ -322,6 +340,24 @@ sealed class ShortsWindow : Window
         var made = ed.CreateShortSequences(plans, fmt);
         if (made.Count == 0) { status.Text = "Could not create sequences (empty ranges or offline media)."; return; }
         ed.Activate(made[0]);
+        if (autoEdit.IsChecked == true) _ = AutoEditCreatedAsync(made);
         status.Text = $"Created {made.Count} Short sequence{(made.Count == 1 ? "" : "s")} in the Project panel. Open each to preview; use Auto reframe on V1 in Fill layout if needed; export with YouTube Shorts preset.";
+    }
+
+    async Task AutoEditCreatedAsync(List<Sequence> sequences)
+    {
+        var home = ed.Seq;
+        try
+        {
+            status.Text = "Auto-editing new Shorts…";
+            foreach (var sq in sequences)
+            {
+                ed.Activate(sq);
+                await AutoEditEngine.ApplyAsync(main, ed, AutoEditLevel.Medium, main.LastAnalysis, new Progress<string>(s => status.Text = s), CancellationToken.None);
+            }
+            status.Text = $"Auto-edit applied to {sequences.Count} Short sequence{(sequences.Count == 1 ? "" : "s")}.";
+        }
+        catch (Exception ex) { status.Text = "Auto-edit: " + ex.Message; }
+        finally { ed.Activate(home); }
     }
 }

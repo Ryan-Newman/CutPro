@@ -426,10 +426,16 @@ public static class SelfTest
               && !SupportDonate.Message.Contains("owner.html", StringComparison.OrdinalIgnoreCase));
         Check("tutorial ends with Support / Donate",
               Tutorial.StepTitles.Count >= 1 && Tutorial.StepTitles[^1] == "Support / Donate");
-        Check("tutorial includes Auto-create Shorts and points to Advanced Tutorial",
+        Check("tutorial includes Auto-create Shorts, sections, auto-edit, and Black & Gold theme step",
               Tutorial.StepTitles.Contains("Auto-create Shorts")
-              && Tutorial.StepTitles[^2] == "Make it yours"
-              && AdvancedTutorial.StepTitles.Count >= 30);
+              && Tutorial.StepTitles.Contains("Timeline sections")
+              && Tutorial.StepTitles.Contains("Auto-edit")
+              && Tutorial.StepTitles.Contains("Make it yours")
+              && AdvancedTutorial.StepTitles.Count >= 35);
+        Check("advanced tutorial covers viral template, auto-edit, and how-to",
+              AdvancedTutorial.StepTitles.Contains("Viral Video template")
+              && AdvancedTutorial.StepTitles.Contains("Auto-edit")
+              && AdvancedTutorial.StepTitles.Contains("How to & text mask"));
         Check("advanced tutorial covers publish, smart render, multicam, OCIO",
               AdvancedTutorial.StepTitles.Contains("Publish OAuth & accounts")
               && AdvancedTutorial.StepTitles.Contains("Smart render")
@@ -471,7 +477,7 @@ public static class SelfTest
         Check("theme animations off by default", !new AppSettings().ThemeEffects);
         Check("editor themes include Dark and Light",
               ThemeManager.All.Any(t => t.Name == "Dark Theme" && t.Dark) && ThemeManager.All.Any(t => t.Name == "Light Theme" && !t.Dark));
-        Check("ThemeManager.Default is Dark Theme", ThemeManager.Default == "Dark Theme");
+        Check("Black & Gold theme exists and is default", ThemeManager.All.Any(t => t.Name == "Black & Gold") && ThemeManager.Default == "Black & Gold");
         {
             var lf = new LookFx { Sharpen = 50, Grain = 40, Order = new() { "grain", "sharpen", "glow", "vhs", "glitch" } };
             string lg = Looks.Graph(lf, 720);

@@ -180,7 +180,7 @@ public partial class Editor
     // (one history for the project, like Premiere).
     sealed record SeqState(int W, int H, double Fps, ReframeMode R, Dictionary<string, MaskTrack.State> Masks);
     sealed record Hist(string? Clips, string? MaskId = null, MaskTrack.State? Mask = null, SeqState? Seq = null, string? Mix = null, string? SeqId = null, string? Proj = null,
-                       string? Marks = null, string? Label = null);
+                       string? Marks = null, string? Sections = null, string? Label = null);
     sealed record ProjState(List<Sequence> Seqs, string Active);
 
     // ---- mixer history: fader / pan / master levels and track automation keys (mute and solo are instant toggles, like hiding a track) ----
@@ -328,6 +328,7 @@ public partial class Editor
     void Visit(Hist h) { if (h.SeqId != null && h.SeqId != seq.Id && Sequences.FirstOrDefault(s => s.Id == h.SeqId) is { } s) Activate(s); }
     Hist Now(Hist h) => (h.Proj != null ? new Hist(null, Proj: SnapProj()) : h.Mix != null ? new Hist(null, Mix: SnapMix(), SeqId: seq.Id)
                       : h.Marks != null ? new Hist(null, Marks: SnapMarks(), SeqId: seq.Id)
+                      : h.Sections != null ? new Hist(null, Sections: SnapSections(), SeqId: seq.Id)
                       : h.Seq != null ? new Hist(Snap(), null, null, CaptureSeq(), SeqId: seq.Id)
                       : h.MaskId is { } id ? new Hist(null, id, Track(id).Save()) : new Hist(Snap(), SeqId: seq.Id)) with { Label = h.Label };
     void Apply(Hist h)
@@ -335,6 +336,7 @@ public partial class Editor
         if (h.Proj != null) LoadProj(h.Proj);
         else if (h.Mix != null) LoadMix(h.Mix);
         else if (h.Marks != null) LoadMarks(h.Marks);
+        else if (h.Sections != null) LoadSections(h.Sections);
         else if (h.Seq is { } s)
         {
             SetSequence(s.W, s.H, s.Fps, s.R); CaptureFormat();
