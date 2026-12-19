@@ -224,7 +224,8 @@ public partial class MainWindow
                 break;
             case "Publish":
             {
-                Add(MI("Publish…", "Ctrl+Shift+U", () => OpenPublish(null)), MI("Thumbnail Studio…", "", () => OpenThumbnails()), MI("Intro & Hook…", "", () => OpenHook()), "-");
+                Add(MI("Publish…", "Ctrl+Shift+U", () => OpenPublish(null)), MI("Thumbnail Studio…", "", () => OpenThumbnails()), MI("Intro & Hook…", "", () => OpenHook()),
+                    MI("Auto-create Shorts…", "", () => OpenShorts()), "-");
                 foreach (var p in Platforms.All)
                 {
                     var acc = Accounts.Get(p.Id);
@@ -607,7 +608,7 @@ public partial class MainWindow
             new("Window: Program Monitor in a New Window", "", () => MoveDock("Program", "Float")), new("Window: Timeline in a New Window", "", () => MoveDock("Timeline", "Float")),
             new("Window: Save as New Workspace…", "", SaveWorkspaceAs),
             new("Audio: Match Loudness of Selected Clips (−14 LUFS)", "", () => _ = MatchLoudnessAsync()),
-            new("Publish: Thumbnail Studio…", "", () => OpenThumbnails()), new("Publish: Intro & Hook…", "", () => OpenHook()),
+            new("Publish: Thumbnail Studio…", "", () => OpenThumbnails()), new("Publish: Intro & Hook…", "", () => OpenHook()), new("Publish: Auto-create Shorts…", "", () => OpenShorts()),
             new("Clip: Speed/Duration…", "Ctrl+R", () => SpeedDialog()), new("Clip: Add Frame Hold", "", () => FrameHold(false)),
             new("Clip: Insert Frame Hold Segment", "", () => FrameHold(true)),
             new("Preferences: Color Theme", "", () => Dispatcher.BeginInvoke(() => OpenPalette(PaletteMode.Theme))),

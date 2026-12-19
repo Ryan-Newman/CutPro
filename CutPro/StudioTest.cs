@@ -66,6 +66,20 @@ public static class StudioTest
             Check(loud.Count > 0 && loud[0].Start <= 6 + 1e-9 && loud[0].Start + 3 >= 7.5 - 1e-9,
                   $"loudest moment of the mix: {(loud.Count > 0 ? $"{loud[0].Start:0.00}–{loud[0].End:0.00} s" : "none")} (the loud part is 6–7.5 s); {loud.Count} moments");
 
+            var (spA, spB) = ShortsPlanner.NormalizeSpan(4, 7, 10, 60);
+            Check(spB - spA >= ShortsPlanner.MinDur - 1e-6 && spB <= 10 + 1e-6, $"Short span normalize grows to ≥ {ShortsPlanner.MinDur} s ({spA:0.##}–{spB:0.##})");
+            ed.AddMarker(2, "Part A");
+            var props = new List<ShortProposal>();
+            ShortsPlanner.FromMarkers(ed, props, ed.End, 60);
+            ShortsPlanner.FromSpeech(ed, info, props, ed.End, 60);
+            var picked = ShortsPlanner.PickBest(props, 4);
+            Check(picked.Count >= 1 && picked.All(p => p.End - p.Start >= ShortsPlanner.MinDur - 1e-6), $"Shorts plan: {picked.Count} non-overlapping proposal(s), each ≥ {ShortsPlanner.MinDur} s");
+            var fmt = ShortsPlanner.ShortFormat(ed);
+            Check(fmt.OutW == 1080 && fmt.OutH == 1920 && fmt.Reframe == ReframeMode.Fill, $"Short format from landscape: {fmt.OutW}×{fmt.OutH} Fill");
+            var shorts = ed.CreateShortSequences(new[] { (picked[0].Start, picked[0].End, "Test Short") }, fmt);
+            Check(shorts.Count == 1 && shorts[0].SeqW == 1080 && shorts[0].Clips.Count > 0 && Math.Abs(shorts[0].End - (picked[0].End - picked[0].Start)) < 0.05,
+                  $"CreateShortSequences: one {shorts[0].End:0.#} s 9:16 sequence with {shorts[0].Clips.Count} clip(s)");
+
             // ---------- 2. every intro template ----------
             ed.Clips.Add(new Clip { Kind = ClipKind.Text, Track = 1, Start = 2, Dur = 2, Role = TextRole.Title, Text = "Main title", Style = Themes.Get(ed.ThemeName).For(TextRole.Title).Clone() });
             var moments = new List<HookMoment> { new(6, 8, "Have you ever wondered why God answers prayer?", 3, "a question"), new(2, 3.5, "We all wait.", 1, ""), new(8.5, 9.8, "", 0.5, "") };
