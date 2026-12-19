@@ -548,7 +548,7 @@ public partial class MainWindow
     void StatusVerse_Click(object s, RoutedEventArgs e)
     {
         var v = Gospel.Daily();
-        Alert.Show(this, v.Text + "\n\n— " + v.Ref, "Verse of the day");
+        Alert.Show(this, v.Text + "\n\n— " + v.Ref, "Verse of the day", AlertKind.Info, "All Glory to God!");
     }
 
     // ---------------- command palette ----------------
