@@ -157,7 +157,9 @@ public partial class MainWindow
         if (ed.End < ShortsPlanner.MinDur - 0.1) { Alert.Show(this, "Add at least 15 seconds of video to the timeline first.", "Auto-create Shorts"); return; }
         Pause();
         if (shortsWin is { IsLoaded: true }) { shortsWin.Activate(); return; }
-        shortsWin = new ShortsWindow(this, ed) { Owner = this }; shortsWin.Show();
+        shortsWin = new ShortsWindow(this, ed) { Owner = this };
+        shortsWin.Closed += (_, _) => shortsWin = null;
+        shortsWin.Show();
     }
     /// <summary>Background renders of speed changes show in the status bar.</summary>
     void InitSpeed()

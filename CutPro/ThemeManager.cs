@@ -205,8 +205,32 @@ public static class ThemeManager
         ["Glass.Tint"] = "#E0101810", ["Glass.Footer"] = "#66000000", ["Glass.Edge"] = "v:#598EAA4A>#1AFFFFFF", ["Glass.Sheen"] = "v:#1AFFFFFF>#00FFFFFF", ["Scrim"] = "#88000000",
     });
 
+    // V-Edit brand: black surfaces with gold accents (default editor theme)
+    static readonly Dictionary<string, string> BlackGoldP = Merge(DarkP, new()
+    {
+        ["Win.Bg"] = "#0A0A0A", ["TitleBar.Bg"] = "#050505", ["TitleBar.Fg"] = "#F5F0E0",
+        ["ActivityBar.Bg"] = "#080808", ["ActivityBar.Fg"] = "#9A9080", ["ActivityBar.Active"] = "#FFF4D0", ["ActivityBar.Indicator"] = "v:#F0D05A>#C9A227",
+        ["SideBar.Bg"] = "#0C0C0C", ["Header.Fg"] = "#E8DDB8", ["Editor.Bg"] = "#0A0A0A", ["Tab.Active"] = "#141414", ["Tab.Border"] = "#C9A227",
+        ["Panel.Bg"] = "#0C0C0C", ["Border"] = "#2A2418", ["Fg"] = "#E8E2D4", ["Fg.Dim"] = "#A89F88",
+        ["Accent"] = "#C9A227", ["Accent.Fg"] = "#1A1408", ["Accent2"] = "#F0D05A",
+        ["Hover"] = "#1FF0D05A", ["Selected"] = "#403A2410", ["Input.Bg"] = "#1A1810", ["Input.Border"] = "#3D3520",
+        ["Button.Bg"] = "#1F1C12", ["Button.Fg"] = "#E8E2D4", ["Button.Border"] = "#4A4028",
+        ["Popup.Bg"] = "#12100C", ["Popup.Border"] = "#5C4E28", ["Menu.Selected"] = "#C9A227", ["Menu.Selected.Fg"] = "#1A1408",
+        ["Scroll.Thumb"] = "#66C9A227", ["Scroll.ThumbHover"] = "#B3F0D05A", ["Slider.Track"] = "#3A3420", ["Slider.Thumb"] = "#F0D05A",
+        ["StatusBar.Bg"] = "v:#C9A227>#8A6A10", ["StatusBar.Fg"] = "#FFF8E8", ["StatusBar.Hover"] = "#33FFFFFF",
+        ["Monitor.Bg"] = "#000000", ["Timecode"] = "#F0D05A", ["Thumb.Bg"] = "#0C0C0C",
+        ["Tl.Bg"] = "#080808", ["Tl.LaneV"] = "#101820", ["Tl.LaneA"] = "#101810", ["Tl.RowLine"] = "#050505", ["Tl.Ruler"] = "#101010",
+        ["Tl.RulerText"] = "#A89F88", ["Tl.Tick"] = "#403820", ["Tl.Header"] = "#0A0A0A", ["Tl.HeaderText"] = "#E8E2D4",
+        ["Tl.Btn"] = "#221E14", ["Tl.BtnText"] = "#E8E2D4", ["Tl.BtnOff"] = "#8B4513",
+        ["Clip.Video"] = "#3D5A8A", ["Clip.Audio"] = "#2F7A58", ["Clip.Image"] = "#9A7A30", ["Clip.Text"] = "#A060A8", ["Clip.Nest"] = "#8C7A2B", ["Clip.Adjust"] = "#5A6B7E", ["Clip.Band"] = "#F0D05A",
+        ["Playhead"] = "#F0D05A", ["Snap"] = "#FFD84A",
+        ["Glass.Tint"] = "#D00A0A0A", ["Glass.Footer"] = "#40000000", ["Glass.Edge"] = "v:#B3F0D05A>#33C9A227", ["Glass.Sheen"] = "v:#1AF0D05A>#00FFFFFF", ["Scrim"] = "#66000000", ["Warn"] = "#F0D05A", ["Error"] = "#E85C5C",
+        ["Heading"] = "#F0D05A",
+    });
+
     public static readonly EditorTheme[] All =
     {
+        new() { Name = "Black & Gold", Dark = true, P = Flat(BlackGoldP), Description = "V-Edit brand — black desk with gold accents" },
         new() { Name = "Dark Theme", Dark = true, P = Flat(DarkP), Description = "VS Code dark" },
         new() { Name = "Light Theme", Dark = false, P = Flat(LightP), Description = "VS Code light" },
         new() { Name = "Colorful Theme", Dark = true, P = Flat(ColorfulP), Description = "Synthwave gradients" },
@@ -228,7 +252,7 @@ public static class ThemeManager
 
     /// <summary>A card's own palette (local resources) — dark ink on light surfaces; null = the theme's main colours.</summary>
     public static Dictionary<string, string>? CardPalette(EditorTheme th, string region) => th.OnLight != null && th.LightCards.Contains(region) ? th.OnLight : null;
-    public const string Default = "Dark Theme";
+    public const string Default = "Black & Gold";
 
     public static EditorTheme Current { get; private set; } = All[0];
     /// <summary>Raised after a theme is applied (custom-drawn controls re-read their brushes).</summary>

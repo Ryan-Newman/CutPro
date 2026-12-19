@@ -30,7 +30,7 @@ public partial class MainWindow
         LayoutBox.Visibility = other || Editor.Reframe != ReframeMode.Fit ? Visibility.Visible : Visibility.Collapsed;
         LayoutBox.SelectedIndex = Editor.Reframe switch { ReframeMode.Fill => 0, ReframeMode.FitBlur => 1, _ => 2 };
         AutoReframeBtn.Visibility = Editor.Reframe == ReframeMode.Fill ? Visibility.Visible : Visibility.Collapsed;
-        AutoShortsBtn.Visibility = Math.Abs(a - 9 / 16.0) >= 0.02 ? Visibility.Visible : Visibility.Collapsed;
+        AutoShortsBtn.Visibility = ed.End >= ShortsPlanner.MinDur - 0.1 ? Visibility.Visible : Visibility.Collapsed;
         seqSync = false;
         BuildInspector(); Tl.InvalidateVisual(); Mo.InvalidateVisual(); if (Kfe.IsVisible) Kfe.InvalidateVisual();
         if (IsLoaded) Dispatcher.BeginInvoke(FitEditorTools, System.Windows.Threading.DispatcherPriority.Loaded);   // layout box / Auto reframe shown or hidden

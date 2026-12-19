@@ -32,11 +32,17 @@ public static class Tutorial
          "Edit on the timeline. Click the Properties chip for a quick edit of the selected clip.",
          w => w.PanelCard),
         new("Auto-create Shorts",
-         "Auto-create Shorts (beside Auto reframe) analyzes this sequence and proposes vertical 1080×1920 Shorts you can add as new sequences. Same tool is under Publish → Auto-create Shorts….",
-         w => w.AutoShortsBtn.IsVisible ? w.AutoShortsBtn : w.EditorTools),
+         "Auto-create Shorts (beside Auto reframe on the Program monitor) analyzes this sequence and proposes vertical 1080×1920 Shorts. Turn on Auto-edit in that window if you want pauses trimmed before sequences are created. Publish → Auto-create Shorts… opens the same tool.",
+         w => w.AutoShortsBtn),
+        new("Timeline sections",
+         "Coloured bands (Intro, Hook, Footage, Ending…) show structure on the timeline. Sequence → Sections from markers, or apply Sequence → Viral Video Template… for a ready-made viral layout.",
+         w => w.PanelCard),
+        new("Auto-edit",
+         "Sequence → Auto-edit… tightens pauses (Low), adds dissolves (Medium), or adds popping speech captions (High). It also pairs with Auto-create Shorts.",
+         w => w.MenuBar),
         new("Make it yours",
-         "Theme menu (top right) restyles the desk. Library previews effects on your selected clip. Help → Tutorial reopens this tour; Help → Advanced Tutorial… covers every major feature.",
-         w => w.StatusCard),
+         "Theme menu (top right) defaults to Black & Gold; pick another look anytime. Help → How to… covers text masks and popular cuts. Help → Advanced Tutorial… covers every major feature.",
+         w => w.ThemeDrop),
         new("Support / Donate",
          "Optional support lives on the left icon bar (black & gold, above Settings). First click shows a short prayer prompt; Continue or a later click opens Stripe. V-Edit stays free — support does not unlock features.",
          w => w.ActSupportDonate),
@@ -88,8 +94,20 @@ public static class AdvancedTutorial
          "With Layout on Fill, Auto reframe pans V1 clips to keep a tracked object or subject in frame. Clip → Auto Reframe with Push-in… adds a zoom path.",
          w => w.AutoReframeBtn.IsVisible ? w.AutoReframeBtn : w.EditorTools),
         new("Auto-create Shorts",
-         "Auto-create Shorts scans markers, speech, loud moments, and cuts, then offers 1080×1920 Short sequences. Program monitor button or Publish → Auto-create Shorts….",
-         w => w.AutoShortsBtn.IsVisible ? w.AutoShortsBtn : w.EditorTools),
+         "Auto-create Shorts scans markers, speech, loud moments, and cuts, then offers 1080×1920 Short sequences. Enable Auto-edit in the window to trim pauses on each new Short. Program monitor button or Publish → Auto-create Shorts….",
+         w => w.AutoShortsBtn),
+        new("Timeline sections",
+         "Sequence → Sections from markers paints Intro / Hook / Footage / Ending containers on the timeline. Viral Video Template… adds hooks every N seconds and ending CTAs.",
+         w => w.PanelCard),
+        new("Viral Video template",
+         "Sequence → Viral Video Template… colour-codes Intro, Footage, recurring Hook bands, and an Ending with Like and Subscribe graphics.",
+         w => w.MenuBar),
+        new("Auto-edit",
+         "Sequence → Auto-edit… — High adds pop captions and effects; Medium adds transitions; Low only removes dead air. Works with Auto-create Shorts.",
+         w => w.MenuBar),
+        new("How to & text mask",
+         "Help → How to… walks through retention edits, grades, and Shorts. Text mask: add a title, Effect Controls → Text mask → Reveal so video shows only through the letters (try the button in How to).",
+         w => w.MenuBar),
         new("Objects & masks",
          "Select object (AI click), ellipse, rectangle, or freehand masks on the Program monitor. ◀ Track / Track ▶ / ◀ Both ▶ propagate masks; keyframes live in Effect Controls.",
          w => w.ToolAI),
@@ -172,7 +190,7 @@ public static class AdvancedTutorial
          "View: side bar (Ctrl+B), panels, color themes, Nature Backgrounds, Customize Theme…. Window: float Program / Timeline, workspaces, maximize panel under mouse (`).",
          w => w.ActSettings),
         new("Help & status",
-         "Status bar: task text, daily Bible verse, format chip. Help: Keyboard Shortcuts, Tutorial, Advanced Tutorial, Check for Updates, About.",
+         "Status bar: task text, daily Bible verse, format chip. Help: Keyboard Shortcuts, Tutorial, Advanced Tutorial, How to…, Check for Updates, About.",
          w => w.StatusCard),
     };
 
@@ -214,10 +232,11 @@ sealed class TutorialHost
         else if (win.Content is Panel p) p.Children.Add(stage);
 
         dimPath.Fill = new SolidColorBrush(Color.FromArgb(152, 8, 10, 14));
-        glow.BorderBrush = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255));
+        glow.BorderThickness = new Thickness(2.5);
+        glow.BorderBrush = new SolidColorBrush(Color.FromArgb(240, 0xF0, 0xD0, 0x5A));
         glow.Effect = new System.Windows.Media.Effects.DropShadowEffect
         {
-            Color = Colors.White, BlurRadius = 18, ShadowDepth = 0, Opacity = 0.55,
+            Color = Color.FromRgb(0xC9, 0xA2, 0x27), BlurRadius = 28, ShadowDepth = 0, Opacity = 0.92,
         };
         stage.Children.Add(dimPath);
         stage.Children.Add(glow);
