@@ -60,6 +60,12 @@ public static class StudioTest
             var mv = await MediaProbe.ProbeAsync(vid) ?? throw new Exception("import talk.mp4");
             ed.Media.Add(mv);
             ed.AddMedia(mv, 2, 0);
+
+            var greedy = new List<(double A, double B)> { (1, 2.5), (3, 5.5), (6, 8.5) };
+            var capped = AutoEditEngine.FilterRemovalRangesForTest(ed, null, 0, ed.End, greedy, AutoEditLevel.High, hasSpeech: false);
+            double removed = capped.Sum(r => r.B - r.A);
+            Check(removed <= ed.End * 0.2 + 1e-6 && capped.All(r => r.B - r.A >= 0.35 - 1e-6),
+                  $"auto-edit without speech caps removal ({removed:0.##} s of {ed.End:0.##} s) and skips sub-frame cuts");
             AudioCache.Ensure(mv);
             var srcs = Mixer.Sources(ed, Transitions.Compute(ed), new()).ToArray();
             var loud = await Task.Run(() => Hooks.FromLoudness(srcs, Mixer.MasterGain(ed), ed.End));

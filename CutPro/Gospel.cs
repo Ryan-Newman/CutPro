@@ -23,6 +23,7 @@ public static class Gospel
         new("Philippians 4:13", "I can do all things through Christ which strengtheneth me."),
         new("Psalm 23:1", "The Lord is my shepherd; I shall not want."),
         new("Isaiah 40:31", "They that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles."),
+        new("Isaiah 53:5", "But he was wounded for our transgressions, he was bruised for our iniquities: the chastisement of our peace was upon him; and with his stripes we are healed."),
         new("Genesis 1:1", "In the beginning God created the heaven and the earth."),
         new("2 Timothy 3:16", "All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness."),
         new("Proverbs 3:5", "Trust in the Lord with all thine heart; and lean not unto thine own understanding."),

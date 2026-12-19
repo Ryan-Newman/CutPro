@@ -1048,6 +1048,13 @@ public partial class TimelineView : FrameworkElement
                 else Item("Remove Frame Hold", () => Ed.SetHold(c, false));
             }
             ClipMenuOpening?.Invoke(menu, c, X2T(p.X));                     // (the window adds copy / paste attributes / groups / markers / reveal)
+            if (SectionAt(p) is { } sec)
+            {
+                menu.Items.Add(new Separator());
+                var container = new MenuItem { Header = $"Container “{sec.DisplayLabel}”" };
+                menu.Items.Add(container);
+                AddSectionMenuItems(container, sec);
+            }
         }
         else if (SelectGapAt(p)) Item("Ripple Delete", () => Ed.DeleteSelection(true), "Del");
         else return;
