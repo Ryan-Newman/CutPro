@@ -155,6 +155,10 @@ public partial class MainWindow
             var extras = cm.Items.OfType<MenuItem>().Select(m => (string)m.Header).ToList();
             Check(new[] { "Add Clip Marker", "Copy", "Paste Attributes…", "Group", "Reveal in Project", "Replace / Relink Media…", "Properties…" }.All(extras.Contains) && cm.Items.OfType<MenuItem>().Any(m => (string)m.Header == "Layout (split screen / picture in picture)"),
                   $"the clip menu adds marker / clipboard / attributes / layout / group / reveal / relink / properties ({extras.Count} items)");
+            Check(extras.Contains("Auto-edit") && cm.Items.OfType<MenuItem>().First(m => (string)m.Header == "Auto-edit").Items.OfType<MenuItem>().Any(m => (string)m.Header == "High"),
+                  "the clip menu includes Auto-edit ▸ High");
+            var seqMenu = MenuItems("Sequence");
+            Check(seqMenu.Any(m => m.StartsWith("Auto-edit|")), "Sequence menu includes Auto-edit submenu");
 
             // ---------- Help → Support/Donate (+ activity-bar twin above Settings) ----------
             var help = MenuItems("Help");

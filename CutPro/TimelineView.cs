@@ -624,12 +624,29 @@ public partial class TimelineView : FrameworkElement
         return new Rect(x1, y, x2 - x1, RowHt(c.Track) - 6);
     }
 
+    static bool TimeOnClip(Clip c, double t) => t >= c.Start - 1e-6 && t < c.End - 1e-6;
+
+    Clip? ClipOnTrackAt(int track, double t) =>
+        Ed.Clips.FirstOrDefault(c => c.Track == track && TimeOnClip(c, t) && Ed.Editable(c));
+
+    /// <summary>Primary storyline video at a time (V1 first).</summary>
+    Clip? PrimaryVideoAt(double t) =>
+        ClipOnTrackAt(Tracks.V1, t) is { } v ? v
+        : Ed.Clips.FirstOrDefault(c => c.Kind == ClipKind.Video && TimeOnClip(c, t) && Ed.Editable(c));
+
     Clip? HitClip(Point p)
     {
-        int row = RowAt(p.Y); if (row < 0 || p.X < HeaderW) return null;
+        if (p.X < HeaderW) return null;
         double t = X2T(p.X);
-        return Ed.Clips.FirstOrDefault(c => c.Track == row && t >= c.Start && t < c.End && Ed.Editable(c));   // (a locked track's clips can't be picked)
+        // Collapsed section headers draw at a fixed Y; vertical scroll can map RowAt to another track.
+        if (p.Y >= RulerH + 2 && p.Y <= RulerH + 2 + CollapsedSectionBandH && PrimaryVideoAt(t) is { } band)
+            return band;
+        int row = RowAt(p.Y); if (row < 0) return null;
+        return ClipOnTrackAt(row, t);
     }
+
+    /// <summary>Hit-test helper for headless tests (--selftest).</summary>
+    internal Clip? HitClipForTest(Point p) => Ed == null ? null : HitClip(p);
 
     /// <summary>Snaps v (plus any of the offsets) to the playhead, marks, clip edges and (when set) the time-snap grid within 8 px, then to a frame.</summary>
     double Snap(double v, ICollection<string>? ignore, params double[] offsets)
@@ -983,6 +1000,8 @@ public partial class TimelineView : FrameworkElement
         if (p.Y < RulerH) return;
         if (p.X < HeaderW) { if (RowAt(p.Y) is >= 0 and var hr) { HeaderMenu(hr); e.Handled = true; } return; }
         var c = HitClip(p);
+        if (c == null && SectionAt(p) is not null && PrimaryVideoAt(X2T(p.X)) is { } story)
+            c = story;
         if (c == null && SectionMenu(p)) { e.Handled = true; return; }
         var menu = new ContextMenu();
         MenuItem Item(string text, Action a, string gesture = "", ItemsControl? into = null, bool check = false)

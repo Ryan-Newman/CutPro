@@ -1,3 +1,6 @@
+using System.Windows;
+using System.Windows.Controls;
+
 namespace CutPro;
 
 /// <summary>Headless checks of the editing model: CutPro.exe --selftest out.txt (exit code 0 = all passed).</summary>
@@ -423,6 +426,30 @@ public static class SelfTest
             var work = secs.Select(s => s.Clone()).ToList();
             Check("container boundary resize keeps neighbours contiguous",
                   SeqSections.TryResizeBoundary(work, work[0].Id, false, 7, 30) && work[0].End == 7 && work[1].Start == 7);
+        }
+        {
+            var edSec = new Editor();
+            var m = new MediaItem { Path = "sectest.mp4", Type = ClipKind.Video, Duration = 120, Width = 1280, Height = 720, HasAudio = true };
+            edSec.Media.Add(m);
+            edSec.AddMedia(m, null, 3.5);
+            var story = edSec.Clips.First(c => c.Kind == ClipKind.Video);
+            edSec.SetSections(
+            [
+                new() { Kind = SeqSectionKind.Intro, Start = 0, End = 6.8, Collapsed = true },
+                new() { Kind = SeqSectionKind.Footage, Start = 6.8, End = 120 },
+            ], "test sections");
+            var tl = new TimelineView { Ed = edSec, Width = 1200, Height = 320 };
+            tl.Measure(new Size(1200, 320));
+            tl.Arrange(new Rect(0, 0, 1200, 320));
+            tl.ScrollY = 36;
+            var band = new Point(tl.T2X(10), TimelineView.RulerH + 8);
+            var midClip = new Point(tl.T2X(30), tl.RowY(story.Track) + 12);
+            Check("collapsed section header hit-tests V1 clip when scroll maps RowAt away", tl.HitClipForTest(band)?.Id == story.Id);
+            Check("mid-timeline right-click hit-tests clip on V1", tl.HitClipForTest(midClip)?.Id == story.Id);
+            var menu = AutoEditMenu.Create(null!, edSec, story, _ => Task.CompletedTask);
+            var kids = menu.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToList();
+            Check("Auto-edit menu offers Low / Medium / High and dialog",
+                kids.Contains("Low") && kids.Contains("Medium") && kids.Contains("High") && kids.Contains("Auto-edit…"));
         }
         Check("product name is V-Edit", AppInfo.Name == "V-Edit");
         Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license")

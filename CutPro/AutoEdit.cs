@@ -557,6 +557,29 @@ public static class AutoEditEngine
         FilterRemovalRanges(ed, scope, rangeA, rangeB, ranges, level, hasSpeech);
 }
 
+/// <summary>Shared Auto-edit submenu (Sequence menu, clip context menu).</summary>
+static class AutoEditMenu
+{
+    public static MenuItem Create(MainWindow main, Editor ed, Clip? scope, Func<AutoEditLevel, Task>? runLevel = null)
+    {
+        var root = new MenuItem { Header = "Auto-edit" };
+        void Row(AutoEditLevel lv, string name)
+        {
+            var mi = new MenuItem { Header = name };
+            mi.Click += (_, _) => _ = (runLevel ?? (lv => main.RunAutoEditAsync(lv, scope)))(lv);
+            root.Items.Add(mi);
+        }
+        Row(AutoEditLevel.Low, "Low");
+        Row(AutoEditLevel.Medium, "Medium");
+        Row(AutoEditLevel.High, "High");
+        root.Items.Add(new Separator());
+        var dialog = new MenuItem { Header = "Auto-edit…" };
+        dialog.Click += (_, _) => new AutoEditWindow(main, ed, scope) { Owner = main }.Show();
+        root.Items.Add(dialog);
+        return root;
+    }
+}
+
 /// <summary>Auto-edit UI (Sequence menu and Auto-create Shorts checkbox).</summary>
 sealed class AutoEditWindow : Window
 {
