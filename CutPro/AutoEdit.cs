@@ -64,7 +64,7 @@ public static class AutoEditEngine
         var (style, y) = Captioning.Look(ed, lay);
         var cues = Captioning.Build(info.Transcript, lay, Captioning.Measure(style), Editor.W * 0.88, TimeUtil.Fps, null);
         if (cues.Count == 0) return;
-        int track = Enumerable.Range(Tracks.V2, Math.Max(0, Tracks.Video - 1)).Select(Tracks.V).FirstOrDefault(tr => !ed.Locked(tr), Tracks.V2);
+        int track = Enumerable.Range(2, Math.Max(0, Tracks.Video - 1)).Select(Tracks.V).FirstOrDefault(tr => !ed.Locked(tr), Tracks.V(2));
         ed.Edit(() =>
         {
             ed.Clips.RemoveAll(c => Captioning.IsCaption(c) && c.Track == track);
@@ -135,7 +135,6 @@ sealed class AutoEditWindow : Window
         {
             await AutoEditEngine.ApplyAsync(main, ed, level, null, new Progress<string>(s => status.Text = s), cts.Token);
             status.Text = "Done — review the timeline (Ctrl+Z undoes each step).";
-            main.SetTask($"Auto-edit ({level}) finished", 3500);
         }
         catch (OperationCanceledException) { status.Text = "Cancelled."; }
         catch (Exception ex) { status.Text = "Failed: " + ex.Message; }

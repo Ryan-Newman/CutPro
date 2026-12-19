@@ -30,7 +30,7 @@ public static class ViralTemplate
 
         ed.Edit(() =>
         {
-            if (!ed.Clips.Any(c => c.Kind == ClipKind.Text && c.Start < 0.5 && c.Track >= Tracks.V2))
+            if (!ed.Clips.Any(c => c.Kind == ClipKind.Text && c.Start < 0.5 && c.Track >= Tracks.V(2)))
             {
                 var (x, y) = Themes.DefaultPosition(TextRole.Caption);
                 var style = Themes.Get(ed.ThemeName).For(TextRole.Caption).Clone();
@@ -38,7 +38,7 @@ public static class ViralTemplate
                 style.Size = 54;
                 ed.Clips.Add(new Clip
                 {
-                    Kind = ClipKind.Text, Role = TextRole.Caption, Track = Tracks.V2, Start = 0, Dur = Math.Max(2, introEnd),
+                    Kind = ClipKind.Text, Role = TextRole.Caption, Track = Tracks.V(2), Start = 0, Dur = Math.Max(2, introEnd),
                     Text = waitMessage, X = x, Y = 62, Style = style,
                 });
             }
@@ -54,8 +54,8 @@ public static class ViralTemplate
                 clip.Dur = Math.Min(6, end - start);
                 ed.Clips.Add(clip);
             }
-            PlaceGraphic("Like · comment · share", Math.Max(0, outroStart), Tracks.V2);
-            PlaceGraphic("Subscribe button", Math.Max(0, outroStart + 0.4), Tracks.V3);
+            PlaceGraphic("Like · comment · share", Math.Max(0, outroStart), Tracks.V(2));
+            PlaceGraphic("Subscribe button", Math.Max(0, outroStart + 0.4), Tracks.V(3));
         }, "Viral Video template");
 
         ed.MarkEdit(() =>
@@ -69,7 +69,6 @@ public static class ViralTemplate
         }, "Viral template markers");
 
         ed.SetSections(SeqSections.Normalized(sections, ed.End), "Viral Video sections");
-        win.SetTask($"“{Name}” applied — coloured sections on the timeline; tweak hook interval in Sequence → Viral Video Template…", 5000);
     }
 }
 

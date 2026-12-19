@@ -40,7 +40,7 @@ public static class HowToGuide
         Li("For a hollow outline look, choose Cut-out instead of Reveal.");
         Li("Place the masked title on V2 (or higher); keep your main video on V1. Preview and export match (see --fxtest “text mask”).");
         var tryBtn = new Button { Content = "Add example mask title on V2", Margin = new Thickness(0, 6, 0, 10), Padding = new Thickness(12, 5, 12, 5), HorizontalAlignment = HorizontalAlignment.Left };
-        tryBtn.SetResourceReference(StyleProperty, "Primary");
+        tryBtn.SetResourceReference(Button.StyleProperty, "Primary");
         tryBtn.Click += (_, _) => win.AddHowToTextMaskExample();
         doc.Blocks.Add(new BlockUIContainer(tryBtn));
 
