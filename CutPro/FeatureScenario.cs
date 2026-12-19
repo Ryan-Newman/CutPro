@@ -157,8 +157,17 @@ public partial class MainWindow
                   $"the clip menu adds marker / clipboard / attributes / layout / group / reveal / relink / properties ({extras.Count} items)");
             Check(extras.Contains("Auto-edit") && cm.Items.OfType<MenuItem>().First(m => (string)m.Header == "Auto-edit").Items.OfType<MenuItem>().Any(m => (string)m.Header == "High"),
                   "the clip menu includes Auto-edit ▸ High");
-            var seqMenu = MenuItems("Sequence");
-            Check(seqMenu.Any(m => m.StartsWith("Auto-edit|")), "Sequence menu includes Auto-edit submenu");
+            var clipAuto = cm.Items.OfType<MenuItem>().First(m => (string)m.Header == "Auto-edit");
+            clipAuto.ApplyTemplate();
+            Check(clipAuto.Template?.FindName("PART_Popup", clipAuto) is Popup, "clip Auto-edit submenu template can open");
+            var seqBtn = FindVisualChildren<Button>(RootGrid).First(b => (b.Tag as string) == "Sequence");
+            Menu_Click(seqBtn, new RoutedEventArgs());
+            var seqAuto = lastMenu!.Items.OfType<MenuItem>().FirstOrDefault(m => (string)m.Header == "Auto-edit");
+            seqAuto?.ApplyTemplate();
+            Check(seqAuto != null && seqAuto.Items.OfType<MenuItem>().Any(m => (string)m.Header == "High")
+                  && seqAuto.Template?.FindName("PART_Popup", seqAuto) is Popup,
+                  "Sequence menu includes Auto-edit submenu that can open");
+            lastMenu.IsOpen = false;
 
             // ---------- Help → Support/Donate (+ activity-bar twin above Settings) ----------
             var help = MenuItems("Help");
