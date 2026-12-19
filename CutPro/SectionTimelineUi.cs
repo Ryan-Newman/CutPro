@@ -15,9 +15,9 @@ public partial class TimelineView
         if (p.Y < RulerH || p.X < HeaderW) return false;
         if (SectionAt(p) is not { } s) return false;
         var menu = new ContextMenu();
-        MenuItem Item(string text, Action a, ItemsControl? into = null, bool check = false)
+        MenuItem Item(string text, Action a, ItemsControl? into = null, bool check = false, bool enabled = true)
         {
-            var mi = new MenuItem { Header = text, IsChecked = check };
+            var mi = new MenuItem { Header = text, IsChecked = check, IsEnabled = enabled };
             mi.Click += (_, _) => a(); (into ?? menu).Items.Add(mi); return mi;
         }
         Item($"Play “{s.DisplayLabel}”", () => SectionPlayRequested?.Invoke(s.Start, s.End));
