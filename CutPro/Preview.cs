@@ -958,8 +958,25 @@ public class Preview : Canvas
                 if (below[k].OpacityMask != null) below[k].OpacityMask = null;
                 maskBmp[k] = null; maskKey[k] = "";
             }
+            Background = Brushes.Black;
         }
-        else SyncMasks(t);
+        else
+        {
+            SyncMasks(t);
+            Background = MatteBackdrop(t);
+        }
+    }
+
+    /// <summary>Reveal text masks hide the picture outside the letters. The monitor shows the mask's Outside colour there (black unless the title sets another).</summary>
+    Brush MatteBackdrop(double t)
+    {
+        foreach (var c in Ed.Clips)
+        {
+            if (c.Kind != ClipKind.Text || c.Mask != MaskMode.Reveal || !Covers(c, t) || Ed.TrackOff[c.Track]) continue;
+            var fill = TitleVisual.ParseColor(string.IsNullOrWhiteSpace(c.MaskFill) ? "#FF000000" : c.MaskFill, Colors.Black);
+            if (fill != Colors.Black) return new SolidColorBrush(fill);
+        }
+        return Brushes.Black;
     }
 
     /// <summary>A picture as the export draws it: graded with the clip's LUT; with a drawn look, rendered by ffmpeg at the size it is shown

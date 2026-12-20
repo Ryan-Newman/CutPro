@@ -554,11 +554,11 @@ public static class Exporter
                 sb.AppendLine($"[{mm}c][{v}]overlay=x={F(x0)}:y={F(y0)}:format=rgb:eof_action=pass,{pick}{(c.Mask == MaskMode.CutOut ? ",negate" : "")}{fades},setpts=PTS+round({F(c.Start)}/TB)[{mm}i]");
                 sb.AppendLine($"color=white:s={W}x{H}:r={fps}:d={F(total)},format=rgba[{mm}w]");
                 sb.AppendLine($"[{mm}w][{mm}i]overlay=format=rgb:eof_action=pass,extractplanes=r[{mm}k]");
-                MatteBelow(mm, $"{mm}k", next);
+                MatteBelow(mm, $"{mm}k", next, c.Mask == MaskMode.Reveal ? c.MaskFill : null);
             }
             // a matte (gray, white = keep) applied to everything composited so far: over black — or, with a transparent background, multiplied
             // into its alpha
-            void MatteBelow(string tag, string matte, string next)
+            void MatteBelow(string tag, string matte, string next, string? fill = null)
             {
                 if (alpha)
                 {
@@ -570,7 +570,8 @@ public static class Exporter
                 }
                 sb.AppendLine($"[{cur}]format={PA}[{tag}a]");
                 sb.AppendLine($"[{tag}a][{matte}]alphamerge[{tag}m]");
-                sb.AppendLine($"color=black:s={W}x{H}:r={fps}:d={F(total)},format={P}[{tag}b]");
+                var bg = TitleVisual.ParseColor(string.IsNullOrWhiteSpace(fill) ? "#FF000000" : fill, System.Windows.Media.Colors.Black);
+                sb.AppendLine($"color=0x{bg.R:X2}{bg.G:X2}{bg.B:X2}:s={W}x{H}:r={fps}:d={F(total)},format={P}[{tag}b]");
                 sb.AppendLine($"[{tag}b][{tag}m]overlay=eof_action=pass{OV},format={P}[{next}]");
             }
             int bmn = 0;
@@ -812,7 +813,7 @@ public static class Exporter
                         sb.AppendLine($"color=white:s={W}x{H}:r={fps}:d={F(total)},format=rgba[mw{i}]");
                         sb.AppendLine($"{head}format=rgba{fades},setpts=PTS+round({F(c.Start)}/TB)[mi{i}]");
                         sb.AppendLine($"[mw{i}][mi{i}]overlay=format=rgb:eof_action=pass,format=gray[mk{i}]");
-                        MatteBelow($"tx{i}", $"mk{i}", next);
+                        MatteBelow($"tx{i}", $"mk{i}", next, c.Mask == MaskMode.Reveal ? c.MaskFill : null);
                     }
                 }
                 else
