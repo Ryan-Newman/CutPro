@@ -1391,11 +1391,14 @@ public static class Exporter
 
         // range (In to Out): trim the finished picture and sound
         string aout = "aout";
+        // ffmpeg 9 can emit broken timestamps from adelay/amix. The AAC muxer then writes 1-sample packet
+        // durations and stops after the first stretch of sound. Rebuild timestamps from the sample count.
+        if (o.Audio != "none") { sb.AppendLine("[aout]asetpts=N/SR/TB[apts]"); aout = "apts"; }
         var (t0, t1) = Range(ed, o);
         if (t0 > 0 || t1 < total)
         {
             if (!o.AudioOnly) { sb.AppendLine($"[{vout}]trim=start={F(t0)}:end={F(t1)},setpts=PTS-STARTPTS[vr]"); vout = "vr"; }
-            if (o.Audio != "none") { sb.AppendLine($"[aout]atrim=start_sample={Smp(t0)}:end_sample={Smp(t1)},asetpts=PTS-STARTPTS[ar]"); aout = "ar"; }
+            if (o.Audio != "none") { sb.AppendLine($"[{aout}]atrim=start_sample={Smp(t0)}:end_sample={Smp(t1)},asetpts=PTS-STARTPTS[ar]"); aout = "ar"; }
         }
         if (o.Audio != "none" && o.Channels == "mono") { sb.AppendLine($"[{aout}]pan=mono|c0=0.5*c0+0.5*c1[amono]"); aout = "amono"; }   // (the stereo mix folded down)
         else if (o.Audio != "none" && o.SurroundFile is { } sf)
