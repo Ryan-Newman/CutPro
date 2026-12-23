@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 namespace CutPro;
 
@@ -450,6 +451,10 @@ public static class SelfTest
             var kids = menu.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToList();
             Check("Auto-edit menu offers Low / Medium / High and dialog",
                 kids.Contains("Low") && kids.Contains("Medium") && kids.Contains("High") && kids.Contains("Auto-edit…"));
+            if (Application.Current?.TryFindResource(typeof(MenuItem)) is Style menuStyle) menu.Style = menuStyle;
+            menu.ApplyTemplate();
+            var popup = menu.Template?.FindName("PART_Popup", menu) as Popup;
+            Check("Auto-edit MenuItem template includes PART_Popup so Low / Medium / High can open", popup != null);
         }
         Check("product name is V-Edit", AppInfo.Name == "V-Edit");
         Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license")
