@@ -240,9 +240,10 @@ public partial class MainWindow
         modes.SelectionChanged += (_, _) => { TitleEdit(t => t.Mask = (MaskMode)modes.SelectedIndex); ed.RaiseChanged(); };
         Row(mask, "Mode", modes);
         Slider("Feather", 0, 100, 0.5, c.MaskFeather, v => { foreach (var t in titles) t.MaskFeather = v; }, mask);
+        Row(mask, "Outside", new ColorField(string.IsNullOrWhiteSpace(c.MaskFill) ? "#FF000000" : c.MaskFill, hex => TitleEdit(t => t.MaskFill = hex)));
         mask.Children.Add(new TextBlock
         {
-            Text = "A mask title is invisible itself: it masks every track below it (V3 masks V2+V1, V2 masks V1), like Premiere's Track Matte Key. Opacity and fades blend the mask in and out.",
+            Text = "A mask title is invisible itself: it masks every track below it (V3 masks V2+V1, V2 masks V1), like Premiere's Track Matte Key. Outside is the colour shown where Reveal hides the picture. Opacity and fades blend the mask in and out.",
             TextWrapping = TextWrapping.Wrap, Foreground = Dim, FontSize = 11, Margin = new Thickness(0, 4, 0, 0)
         });
     }

@@ -191,6 +191,8 @@ public class Clip
     /// <summary>A video / picture used as a track matte: its brightness (true) or its alpha (false) is the matte.</summary>
     public bool MatteLuma { get; set; } = true;
     public double MaskFeather { get; set; }
+    /// <summary>Colour shown where a Reveal text mask hides the tracks below (default black). White is the letter-fill intro look.</summary>
+    public string MaskFill { get; set; } = "#FF000000";
     public double Rotation { get; set; }                 // degrees, about the clip centre (or the anchor point)
     /// <summary>Anchor point (pivot of scale and rotation) as an offset from the picture's centre, % of its size at 100 % (keyframable).</summary>
     public double AnchorX { get; set; }
