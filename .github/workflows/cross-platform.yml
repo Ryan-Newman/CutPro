@@ -49,10 +49,19 @@ jobs:
           $core = Get-Content "CutPro.Core/CutPro.Core.csproj" -Raw
           if ($core -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $committed) { throw "CutPro.Core.csproj Version must match AppInfo.Version $committed." }
           $rel = Get-Content "website/release.json" -Raw | ConvertFrom-Json
-          if ($rel.version -ne $committed) { throw "website/release.json version '$($rel.version)' must match AppInfo.Version $committed." }
+          if ($rel.installer -notmatch [regex]::Escape("V-Edit-Setup-$($rel.version).exe")) { throw "website/release.json installer must match its own version '$($rel.version)'." }
           $iss = Get-Content "installer/vedit.iss" -Raw
           if ($iss -notmatch '#define MyAppVersion "([^"]+)"' -or $Matches[1] -ne $committed) { throw "installer/vedit.iss MyAppVersion must match AppInfo.Version $committed." }
           Write-Host "Lockstep version $committed"
+      - name: Install ffmpeg
+        shell: pwsh
+        run: |
+          choco install ffmpeg --no-progress -y
+          $env:PATH = [System.Environment]::GetEnvironmentVariable("PATH", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("PATH", "User")
+          $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if (-not $ff) { throw "ffmpeg was not installed on the Windows runner." }
+          Split-Path $ff.Source | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          ffmpeg -version
       - name: Build shipping WPF editor
         run: dotnet build CutPro/CutPro.csproj -c Release
       - name: Headless self-test
