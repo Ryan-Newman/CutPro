@@ -8,7 +8,8 @@ using System.Windows.Media;
 namespace CutPro;
 
 /// <summary>A proposed vertical clip from a long-form sequence (timeline seconds on the source sequence).</summary>
-public sealed record ShortProposal(double Start, double End, string Label, double Score, string Why);
+public sealed record ShortProposal(double Start, double End, string Label, double Score, string Why,
+    int Viral = 0, string Hook = "", string Flow = "", string Value = "");
 
 /// <summary>Finds Short-sized spans using speech scoring, loud moments, scene changes, markers, and V1 edits — no new AI models.</summary>
 public static class ShortsPlanner
@@ -158,8 +159,55 @@ public static class ShortsPlanner
             var ff = Exporter.FindFfmpeg();
             if (ff != null) FromSceneCuts(ed, ff, scenes, list, duration, maxDur);
         }
-        return PickBest(list);
+        return AttachScores(PickBest(list), info, ed.End);
     }
+
+    /// <summary>Words from the Whisper transcript (even split inside each segment when word times are missing).</summary>
+    public static List<TimedWord> WordsOf(ContentInfo? info)
+    {
+        if (info == null || !info.HasSpeech) return new();
+        return ShortsScore.WordsFromSegments(info.Transcript.Select(s => (s.Start, s.End, s.Text)));
+    }
+
+    /// <summary>Attach a 0–99 virality-style score and Hook / Flow / Value reasons. Does not change which spans were picked.</summary>
+    public static List<ShortProposal> AttachScores(List<ShortProposal> picked, ContentInfo? info, double duration)
+    {
+        var words = WordsOf(info);
+        return picked.Select(p =>
+        {
+            var h = ShortsScore.Heuristic(p.Start, p.End, words, p.Score);
+            var b = ShortsScore.Blend(h, null, p.Score);
+            return p with { Viral = b.Score, Hook = b.Hook, Flow = b.Flow, Value = b.Value };
+        }).ToList();
+    }
+
+    /// <summary>Optional LLM pass: parse hints, snap to sentence / pause edges, blend with the heuristic and planner scores.
+    /// When <paramref name="llm"/> is empty the heuristic proposals stay as they are.</summary>
+    public static List<ShortProposal> BlendLlm(List<ShortProposal> heuristic, IReadOnlyList<LlmClipHint> llm, ContentInfo? info, double duration, double maxDur)
+    {
+        if (llm.Count == 0) return heuristic;
+        var words = WordsOf(info);
+        var extra = new List<ShortProposal>();
+        foreach (var hint in llm)
+        {
+            var (a, b) = ShortsScore.SnapToSpeech(hint.Start, hint.End, words, duration);
+            (a, b) = NormalizeSpan(a, b, duration, maxDur);
+            if (b - a < MinDur - 1e-6) continue;
+            var h = ShortsScore.Heuristic(a, b, words, 2.4);
+            var blended = ShortsScore.Blend(h, hint, 2.4);
+            extra.Add(new ShortProposal(a, b, blended.Label, 2.4 + blended.Score / 40.0, "language model + speech", blended.Score, blended.Hook, blended.Flow, blended.Value));
+        }
+        var merged = heuristic.Concat(extra).ToList();
+        return AttachScoresKeepViral(PickBest(merged), words);
+    }
+
+    static List<ShortProposal> AttachScoresKeepViral(List<ShortProposal> picked, List<TimedWord> words) =>
+        picked.Select(p =>
+        {
+            if (p.Viral > 0 && p.Hook.Length > 0) return p;
+            var h = ShortsScore.Blend(ShortsScore.Heuristic(p.Start, p.End, words, p.Score), null, p.Score);
+            return p with { Viral = h.Score, Hook = h.Hook, Flow = h.Flow, Value = h.Value };
+        }).ToList();
 }
 
 /// <summary>Auto-create Shorts: analyze the active sequence and add 9:16 sequences to the project.</summary>
@@ -171,6 +219,12 @@ sealed class ShortsWindow : Window
     readonly Slider maxLen = new() { Minimum = 30, Maximum = 180, Value = ShortsPlanner.DefaultMaxDur, TickFrequency = 15, IsSnapToTickEnabled = true };
     readonly TextBlock maxLenSecs = new() { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
     readonly CheckBox autoEdit = new() { Content = "Auto-edit each new Short (Medium)", Margin = new Thickness(0, 8, 0, 0) };
+    readonly CheckBox llmOn = new() { Content = "Use a language model (opt-in)", Margin = new Thickness(0, 8, 0, 0) };
+    readonly ComboBox llmMode = new() { Margin = new Thickness(0, 4, 0, 0) };
+    readonly TextBox llmEndpoint = new() { Margin = new Thickness(0, 4, 0, 0) };
+    readonly TextBox llmModel = new() { Margin = new Thickness(0, 4, 0, 0) };
+    readonly PasswordBox llmKey = new() { Margin = new Thickness(0, 4, 0, 0) };
+    readonly StackPanel llmBox = new() { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
     List<ShortProposal> proposals = new();
     readonly HashSet<ShortProposal> chosen = new();
     CancellationTokenSource? analyzeCts;
@@ -212,7 +266,8 @@ sealed class ShortsWindow : Window
         var intro = new TextBlock
         {
             Text = "Finds vertical Short candidates from markers, speech or on-screen text, loud audio, and shot changes on V1 (ffmpeg scene score). "
-                 + "Nothing here understands your story — it ranks signals CutPro can measure. Each Short is a new 1080×1920 sequence (Fill layout).",
+                 + "Each proposal gets a 0–99 score with Hook, Flow and Value reasons. An optional language model (off by default) can propose extra spans from the transcript. "
+                 + "Each Short is a new 1080×1920 sequence (Fill layout).",
             TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 8)
         };
         intro.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
@@ -229,6 +284,27 @@ sealed class ShortsWindow : Window
         maxLen.ValueChanged += (_, _) => UpdateMaxLenLabel();
         foot.Children.Add(maxLenSecs);
         foot.Children.Add(autoEdit);
+        var S = AppSettings.Current;
+        llmOn.IsChecked = S.LlmEnabled;
+        llmMode.Items.Add("Local (Ollama or llama.cpp on this PC)");
+        llmMode.Items.Add("Cloud (your own API key)");
+        llmMode.SelectedIndex = S.LlmMode == "cloud" ? 1 : 0;
+        llmEndpoint.Text = string.IsNullOrWhiteSpace(S.LlmEndpoint) ? "http://127.0.0.1:11434/v1" : S.LlmEndpoint;
+        llmModel.Text = string.IsNullOrWhiteSpace(S.LlmModel) ? "llama3.2" : S.LlmModel;
+        llmKey.Password = S.LlmApiKey ?? "";
+        llmBox.Children.Add(Dim("Local stays on this PC. Cloud uses only the key you paste — nothing is uploaded unless you turn this on."));
+        llmBox.Children.Add(llmMode);
+        llmBox.Children.Add(Dim("Endpoint"));
+        llmBox.Children.Add(llmEndpoint);
+        llmBox.Children.Add(Dim("Model"));
+        llmBox.Children.Add(llmModel);
+        llmBox.Children.Add(Dim("API key (cloud only)"));
+        llmBox.Children.Add(llmKey);
+        llmOn.Checked += (_, _) => llmBox.Visibility = Visibility.Visible;
+        llmOn.Unchecked += (_, _) => llmBox.Visibility = Visibility.Collapsed;
+        llmBox.Visibility = llmOn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        foot.Children.Add(llmOn);
+        foot.Children.Add(llmBox);
         var analyze = Btn("Analyze again", () => _ = AnalyzeAsync());
         var create = new Button { Content = "Create selected Shorts", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         create.SetResourceReference(StyleProperty, "Primary");
@@ -272,8 +348,19 @@ sealed class ShortsWindow : Window
             play.Click += (_, _) => { ed.Seek(p.Start); ed.MarkIn = p.Start; ed.MarkOut = p.End; };
             DockPanel.SetDock(play, Dock.Right); dp.Children.Add(play);
             var col = new StackPanel();
-            col.Children.Add(Th(new TextBlock { Text = p.Label, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }, "B.Fg"));
-            col.Children.Add(Dim($"{TimeUtil.Format(p.Start, false)} – {TimeUtil.Format(p.End, false)} ({p.End - p.Start:0.#} s) · {p.Why}"));
+            var title = new DockPanel();
+            var badge = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            badge.SetResourceReference(Border.BackgroundProperty, "B.Accent");
+            var badgeTx = new TextBlock { Text = p.Viral > 0 ? p.Viral.ToString() : "—", FontWeight = FontWeights.Bold, FontSize = 12 };
+            badgeTx.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent.Fg");
+            badge.Child = badgeTx;
+            DockPanel.SetDock(badge, Dock.Right); title.Children.Add(badge);
+            title.Children.Add(Th(new TextBlock { Text = p.Label, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }, "B.Fg"));
+            col.Children.Add(title);
+            col.Children.Add(Dim($"{TimeUtil.Format(p.Start, false)} – {TimeUtil.Format(p.End, false)} ({p.End - p.Start:0.#} s) · score {p.Viral} · {p.Why}"));
+            if (p.Hook.Length > 0) col.Children.Add(Dim($"Hook: {p.Hook}"));
+            if (p.Flow.Length > 0) col.Children.Add(Dim($"Flow: {p.Flow}"));
+            if (p.Value.Length > 0) col.Children.Add(Dim($"Value: {p.Value}"));
             dp.Children.Add(col);
             card.Child = dp;
             listPanel.Children.Add(card);
@@ -320,6 +407,28 @@ sealed class ShortsWindow : Window
             }
             double maxDur = maxLen.Value;
             proposals = ShortsPlanner.Plan(ed, info, scenes, maxDur);
+            SaveLlmSettings();
+            if (llmOn.IsChecked == true)
+            {
+                var words = ShortsPlanner.WordsOf(info);
+                if (words.Count == 0)
+                    status.Text = "Language model skipped — transcribe speech first. Heuristic proposals kept.";
+                else
+                {
+                    status.Text = "Asking the language model for hook-to-payoff spans…";
+                    try
+                    {
+                        var settings = CurrentLlm();
+                        string raw = await LlmClient.CompleteAsync(settings, ShortsScore.BuildPrompt(words, ed.End, maxDur), ct);
+                        var hints = ShortsScore.ParseLlmJson(raw);
+                        proposals = ShortsPlanner.BlendLlm(proposals, hints, info, ed.End, maxDur);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        status.Text = "Language model failed — heuristic proposals kept. " + ex.Message;
+                    }
+                }
+            }
             chosen.Clear();
             foreach (var p in proposals) chosen.Add(p);
             RenderList();
@@ -359,5 +468,22 @@ sealed class ShortsWindow : Window
         }
         catch (Exception ex) { status.Text = "Auto-edit: " + ex.Message; }
         finally { ed.Activate(home); }
+    }
+
+    LlmSettings CurrentLlm() => new()
+    {
+        Enabled = llmOn.IsChecked == true,
+        Mode = llmMode.SelectedIndex == 1 ? "cloud" : "local",
+        Endpoint = llmEndpoint.Text.Trim(),
+        Model = llmModel.Text.Trim(),
+        ApiKey = llmKey.Password,
+    };
+
+    void SaveLlmSettings()
+    {
+        var s = AppSettings.Current;
+        var n = CurrentLlm();
+        s.LlmEnabled = n.Enabled; s.LlmMode = n.Mode; s.LlmEndpoint = n.Endpoint; s.LlmModel = n.Model; s.LlmApiKey = n.ApiKey;
+        if (!AppSettings.ReadOnly) AppSettings.Save();
     }
 }
