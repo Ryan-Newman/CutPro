@@ -46,6 +46,9 @@ public static class CoreSelfTest
         // ffmpeg is required for the shipping editor, but Core self-test only reports presence.
         log.WriteLine($"  ..  ffmpeg={(tools.Ffmpeg ?? "not found")} ffprobe={(tools.Ffprobe ?? "not found")}");
 
+        int mobile = MobileSelfTest.Run(log);
+        fail += mobile;
+
         log.WriteLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
         return fail == 0 ? 0 : 1;
     }

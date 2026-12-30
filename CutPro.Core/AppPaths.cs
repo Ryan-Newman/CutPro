@@ -19,6 +19,8 @@ public static class AppPaths
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductFolder);
             if (OperatingSystem.IsMacOS())
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", ProductFolder);
+            if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS())
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductFolder);
             // Linux / other: XDG_CONFIG_HOME or ~/.config
             var xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
             if (!string.IsNullOrWhiteSpace(xdg))
@@ -36,6 +38,8 @@ public static class AppPaths
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductFolder);
             if (OperatingSystem.IsMacOS())
                 return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Caches", ProductFolder);
+            if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS())
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductFolder, "cache");
             var xdg = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
             if (!string.IsNullOrWhiteSpace(xdg))
                 return Path.Combine(xdg, ProductFolder);

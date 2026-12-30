@@ -1,3 +1,6 @@
 using CutPro;
 
-return CoreSelfTest.Run();
+int code = CoreSelfTest.Run();
+if (args.Contains("--mobile-export"))
+    code |= await MobileSelfTest.RunExportAsync();
+return code;

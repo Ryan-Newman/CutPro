@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CutPro.Mobile.MainPage"
+             BackgroundColor="#0A0A0A"
+             Title="V-Edit">
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" Padding="10,8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Padding="4,2,4,8">
+            <VerticalStackLayout>
+                <Label Text="V-Edit" TextColor="#F0D05A" FontSize="22" FontAttributes="Bold" FontFamily="OpenSansSemibold" />
+                <Label x:Name="Subtitle" Text="Black &amp; Gold · local-first" TextColor="#A89F88" FontSize="12" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1" Text="Shorts" Clicked="OnShorts" BackgroundColor="#1F1C12" TextColor="#F0D05A" BorderColor="#4A4028" BorderWidth="1" Margin="0,0,8,0" />
+            <Button Grid.Column="2" Text="Export" Clicked="OnExport" BackgroundColor="#C9A227" TextColor="#1A1408" FontAttributes="Bold" />
+        </Grid>
+
+        <Border Grid.Row="1" BackgroundColor="#000000" Stroke="#2A2418" StrokeThickness="1" StrokeShape="RoundRectangle 10">
+            <Grid>
+                <Image x:Name="Preview" Aspect="AspectFit" BackgroundColor="#000000" />
+                <Label x:Name="PreviewHint" Text="Import a clip from your camera roll" TextColor="#A89F88" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Label x:Name="TitleOverlay" Text="" TextColor="#F0D05A" FontSize="22" FontAttributes="Bold" HorizontalOptions="Center" VerticalOptions="Start" Margin="12,24" />
+                <Label x:Name="CaptionOverlay" Text="" TextColor="White" FontSize="16" HorizontalOptions="Center" VerticalOptions="End" Margin="16,0,16,18" />
+                <Label x:Name="Timecode" Text="00:00.0" TextColor="#F0D05A" FontSize="12" HorizontalOptions="End" VerticalOptions="Start" Margin="10" />
+            </Grid>
+        </Border>
+
+        <VerticalStackLayout Grid.Row="2" Spacing="4" Padding="0,8">
+            <Slider x:Name="Playhead" Minimum="0" Maximum="1" ValueChanged="OnPlayhead" MinimumTrackColor="#C9A227" MaximumTrackColor="#3A3420" ThumbColor="#F0D05A" />
+            <ScrollView Orientation="Horizontal">
+                <HorizontalStackLayout x:Name="Timeline" Spacing="6" Padding="0,4" />
+            </ScrollView>
+        </VerticalStackLayout>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="6" Padding="0,4">
+            <Button Grid.Column="0" Text="Import" Clicked="OnImport" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="1" Text="Trim" Clicked="OnTrim" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="2" Text="Split" Clicked="OnSplit" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="3" Text="◀" Clicked="OnMoveLeft" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="4" Text="▶" Clicked="OnMoveRight" Style="{StaticResource ToolBtn}" />
+        </Grid>
+
+        <Grid Grid.Row="4" ColumnDefinitions="*,*,*,*" ColumnSpacing="6" Padding="0,2,0,6">
+            <Button Grid.Column="0" Text="Title" Clicked="OnTitle" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="1" Text="Captions" Clicked="OnCaptions" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="2" Text="Music" Clicked="OnMusic" Style="{StaticResource ToolBtn}" />
+            <Button Grid.Column="3" Text="Share" Clicked="OnShare" Style="{StaticResource ToolBtn}" />
+        </Grid>
+    </Grid>
+</ContentPage>
