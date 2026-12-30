@@ -9,6 +9,8 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         var a = e.Args;
+        // Headless tests and screenshots must not rewrite %APPDATA%\CutPro\settings.json (theme migration included).
+        if (a.Length >= 1 && a[0].StartsWith("--", StringComparison.Ordinal)) AppSettings.ReadOnly = true;
         // Core opens Stripe without a WPF reference; wire the failure dialog here.
         SupportDonate.ShowError ??= msg => Alert.Show(null, msg, "Help", AlertKind.Warning);
         DispatcherUnhandledException += (_, ex) =>
@@ -263,7 +265,7 @@ public partial class App : Application
         // avoid blocking gen2 collections during playback/editing (decoder buffers are pooled, see FramePool)
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         base.OnStartup(e);
-        ThemeManager.Apply(a.Length >= 3 && a[0] == "--uishot" ? a[2] : Environment.GetEnvironmentVariable("CUTPRO_THEME") ?? AppSettings.Current.Theme);   // CUTPRO_THEME: tests in another theme   // editor colour theme (default: Dark Theme)
+        ThemeManager.Apply(a.Length >= 3 && a[0] == "--uishot" ? a[2] : Environment.GetEnvironmentVariable("CUTPRO_THEME") ?? AppSettings.Current.Theme);   // CUTPRO_THEME: tests in another theme   // editor colour theme (default: Black & Gold)
         if (a.Length >= 2 && a[0] is "--uishot" or "--objui" or "--playtest" or "--docktest" or "--srctest" or "--trackui" or "--featureui" or "--highui" or "--extraui" or "--mcui" or "--graphicsui") AppSettings.ReadOnly = true;   // automated runs leave the saved settings alone
         var w = new MainWindow(); w.Show();
         if (a.Length >= 2 && a[0] == "--uishot") w.UiShot(a[1]);

@@ -11,6 +11,7 @@
 #     pushed with GITHUB_TOKEN does not start that workflow.
 #
 # Manual run: Actions → Publish V-Edit installer → Run workflow.
+# Tag run: push v<AppInfo.Version> (for example v1.0.2) on the current main commit.
 
 name: Publish V-Edit installer
 
@@ -26,6 +27,9 @@ on:
         required: true
         type: boolean
         default: false
+  push:
+    tags:
+      - "v*.*.*"
 
 permissions:
   contents: write
@@ -39,20 +43,48 @@ jobs:
     name: Build and publish installer
     runs-on: windows-latest
     outputs:
-      release_sha: ${{ steps.commit.outputs.release_sha }}
+      release_sha: ${{ steps.commit.outputs.release_sha || steps.dry_sha.outputs.release_sha }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Require main for a real publish
-        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+      - name: Resolve version and dry-run
+        id: resolve
         shell: pwsh
         run: |
-          Write-Error "A real publish must run from main. Use dry_run on other branches."
-          exit 1
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $version = "${{ inputs.version }}"
+            $dry = "${{ inputs.dry_run }}"
+          } else {
+            $version = "${{ github.ref_name }}"
+            if ($version.StartsWith("v") -or $version.StartsWith("V")) { $version = $version.Substring(1) }
+            $dry = "false"
+          }
+          if ($dry -ne "true") { $dry = "false" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "DRY_RUN=$dry" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "dry_run=$dry" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Publish version $version dry_run=$dry event=${{ github.event_name }}"
+
+      - name: Require main for a real publish
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
+        shell: pwsh
+        run: |
+          git fetch origin main
+          $head = (git rev-parse HEAD).Trim()
+          $main = (git rev-parse origin/main).Trim()
+          if ($head -ne $main) {
+            Write-Error "A real publish must run from the current main commit ($main). This run is $head. Use dry_run on other branches."
+            exit 1
+          }
+          git switch -C main origin/main
 
       - name: Require Azure SAS secret
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         shell: pwsh
         env:
           AZURE_STORAGE_RELEASES_SAS: ${{ secrets.AZURE_STORAGE_RELEASES_SAS }}
@@ -63,7 +95,7 @@ jobs:
           }
 
       - name: Require site deploy token
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         shell: pwsh
         env:
           SWA_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910 }}
@@ -76,25 +108,29 @@ jobs:
       - name: Validate version
         shell: pwsh
         run: |
-          $version = "${{ inputs.version }}"
+          $version = $env:VERSION
           if ($version -notmatch '^\d+\.\d+\.\d+([.-][0-9A-Za-z.]+)?$') {
-            Write-Error "Version must look like 1.0.1 (got '$version')."
+            Write-Error "Version must look like 1.0.2 (got '$version')."
             exit 1
           }
-          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Match committed app version
         shell: pwsh
         run: |
-          $appInfo = Get-Content "CutPro/AppInfo.cs" -Raw
+          $appInfo = Get-Content "CutPro.Core/AppInfo.cs" -Raw
           if ($appInfo -notmatch 'public const string Version = "([^"]+)"') {
-            Write-Error "CutPro/AppInfo.cs is missing AppInfo.Version."
+            Write-Error "CutPro.Core/AppInfo.cs is missing AppInfo.Version."
             exit 1
           }
           $committed = $Matches[1]
           $csproj = Get-Content "CutPro/CutPro.csproj" -Raw
           if ($csproj -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $committed) {
             Write-Error "CutPro.csproj Version must match AppInfo.Version $committed."
+            exit 1
+          }
+          $core = Get-Content "CutPro.Core/CutPro.Core.csproj" -Raw
+          if ($core -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $committed) {
+            Write-Error "CutPro.Core.csproj Version must match AppInfo.Version $committed."
             exit 1
           }
           $rel = Get-Content "website/release.json" -Raw | ConvertFrom-Json
@@ -130,12 +166,12 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: V-Edit-Setup-${{ inputs.version }}
-          path: artifacts/installer/V-Edit-Setup-${{ inputs.version }}.exe
+          name: V-Edit-Setup-${{ steps.resolve.outputs.version }}
+          path: artifacts/installer/V-Edit-Setup-${{ steps.resolve.outputs.version }}.exe
           if-no-files-found: error
 
       - name: Upload installer to Azure releases container
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         shell: pwsh
         env:
           AZURE_STORAGE_SAS_TOKEN: ${{ secrets.AZURE_STORAGE_RELEASES_SAS }}
@@ -160,7 +196,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Azure blob upload failed." }
 
       - name: Verify public installer download
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         shell: pwsh
         run: |
           $blob = "V-Edit-Setup-$($env:VERSION).exe"
@@ -180,7 +216,7 @@ jobs:
           Write-Host "Verified $url"
 
       - name: Update website/release.json
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         shell: pwsh
         run: |
           $url = "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-$($env:VERSION).exe"
@@ -192,7 +228,7 @@ jobs:
 
       - name: Commit release.json
         id: commit
-        if: ${{ !inputs.dry_run }}
+        if: ${{ steps.resolve.outputs.dry_run != 'true' }}
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
@@ -207,10 +243,18 @@ jobs:
           $sha = (git rev-parse HEAD).Trim()
           "release_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
 
+      - name: Record dry-run SHA
+        id: dry_sha
+        if: ${{ steps.resolve.outputs.dry_run == 'true' }}
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse HEAD).Trim()
+          "release_sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+
   deploy-website:
     name: Deploy website
     needs: publish
-    if: ${{ !inputs.dry_run }}
+    if: ${{ needs.publish.outputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Require site deploy token
