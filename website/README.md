@@ -56,7 +56,7 @@ The live site is https://v-edit.app, deployed from this `website/` folder by Git
 
 `https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-<version>.exe`
 
-`release.json` holds the version, installer URL, SHA-256, and size. The download button reads that file.
+`release.json` holds the version, installer URL, SHA-256, and size. The download button reads that file. Keep that file on the last installer that is actually uploaded. The site deploy runs `publish/verify-release.mjs` and refuses a version whose Setup.exe is missing or whose filename does not match `version`.
 
 ## Download count
 

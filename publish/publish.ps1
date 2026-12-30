@@ -19,7 +19,7 @@ if ($csproj -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $ver) { t
 $core = Get-Content (Join-Path $root "CutPro.Core\CutPro.Core.csproj") -Raw
 if ($core -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $ver) { throw "CutPro.Core.csproj Version must match AppInfo.Version $ver" }
 $rel = Get-Content (Join-Path $root "website\release.json") -Raw | ConvertFrom-Json
-if ($rel.version -ne $ver) { throw "website/release.json version '$($rel.version)' must match AppInfo.Version $ver" }
+if ($rel.installer -notmatch [regex]::Escape("V-Edit-Setup-$($rel.version).exe")) { throw "website/release.json installer must match its own version '$($rel.version)'" }
 $iss = Get-Content (Join-Path $root "installer\vedit.iss") -Raw
 if ($iss -notmatch '#define MyAppVersion "([^"]+)"' -or $Matches[1] -ne $ver) { throw "installer/vedit.iss MyAppVersion must match AppInfo.Version $ver" }
 

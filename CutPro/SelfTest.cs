@@ -516,7 +516,10 @@ public static class SelfTest
         if (UpdateCheck.FindRepoReleaseJson() is { } relPath)
         {
             var published = UpdateCheck.Parse(File.ReadAllText(relPath));
-            Check("website/release.json version matches AppInfo.Version", published != null && published.Version == AppInfo.Version && UpdateCheck.ProductMatches(published));
+            Check("website/release.json installer filename matches its version",
+                  published != null && UpdateCheck.ProductMatches(published)
+                  && published.Installer is { Length: > 0 } href
+                  && href.Contains($"V-Edit-Setup-{published.Version}.exe", StringComparison.OrdinalIgnoreCase));
             Check("published installer URL is https when present", published?.Installer is null or "" || UpdateCheck.IsHttpsUrl(published.Installer));
         }
         var glass = ThemeManager.All.First(t => t.Name == "Frosted Glass");

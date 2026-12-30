@@ -47,6 +47,9 @@ public static class Exporter
         return candidates.FirstOrDefault(File.Exists);
     }
 
+    /// <summary>ffmpeg path, or a clear error when the binary is missing. Callers used to pass a null path into Process.Start.</summary>
+    public static string RequireFfmpeg() => FindFfmpeg() ?? throw new InvalidOperationException("ffmpeg was not found. Install ffmpeg 7 or newer and put ffmpeg.exe on PATH, or next to CutPro.exe.");
+
     public static void RememberFfmpeg(string path)
     {
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro");
@@ -90,7 +93,7 @@ public static class Exporter
         temps.Add(file);
         var g = new byte[w * h];
         if (!moving) { Crop.WriteMask(c, c.Start, w, h, g, 1); Crop.WritePgm(file, g, w, h); return file; }
-        var psi = new ProcessStartInfo(FindFfmpeg()!) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var psi = new ProcessStartInfo(RequireFfmpeg()) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", $"{w}x{h}", "-r", TimeUtil.Rate, "-i", "-", "-c:v", "ffv1", file }) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         p.ErrorDataReceived += (_, _) => { }; p.BeginErrorReadLine();
@@ -114,7 +117,7 @@ public static class Exporter
     {
         string file = Path.Combine(Path.GetTempPath(), $"cutpro_reg_{Guid.NewGuid().ToString("N")[..8]}.mkv");
         temps.Add(file);
-        var psi = new ProcessStartInfo(FindFfmpeg()!) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var psi = new ProcessStartInfo(RequireFfmpeg()) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", $"{w}x{h}", "-r", TimeUtil.Rate, "-i", "-", "-c:v", "ffv1", file }) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         p.ErrorDataReceived += (_, _) => { }; p.BeginErrorReadLine();
@@ -157,7 +160,7 @@ public static class Exporter
     {
         string file = Path.Combine(Path.GetTempPath(), $"cutpro_tmask_{Guid.NewGuid().ToString("N")[..8]}.mkv");
         temps.Add(file);
-        var psi = new ProcessStartInfo(FindFfmpeg()!) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var psi = new ProcessStartInfo(RequireFfmpeg()) { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", $"{W}x{H}", "-r", TimeUtil.Rate, "-i", "-", "-c:v", "ffv1", file }) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         p.ErrorDataReceived += (_, _) => { }; p.BeginErrorReadLine();
