@@ -32,6 +32,8 @@ SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 WizardStyle=modern
+CloseApplications=yes
+RestartApplications=no
 ; Uncomment after you have a code-signing certificate:
 ; SignTool=signtool
 ; SignedUninstaller=yes

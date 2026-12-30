@@ -20,6 +20,8 @@
 
 ffmpeg stays separate unless counsel clears bundling a GPL build — see `FFMPEG.txt` in the publish folder.
 
+After this installer is published, V-Edit can update itself: Help ▸ Check for Updates ▸ Update now downloads `V-Edit-Setup-<version>.exe`, checks `sha256` from `release.json`, runs Setup with `/SILENT /CLOSEAPPLICATIONS`, and relaunches `CutPro.exe`. Builds that shipped before the in-app updater still need one manual download.
+
 ## Publish from GitHub Actions
 
 The workflow `.github/workflows/publish-vedit-installer.yml` builds the installer on `windows-latest`, uploads `V-Edit-Setup-<version>.exe` to the Azure Storage container `veditweb` / `releases`, updates `website/release.json` (`version`, `installer`, `sha256`, `sizeBytes`), commits that file to `main`, then deploys https://v-edit.app from a following `ubuntu-latest` job. The Azure Static Web Apps action is a Linux container action and cannot run on the Windows builder.

@@ -48,7 +48,7 @@ IndexNow notifies Bing (and other participants) when URLs change. It requires a 
 - `oauth.html` — Publish setup (bring-your-own developer app + local OAuth)
 - `notices.html` — third-party notices (mirrors root `NOTICE`)
 
-Help in the app opens these via `AppInfo.Website` (`https://v-edit.app`). On startup the installed app also reads `https://v-edit.app/release.json` and, when that `version` is newer than `AppInfo.Version`, offers the download page. It does not download or install.
+Help in the app opens these via `AppInfo.Website` (`https://v-edit.app`). On startup the installed app also reads `https://v-edit.app/release.json` and, when that `version` is newer than `AppInfo.Version`, offers **Update now**. That downloads the installer, checks `sha256`, runs Setup with `/SILENT /CLOSEAPPLICATIONS`, and relaunches V-Edit. Builds before the in-app updater still open the download page, so those installs need one manual download of the first updater-capable release.
 
 ## Release artifacts
 

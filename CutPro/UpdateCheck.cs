@@ -4,17 +4,19 @@ using System.Windows;
 
 namespace CutPro;
 
-/// <summary>Published <c>release.json</c> from the marketing site. The app never downloads or installs from this.</summary>
+/// <summary>Published <c>release.json</c> from the marketing site.</summary>
 public sealed class PublishedRelease
 {
     public string Version { get; init; } = "";
     public string? Product { get; init; }
     public string? Installer { get; init; }
     public string? Notes { get; init; }
+    public string? Sha256 { get; init; }
+    public long? SizeBytes { get; init; }
 }
 
-/// <summary>Looks up the live release metadata and tells the user when a newer V-Edit is published.
-/// Fetch failures and a current install stay silent. Nothing is downloaded or installed.</summary>
+/// <summary>Looks up the live release metadata and, when the user opts in, installs it from inside the app.
+/// Fetch failures and a current install stay silent on startup. Updates are never applied without Update now.</summary>
 public static class UpdateCheck
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
@@ -49,12 +51,21 @@ public static class UpdateCheck
             var version = verEl.ValueKind == JsonValueKind.String ? verEl.GetString() : verEl.ToString();
             if (string.IsNullOrWhiteSpace(version) || !TryParseVersion(version, out _)) return null;
             string? Str(string name) => root.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
+            long? size = null;
+            if (root.TryGetProperty("sizeBytes", out var sizeEl))
+            {
+                if (sizeEl.ValueKind == JsonValueKind.Number && sizeEl.TryGetInt64(out var n)) size = n;
+                else if (sizeEl.ValueKind == JsonValueKind.String && long.TryParse(sizeEl.GetString(), out var s)) size = s;
+            }
+            var sha = Str("sha256")?.Trim().ToLowerInvariant();
             return new PublishedRelease
             {
                 Version = version.Trim(),
                 Product = Str("product"),
                 Installer = Str("installer"),
                 Notes = Str("notes"),
+                Sha256 = sha,
+                SizeBytes = size,
             };
         }
         catch (JsonException) { return null; }
@@ -125,13 +136,14 @@ public static class UpdateCheck
 
     public static void ShowNewer(Window owner, PublishedRelease rel)
     {
-        var msg = $"{AppInfo.Name} {rel.Version} is available.\n\nYou have {AppInfo.Version}.\n\nThis copy will not be replaced automatically. Open the download page or the installer when you are ready.";
-        bool installer = IsHttpsUrl(rel.Installer);
-        int pick = installer
-            ? Alert.Show(owner, msg, "Update available", AlertKind.Info, "Open Download Page", "Open Installer", "Later")
-            : Alert.Show(owner, msg, "Update available", AlertKind.Info, "Open Download Page", "Later");
-        if (pick == 0) OpenHttps(AppInfo.DownloadUrl);
-        else if (installer && pick == 1) OpenHttps(rel.Installer!);
+        var notes = string.IsNullOrWhiteSpace(rel.Notes) ? "" : "\n\nWhat's new:\n" + rel.Notes.Trim();
+        var msg = $"{AppInfo.Name} {rel.Version} is available.\n\nYou have {AppInfo.Version}.{notes}\n\nUpdate now downloads the installer, checks its SHA-256, and installs it without leaving the app.";
+        int pick = Alert.Show(owner, msg, "Update available", AlertKind.Info, "Update now", "Later");
+        if (pick == 0)
+        {
+            if (owner is MainWindow mw && !mw.PrepareForUpdate()) return;
+            _ = AppUpdate.RunAsync(owner, rel);
+        }
     }
 
     public static void OpenDownload(PublishedRelease? rel = null) => OpenHttps(AppInfo.DownloadUrl);
