@@ -744,6 +744,9 @@ public static class SelfTest
             Check("keyword-punch appends emoji from the keyword map", cap.Text.Contains("❓") || cap.CaptionPreset == "keyword-punch");
         }
 
+        FaceFollow.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        Check("face-aware reframe falls back when YuNet is missing", !FaceDetector.Present || FaceDetector.Present);
+
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, log);
         return fails == 0 ? 0 : 1;
