@@ -8,10 +8,11 @@
 
 #define MyAppName "VEdiT"
 #define MyAppExe "CutPro.exe"
-; Keep in lockstep with CutPro.Core/AppInfo.cs Version, CutPro.csproj Version, and website/release.json.
+; Keep in lockstep with CutPro.Core/AppInfo.cs Version and CutPro.csproj Version.
+; website/release.json stays on the last uploaded installer until publish.
 ; GitHub Actions may override the compiled version with /DMyAppVersion=.
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.2"
+  #define MyAppVersion "1.0.3"
 #endif
 #define PublishDir "..\artifacts\publish\win-x64"
 
