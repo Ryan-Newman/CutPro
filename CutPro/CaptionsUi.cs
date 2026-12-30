@@ -28,7 +28,7 @@ public partial class MainWindow
         public void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
     }
 
-    ComboBox? capLang, capLayout;
+    ComboBox? capLang, capLayout, capViral;
     Button? capGo;
     StackPanel? capBusy; ProgressBar? capBar; TextBlock? capStatus, capInfo;
     CancellationTokenSource? capCts;
@@ -44,9 +44,12 @@ public partial class MainWindow
         grid.RowDefinitions.Add(new RowDefinition()); grid.RowDefinitions.Add(new RowDefinition());
         capLang = new ComboBox { ItemsSource = Whisper.Languages.Select(l => l.name).ToList(), SelectedIndex = 0, Margin = new Thickness(0, 2, 0, 2), ToolTip = "The spoken language (Detect = from the first words)" };
         capLayout = new ComboBox { ItemsSource = Captioning.Layouts.Select(l => l.Name).ToList(), SelectedIndex = Editor.W < Editor.H ? 2 : 0, Margin = new Thickness(0, 2, 0, 2) };
+        capViral = new ComboBox { ItemsSource = new[] { "Plain (no karaoke)" }.Concat(ViralCaptions.Presets.Select(p => p.Name)).ToList(), SelectedIndex = Editor.W < Editor.H ? 2 : 0, Margin = new Thickness(0, 2, 0, 2), ToolTip = "Viral caption presets: karaoke highlight, word pop, keyword colour, auto emoji" };
+        grid.RowDefinitions.Add(new RowDefinition());
         void Cell(UIElement e, int r, int c) { Grid.SetRow(e, r); Grid.SetColumn(e, c); grid.Children.Add(e); }
         var l1 = Dim("Language"); l1.VerticalAlignment = VerticalAlignment.Center; var l2 = Dim("Style"); l2.VerticalAlignment = VerticalAlignment.Center;
-        Cell(l1, 0, 0); Cell(capLang, 0, 1); Cell(l2, 1, 0); Cell(capLayout, 1, 1);
+        var l3 = Dim("Viral"); l3.VerticalAlignment = VerticalAlignment.Center;
+        Cell(l1, 0, 0); Cell(capLang, 0, 1); Cell(l2, 1, 0); Cell(capLayout, 1, 1); Cell(l3, 2, 0); Cell(capViral, 2, 1);
         CaptionsTop.Children.Add(grid);
         capGo = new Button { Content = "Create captions from speech", Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(10, 6, 10, 6) };
         capGo.SetResourceReference(StyleProperty, "Primary");
@@ -71,7 +74,14 @@ public partial class MainWindow
         var row3 = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
         B("Select all", "Select every caption (then click a style in Titles to restyle them)", () => ed.SetSelection(Captioning.Clips(ed)), row3);
         B("Delete all", "Remove every caption (Ctrl+Z brings them back)", () => { if (Captioning.Clips(ed).Count > 0) ed.Edit(() => ed.Clips.RemoveAll(Captioning.IsCaption)); }, row3);
-        CaptionsBottom.Children.Add(row1); CaptionsBottom.Children.Add(row2); CaptionsBottom.Children.Add(row3);
+        var row4 = new UniformGrid { Columns = 1, Margin = new Thickness(0, 4, 0, 0) };
+        B("Apply viral preset", "Karaoke highlight, word pop, keyword colour and auto emoji — preview and export use the same drawing", () =>
+        {
+            string? preset = capViral!.SelectedIndex <= 0 ? null : ViralCaptions.Presets[capViral.SelectedIndex - 1].Id;
+            int n = Captioning.ApplyPreset(ed, preset);
+            SetTask(n == 0 ? "No captions to restyle" : $"Viral preset applied to {n} caption{(n == 1 ? "" : "s")}", 3000);
+        }, row4);
+        CaptionsBottom.Children.Add(row1); CaptionsBottom.Children.Add(row2); CaptionsBottom.Children.Add(row3); CaptionsBottom.Children.Add(row4);
         CaptionList.ItemsSource = capRows;
         ed.Changed += () => { if (CaptionsView.Visibility == Visibility.Visible) RefreshCaptions(false); };
     }
@@ -136,13 +146,16 @@ public partial class MainWindow
                 return w.TranscribeTimed(pcm, lang, listenProg, ct);
             }, ct);
             var (style, y) = Captioning.Look(ed, lay);
-            var cues = Captioning.Build(res.Segments, lay, Captioning.Measure(style), Editor.W * 0.88, TimeUtil.Fps, new Captioning.Voice(pcm));
+            var voice = new Captioning.Voice(pcm);
+            var words = Captioning.Words(res.Segments, voice);
+            var cues = Captioning.Build(res.Segments, lay, Captioning.Measure(style), Editor.W * 0.88, TimeUtil.Fps, voice);
             if (cues.Count == 0) { Alert.Show(this, "No speech was found in this sequence's sound.", "Captions"); return; }
             int track = CaptionTrack(cues, "Captions");
             if (track < 0) return;
             if (ed.Clips.Any(c => Captioning.IsCaption(c) && c.Track == track) &&
                 !Alert.Confirm(this, $"Replace the captions on {Tracks.Name(track)}?", "Captions", "Replace", "Cancel")) return;
-            int n = Captioning.Place(ed, cues, track, style, y);
+            string? preset = capViral!.SelectedIndex <= 0 ? null : ViralCaptions.Presets[capViral.SelectedIndex - 1].Id;
+            int n = Captioning.Place(ed, cues, track, style, y, words, preset);
             RefreshCaptions(true);
             string lname = Whisper.Languages.FirstOrDefault(l => l.code == res.Language).name ?? res.Language;
             SetTask($"{n} captions ({lname}) in {sw.Elapsed.TotalSeconds:0} s", 4000);

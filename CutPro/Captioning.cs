@@ -263,16 +263,52 @@ public static class Captioning
     }
 
     /// <summary>Puts the cues on the timeline as caption titles on a track (the captions already on it go) — one undo step. Returns how many.</summary>
-    public static int Place(Editor ed, IReadOnlyList<Cue> cues, int track, TextStyle style, double y)
+    public static int Place(Editor ed, IReadOnlyList<Cue> cues, int track, TextStyle style, double y) =>
+        Place(ed, cues, track, style, y, null, null);
+
+    /// <summary>Places cues and, when word timings are known, stores them on each caption for karaoke presets.</summary>
+    public static int Place(Editor ed, IReadOnlyList<Cue> cues, int track, TextStyle style, double y,
+                            IReadOnlyList<(string w, double a, double b)>? words, string? preset)
     {
         ed.Edit(() =>
         {
             ed.Clips.RemoveAll(c => IsCaption(c) && c.Track == track);
             foreach (var q in cues)
+            {
+                var cw = words != null ? ViralCaptions.WordsInCue(words, q.Start, q.End) : ViralCaptions.EvenWords(q.Text, q.Start, q.End);
+                string text = q.Text;
+                if (ViralCaptions.Find(preset) is { Emoji: true })
+                {
+                    var extra = ViralCaptions.EmojisForLine(text);
+                    if (extra.Length > 0 && !text.Contains(extra.Trim())) text += extra;
+                }
                 ed.Clips.Add(new Clip { Kind = ClipKind.Text, Role = TextRole.Caption, Track = track, Start = q.Start, Dur = Math.Max(1 / TimeUtil.Fps, q.End - q.Start),
-                                        Text = q.Text, Style = style.Clone(), X = 0, Y = y });
+                                        Text = text, Style = style.Clone(), X = 0, Y = y, CaptionPreset = preset, CaptionWords = cw });
+            }
         });
         return cues.Count;
+    }
+
+    /// <summary>Apply a viral caption preset to every caption (one undo). Word times are kept, or split evenly if missing.</summary>
+    public static int ApplyPreset(Editor ed, string? presetId)
+    {
+        var caps = Clips(ed);
+        if (caps.Count == 0) return 0;
+        var preset = ViralCaptions.Find(presetId);
+        ed.Edit(() =>
+        {
+            foreach (var c in caps)
+            {
+                c.CaptionPreset = preset?.Id;
+                c.CaptionWords ??= ViralCaptions.EvenWords(c.Text, c.Start, c.End);
+                if (preset is { Emoji: true })
+                {
+                    var extra = ViralCaptions.EmojisForLine(c.Text);
+                    if (extra.Length > 0 && !c.Text.Contains(extra.Trim())) c.Text += extra;
+                }
+            }
+        }, "Caption preset");
+        return caps.Count;
     }
 
     public static List<Cue> CuesOf(Editor ed) => Clips(ed).Select(c => new Cue(c.Start, c.End, c.Text.Replace("\r", ""))).ToList();

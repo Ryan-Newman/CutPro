@@ -266,6 +266,10 @@ public class Clip
     public FrameInterp Interp { get; set; }
     /// <summary>Titles: text animation (in / out by letter, word or line; roll / crawl) — <see cref="TitleAnim"/>.</summary>
     public TextAnim? TextFx { get; set; }
+    /// <summary>Caption karaoke preset id (<see cref="ViralCaptions"/>); null = a plain caption.</summary>
+    public string? CaptionPreset { get; set; }
+    /// <summary>Per-word timings for karaoke captions (timeline seconds).</summary>
+    public List<CaptionWord>? CaptionWords { get; set; }
     /// <summary>Titles: shape layers (shapes, arrows, stickers, texts of their own) drawn with the title (null = none) — <see cref="Shapes"/>.</summary>
     public List<ShapeLayer>? Shapes { get; set; }
     /// <summary>Attached to a tracked object (null = not): its Position / Scale keys were baked from it (<see cref="Editor.AttachToObject"/>).</summary>
