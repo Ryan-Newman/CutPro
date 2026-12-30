@@ -718,12 +718,24 @@ public static class SelfTest
                       !NodeComp.Active(pv.Comp) && Looks.ColourGraph(pv, 36) == "" && !Looks.InDecoder(pv, false));
             }
         }
+        // Auto-create Shorts: heuristic score stays the default; LLM JSON snaps and blends
+        {
+            ShortsScore.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+            LlmClient.SelfCheck((name, ok, detail) => Check(name, ok));
+            Check("Shorts LLM stays off by default", AppSettings.Current.LlmEnabled == false || AppSettings.ReadOnly);
+            var words = ShortsScore.WordsFromSegments(new[] { (0.0, 8.0, "Why does this matter? Because grace changes everything."), (8.4, 20.0, "That's why we start here and finish the point.") });
+            var h = ShortsScore.Heuristic(0, 20, words, 2.5);
+            Check("Shorts heuristic score is 0–99 with Hook Flow Value", h.Score is >= 0 and <= 99 && h.Hook.Length > 0 && h.Flow.Length > 0 && h.Value.Length > 0);
+            var scored = ShortsPlanner.AttachScores(new() { new ShortProposal(0, 20, "Hook", 2.5, "speech") }, null, 20);
+            Check("Shorts UI score fields fill even without a transcript", scored[0].Viral is >= 0 and <= 99);
+        }
+
         ViralCaptions.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
         {
             var edc = Fresh(out _);
             var cues = new List<Cue> { new(0, 2, "Why does this matter") };
-            var words = new List<(string w, double a, double b)> { ("Why", 0, 0.4), ("does", 0.4, 0.8), ("this", 0.8, 1.2), ("matter", 1.2, 2) };
-            Captioning.Place(edc, cues, Tracks.V1, new TextStyle(), 20, words, "karaoke-pop");
+            var capWords = new List<(string w, double a, double b)> { ("Why", 0, 0.4), ("does", 0.4, 0.8), ("this", 0.8, 1.2), ("matter", 1.2, 2) };
+            Captioning.Place(edc, cues, Tracks.V1, new TextStyle(), 20, capWords, "karaoke-pop");
             var cap = Captioning.Clips(edc).Single();
             Check("viral captions store the preset and per-word times", cap.CaptionPreset == "karaoke-pop" && cap.CaptionWords is { Count: 4 });
             Check("viral captions karaoke is treated as animated", ViralCaptions.Active(cap.CaptionPreset, cap.CaptionWords));

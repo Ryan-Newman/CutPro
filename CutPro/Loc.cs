@@ -229,6 +229,8 @@ public static class Loc
         "New Sequence|Neue Sequenz|Nueva secuencia|Nouvelle séquence", "Delete Sequence|Sequenz löschen|Eliminar secuencia|Supprimer la séquence", "Rename Sequence|Sequenz umbenennen|Cambiar nombre de secuencia|Renommer la séquence",
         "Keyframes|Keyframes|Fotogramas clave|Images clés", "Composite|Komposition|Composición|Composition", "Audio Effects|Audioeffekte|Efectos de audio|Effets audio", "Corner Pin|Eckpunkte|Anclaje de esquinas|Coins",
         "Intro & Hook|Intro & Hook|Intro y gancho|Intro et accroche", "Auto-create Shorts|Auto-create Shorts|Crear Shorts automáticamente|Créer des Shorts automatiquement",
+        "Use a language model (opt-in)|Sprachmodell verwenden (optional)|Usar un modelo de lenguaje (opcional)|Utiliser un modèle de langue (optionnel)",
+        "Analyze again|Erneut analysieren|Analizar de nuevo|Analyser à nouveau", "Create selected Shorts|Ausgewählte Shorts erstellen|Crear Shorts seleccionados|Créer les Shorts sélectionnés",
         "Speed|Geschwindigkeit|Velocidad|Vitesse", "Lens Distortion|Objektivverzerrung|Distorsión de lente|Distorsion de l'objectif",
         "Add Clip Marker|Clipmarke hinzufügen|Añadir marcador de clip|Ajouter un marqueur de plan", "Delete Marker|Marke löschen|Eliminar marcador|Supprimer le marqueur",
         "steps|Schritte|pasos|étapes", "undone|rückgängig|deshechos|annulées",

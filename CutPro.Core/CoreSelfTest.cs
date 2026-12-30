@@ -46,6 +46,8 @@ public static class CoreSelfTest
         // ffmpeg is required for the shipping editor, but Core self-test only reports presence.
         log.WriteLine($"  ..  ffmpeg={(tools.Ffmpeg ?? "not found")} ffprobe={(tools.Ffprobe ?? "not found")}");
 
+        ShortsScore.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        LlmClient.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         ViralCaptions.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
         log.WriteLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");

@@ -384,6 +384,14 @@ public class AppSettings
     public Dictionary<string, string>? VstPlaceholders { get; set; }
     /// <summary>Timeline time-snap interval in seconds (0 = off). When Snap is on, edits also magnet to this grid and to clip-start + n × interval.</summary>
     public double TimeSnapSeconds { get; set; }
+    /// <summary>Opt-in language model for Auto-create Shorts. Off by default — nothing is sent until this is on.</summary>
+    public bool LlmEnabled { get; set; }
+    /// <summary>local (Ollama / llama.cpp on this PC) or cloud (the user's own API key).</summary>
+    public string LlmMode { get; set; } = "local";
+    public string LlmEndpoint { get; set; } = "http://127.0.0.1:11434/v1";
+    public string LlmModel { get; set; } = "llama3.2";
+    /// <summary>The user's own cloud API key. Stored only in settings.json on this PC.</summary>
+    public string LlmApiKey { get; set; } = "";
 
     static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "settings.json");
     static AppSettings? current;
