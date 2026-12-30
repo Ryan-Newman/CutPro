@@ -52,13 +52,22 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             if (!AppSettings.ReadOnly) DesktopLink.Ensure();
-            if (Exporter.FindFfmpeg() == null)
-                Alert.Show(this, $"{AppInfo.Name} needs ffmpeg for playback and export, but ffmpeg.exe was not found.\n\nInstall it with:  winget install Gyan.FFmpeg\nthen restart {AppInfo.Name}.",
-                    "ffmpeg required", AlertKind.Warning);
-            if (!AppSettings.ReadOnly) _ = UpdateCheck.NotifyIfNewerAsync(this);   // newer published version → notice; failure / current → silent
+            if (!AppSettings.ReadOnly) _ = AfterLoadAsync();
+            else if (Exporter.FindFfmpeg() == null)
+                Alert.Show(this, FfmpegLocator.MissingToolsMessage(), "ffmpeg required", AlertKind.Warning);
         };
         OnChanged();
     }
+
+    async Task AfterLoadAsync()
+    {
+        if (!FfmpegLocator.Find().Ok)
+            await FfmpegBootstrap.OfferAsync(this);
+        _ = UpdateCheck.NotifyIfNewerAsync(this);   // newer published version → notice; failure / current → silent
+    }
+
+    /// <summary>Ask about queued jobs and unsaved work before the updater closes the app.</summary>
+    internal bool PrepareForUpdate() => ConfirmQueueExit() && ConfirmDiscard();
 
     // ---------- refresh ----------
     void OnChanged()

@@ -328,6 +328,7 @@ public partial class MainWindow
                     MI("Privacy", "", () => OpenUrl(AppInfo.PrivacyUrl)),
                     MI("Third-party Notices", "", () => OpenUrl(AppInfo.NoticesUrl)),
                     MI("Support/Donate", "", ShowSupportDonate), "-",
+                    MI("Install ffmpeg…", "", () => _ = FfmpegBootstrap.OfferAsync(this, force: true)),
                     MI("Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)),
                     MI("About " + AppInfo.Name, "", () => ShowAbout()));
                 break;
@@ -643,6 +644,7 @@ public partial class MainWindow
         list.Add(new($"Sequence: {ViralTemplate.Name} Template…", "", () => new ViralTemplateDialog(this, ed).ShowDialog()));
         list.Add(new("Sequence: Auto-edit…", "", () => new AutoEditWindow(this, ed).Show()));
         list.Add(new("Help: Support/Donate", "", ShowSupportDonate));
+        list.Add(new("Help: Install ffmpeg…", "", () => _ = FfmpegBootstrap.OfferAsync(this, force: true)));
         list.Add(new("Help: Check for Updates…", "", () => _ = UpdateCheck.CheckFromMenuAsync(this)));
         list.Add(new("Help: About " + AppInfo.Name, "", ShowAbout));
         foreach (var t in Themes.All) list.Add(new($"Title Theme: {t.Name}", "", () => ThemeCombo.SelectedItem = t.Name));

@@ -23,13 +23,7 @@ public static class MediaProbe
 
     public static string? LastError;
 
-    public static string? FindFfprobe()
-    {
-        var ff = Exporter.FindFfmpeg();
-        if (ff == null) return null;
-        var p = Path.Combine(Path.GetDirectoryName(ff)!, "ffprobe.exe");
-        return File.Exists(p) ? p : null;
-    }
+    public static string? FindFfprobe() => FfmpegLocator.Find().Ffprobe;
 
     /// <summary>Creates a MediaItem with duration, size, audio flag and thumbnail. Returns null (see LastError) on failure.</summary>
     public static async Task<MediaItem?> ProbeAsync(string path)
@@ -69,7 +63,7 @@ public static class MediaProbe
             }
             return true;
         }
-        catch (Exception ex) { LastError = ex.Message; return false; }
+        catch (Exception ex) { LastError = FfmpegLocator.FriendlyStartError(ex); return false; }
     }
 
     readonly record struct Info(double Duration, int W, int H, bool HasVideo, bool HasAudio, int Rotation, string Codec, bool TenBit, double Fps, List<KeyValuePair<string, string>> Meta, string? Hdr, double HdrPeak, string PixFmt);
@@ -77,7 +71,7 @@ public static class MediaProbe
     static Info? Probe(string path)
     {
         var fp = FindFfprobe();
-        if (fp == null) { LastError = "ffprobe.exe not found (install ffmpeg: winget install Gyan.FFmpeg)"; return null; }
+        if (fp == null) { LastError = "ffprobe.exe not found. " + FfmpegLocator.MissingToolsMessage().Replace("\n", " "); return null; }
         var (code, output, err) = Run(fp, new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path }, 20000);
         if (code != 0 || output.Length == 0) { LastError = FirstLine(err) ?? "ffprobe could not read the file"; return null; }
 
@@ -218,7 +212,8 @@ public static class MediaProbe
 
     static (int code, byte[] stdout, string stderr) Run(string exe, IEnumerable<string> args, int timeoutMs)
     {
-        var psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        var psi = FfmpegLocator.StartInfo(exe);
+        psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         var err = p.StandardError.ReadToEndAsync();

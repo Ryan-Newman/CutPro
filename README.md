@@ -22,7 +22,7 @@ A Premiere Pro–style video editor for Windows, built with WPF and .NET 9. Prev
 
 - **Shipping editor:** Windows 10 / 11 (WPF)
 - [.NET 9 SDK](https://dotnet.microsoft.com/download)
-- ffmpeg + ffprobe 7 or newer on the PATH (for example `winget install Gyan.FFmpeg`)
+- ffmpeg + ffprobe 7 or newer on the PATH (for example `winget install Gyan.FFmpeg`), next to the app, or downloaded from Help ▸ Install ffmpeg…
 
 Portable pieces (`CutPro.Core`, Avalonia `CutPro.Desktop` scaffold) also build on macOS and Linux — see [`docs/cross-platform.md`](docs/cross-platform.md). The full timeline / preview / export UI is still Windows-only.
 

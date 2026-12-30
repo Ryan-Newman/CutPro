@@ -23,13 +23,9 @@ public partial class MainWindow
         var ff = Exporter.FindFfmpeg();
         if (ff == null)
         {
-            bool locate = Alert.Confirm(this,
-                $"Exporting needs ffmpeg.exe, which wasn't found.\n\nInstall it with:  winget install Gyan.FFmpeg\n(or place ffmpeg.exe next to the {AppInfo.Name} application).\n\nOr locate ffmpeg.exe manually.",
-                "ffmpeg required", "Locate ffmpeg.exe…", "Cancel", AlertKind.Warning);
-            if (!locate) return null;
-            var pick = new OpenFileDialog { Filter = "ffmpeg.exe|ffmpeg.exe", Title = "Locate ffmpeg.exe" };
-            if (pick.ShowDialog(this) != true) return null;
-            ff = pick.FileName; Exporter.RememberFfmpeg(ff);
+            if (!await FfmpegBootstrap.OfferAsync(this, force: true)) return null;
+            ff = Exporter.FindFfmpeg();
+            if (ff == null) return null;
         }
         Pause();
         var opts = await ExportDialogAsync(preset ?? exportChoice);

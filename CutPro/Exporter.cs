@@ -36,24 +36,17 @@ public static class Exporter
         p.WaitForExit();
     }
 
-    public static string? FindFfmpeg()
-    {
-        var saved = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "ffmpeg.txt");
-        var candidates = new List<string> { Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe") };
-        if (File.Exists(saved)) candidates.Add(File.ReadAllText(saved).Trim());
-        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Links\ffmpeg.exe"));
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
-            candidates.Add(Path.Combine(dir.Trim(), "ffmpeg.exe"));
-        return candidates.FirstOrDefault(File.Exists);
-    }
+    public static string? FindFfmpeg() => FfmpegLocator.Find().Ffmpeg;
 
     /// <summary>ffmpeg path, or a clear error when the binary is missing. Callers used to pass a null path into Process.Start.</summary>
-    public static string RequireFfmpeg() => FindFfmpeg() ?? throw new InvalidOperationException("ffmpeg was not found. Install ffmpeg 7 or newer and put ffmpeg.exe on PATH, or next to CutPro.exe.");
+    public static string RequireFfmpeg() => FindFfmpeg() ?? throw new InvalidOperationException(FfmpegLocator.MissingToolsMessage());
 
     public static void RememberFfmpeg(string path)
     {
+        var resolved = FfmpegLocator.ResolveExecutable(path) ?? path;
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro");
-        Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "ffmpeg.txt"), path);
+        Directory.CreateDirectory(dir); File.WriteAllText(Path.Combine(dir, "ffmpeg.txt"), resolved);
+        FfmpegLocator.Invalidate();
     }
 
 
