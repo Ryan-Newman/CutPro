@@ -49,6 +49,7 @@ public static class CoreSelfTest
         ShortsScore.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         LlmClient.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         ViralCaptions.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        FaceFollow.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
         log.WriteLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
         return fail == 0 ? 0 : 1;

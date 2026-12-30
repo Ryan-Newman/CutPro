@@ -138,7 +138,11 @@ public partial class MainWindow
             }
             Reframe.Apply(ed, results);
             int moving = results.Count(r => r.Keys.Count > 1);
+            int faces = results.Count(r => r.How.Contains("face"));
+            int two = results.Count(r => r.TwoFaces);
             SetTask(results.Count == 0 ? "Nothing to reframe — every V1 clip already fills the frame without cropping"
+                    : two > 0 ? $"Auto reframe: {two} clip{(two == 1 ? "" : "s")} with two faces — top / bottom layout. Ctrl+Z undoes"
+                    : faces > 0 ? $"Auto reframe: following the face on {faces} clip{(faces == 1 ? "" : "s")}. Fine-tune with Reframe pan; Ctrl+Z undoes"
                     : $"Auto reframe: {results.Count} clip{(results.Count == 1 ? "" : "s")} ({moving} following movement). Fine-tune with Reframe pan / its keyframes; Ctrl+Z undoes", 8000);
         }
         catch (OperationCanceledException) { SetTask("Auto reframe stopped", 3000); }
