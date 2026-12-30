@@ -324,6 +324,8 @@ public static class ThemeManager
 public class AppSettings
 {
     public string Theme { get; set; } = ThemeManager.Default;
+    /// <summary>0 on settings written before 1.0.2. After the one-time Black &amp; Gold default migration this is 1, so a later Dark Theme choice is kept.</summary>
+    public int ThemeDefaultRevision { get; set; }
     public double SideBarWidth { get; set; } = 280;
     public double InspectorWidth { get; set; } = 320;
     public double TimelineHeight { get; set; } = 300;
@@ -391,9 +393,23 @@ public class AppSettings
         {
             if (current != null) return current;
             try { current = File.Exists(FilePath) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) : null; } catch { }
-            return current ??= new AppSettings();
+            current ??= new AppSettings();
+            if (ApplyThemeDefaultMigration(current) && !ReadOnly) Save();
+            return current;
         }
     }
+    /// <summary>1.0.1 stored Dark Theme as the default and had no Black &amp; Gold option. First launch of 1.0.2 moves that leftover default to Black &amp; Gold.
+    /// Other saved themes stay. After <see cref="ThemeDefaultRevision"/> is 1, a later Dark Theme choice is kept.</summary>
+    public const int ThemeDefaultRevisionCurrent = 1;
+    public static bool ApplyThemeDefaultMigration(AppSettings settings)
+    {
+        if (settings.ThemeDefaultRevision >= ThemeDefaultRevisionCurrent) return false;
+        if (string.IsNullOrWhiteSpace(settings.Theme) || settings.Theme == "Dark Theme")
+            settings.Theme = ThemeManager.Default;
+        settings.ThemeDefaultRevision = ThemeDefaultRevisionCurrent;
+        return true;
+    }
+
     /// <summary>Automated runs (--uishot, --objui, --playtest) must not change the user's saved settings.</summary>
     public static bool ReadOnly;
     public static void Save()

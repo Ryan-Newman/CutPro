@@ -44,8 +44,9 @@ Optional tighter RBAC alternative: a service principal with **Storage Blob Data 
 3. Confirm `AZURE_STATIC_WEB_APPS_API_TOKEN_PROUD_WATER_032030910` is still present.
 4. Allow GitHub Actions to push to `main` if branch protection requires it (**Settings → Actions → General → Workflow permissions → Read and write**).
 5. Open **Actions → Publish V-Edit installer → Run workflow**. Choose `main`, enter the version, leave **dry_run** unchecked to publish. Check **dry_run** to build and hash without uploading.
+6. Or push a tag `v<AppInfo.Version>` (for example `v1.0.2`) on the current `main` commit. That starts the same real publish.
 
-If `AppInfo.Version` is in the tree, the workflow version must match it. Bump `AppInfo.Version`, `CutPro.csproj`, `installer/vedit.iss`, and `website/release.json` together before publishing a new version.
+If `AppInfo.Version` is in the tree, the workflow version must match it. `AppInfo.Version` lives in `CutPro.Core/AppInfo.cs`. Bump `AppInfo.Version`, `CutPro.Core.csproj`, `CutPro.csproj`, `installer/vedit.iss`, and `website/release.json` together before publishing a new version.
 
 To deploy an already-updated `website/release.json` without rebuilding the installer, open **Actions → Azure Static Web Apps CI/CD → Run workflow** and run it from `main`. A commit pushed with `GITHUB_TOKEN` does not start that workflow.
 

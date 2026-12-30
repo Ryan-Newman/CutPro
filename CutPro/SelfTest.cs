@@ -509,8 +509,10 @@ public static class SelfTest
         Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));
         Check("BOM and missing fields do not throw", UpdateCheck.Parse("\uFEFF{\"product\":\"V-Edit\",\"version\":\"1.2.0\",\"installer\":\"https://example.test/setup.exe\"}") is { Version: "1.2.0" }
               && UpdateCheck.Parse("{") is null && UpdateCheck.Parse("{\"product\":\"V-Edit\"}") is null);
-        var asm = typeof(AppInfo).Assembly.GetName().Version;
+        var asm = typeof(SelfTest).Assembly.GetName().Version;
         Check("assembly version matches AppInfo.Version", asm != null && $"{asm.Major}.{asm.Minor}.{asm.Build}" == AppInfo.Version);
+        var coreAsm = typeof(AppInfo).Assembly.GetName().Version;
+        Check("CutPro.Core assembly version matches AppInfo.Version", coreAsm != null && $"{coreAsm.Major}.{coreAsm.Minor}.{coreAsm.Build}" == AppInfo.Version);
         if (UpdateCheck.FindRepoReleaseJson() is { } relPath)
         {
             var published = UpdateCheck.Parse(File.ReadAllText(relPath));
@@ -523,6 +525,18 @@ public static class SelfTest
         Check("editor themes include Dark and Light",
               ThemeManager.All.Any(t => t.Name == "Dark Theme" && t.Dark) && ThemeManager.All.Any(t => t.Name == "Light Theme" && !t.Dark));
         Check("Black & Gold theme exists and is default", ThemeManager.All.Any(t => t.Name == "Black & Gold") && ThemeManager.Default == "Black & Gold");
+        Check("fresh settings default to Black & Gold", new AppSettings().Theme == "Black & Gold");
+        {
+            var upgraded = new AppSettings { Theme = "Dark Theme", ThemeDefaultRevision = 0 };
+            Check("1.0.1 Dark Theme migrates to Black & Gold",
+                  AppSettings.ApplyThemeDefaultMigration(upgraded) && upgraded.Theme == "Black & Gold" && upgraded.ThemeDefaultRevision == AppSettings.ThemeDefaultRevisionCurrent);
+            upgraded.Theme = "Dark Theme";
+            Check("later Dark Theme choice is kept after the one-time migration",
+                  !AppSettings.ApplyThemeDefaultMigration(upgraded) && upgraded.Theme == "Dark Theme");
+            var light = new AppSettings { Theme = "Light Theme", ThemeDefaultRevision = 0 };
+            Check("explicit Light Theme is kept on upgrade",
+                  AppSettings.ApplyThemeDefaultMigration(light) && light.Theme == "Light Theme" && light.ThemeDefaultRevision == AppSettings.ThemeDefaultRevisionCurrent);
+        }
         {
             var lf = new LookFx { Sharpen = 50, Grain = 40, Order = new() { "grain", "sharpen", "glow", "vhs", "glitch" } };
             string lg = Looks.Graph(lf, 720);

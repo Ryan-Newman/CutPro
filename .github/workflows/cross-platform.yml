@@ -38,5 +38,29 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "9.0.x"
+      - name: Version lockstep
+        shell: pwsh
+        run: |
+          $appInfo = Get-Content "CutPro.Core/AppInfo.cs" -Raw
+          if ($appInfo -notmatch 'public const string Version = "([^"]+)"') { throw "CutPro.Core/AppInfo.cs is missing AppInfo.Version." }
+          $committed = $Matches[1]
+          $csproj = Get-Content "CutPro/CutPro.csproj" -Raw
+          if ($csproj -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $committed) { throw "CutPro.csproj Version must match AppInfo.Version $committed." }
+          $core = Get-Content "CutPro.Core/CutPro.Core.csproj" -Raw
+          if ($core -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $committed) { throw "CutPro.Core.csproj Version must match AppInfo.Version $committed." }
+          $rel = Get-Content "website/release.json" -Raw | ConvertFrom-Json
+          if ($rel.version -ne $committed) { throw "website/release.json version '$($rel.version)' must match AppInfo.Version $committed." }
+          $iss = Get-Content "installer/vedit.iss" -Raw
+          if ($iss -notmatch '#define MyAppVersion "([^"]+)"' -or $Matches[1] -ne $committed) { throw "installer/vedit.iss MyAppVersion must match AppInfo.Version $committed." }
+          Write-Host "Lockstep version $committed"
       - name: Build shipping WPF editor
         run: dotnet build CutPro/CutPro.csproj -c Release
+      - name: Headless self-test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "CutPro/bin/Release" -Recurse -Filter CutPro.exe | Select-Object -First 1
+          if (-not $exe) { throw "CutPro.exe was not built." }
+          $out = Join-Path $env:RUNNER_TEMP "selftest.txt"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--selftest", $out) -PassThru -Wait
+          if (Test-Path $out) { Get-Content $out | Where-Object { $_ -notmatch '^PASS' } }
+          if ($p.ExitCode -ne 0) { throw "selftest failed with exit $($p.ExitCode)" }

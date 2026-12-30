@@ -11,11 +11,13 @@ $root = Split-Path -Parent $PSScriptRoot
 if (-not $OutDir) { $OutDir = Join-Path $root "artifacts\publish\$Runtime" }
 
 $proj = Join-Path $root "CutPro\CutPro.csproj"
-$appInfo = Get-Content (Join-Path $root "CutPro\AppInfo.cs") -Raw
-if ($appInfo -notmatch 'public const string Version = "([^"]+)"') { throw "CutPro/AppInfo.cs is missing AppInfo.Version" }
+$appInfo = Get-Content (Join-Path $root "CutPro.Core\AppInfo.cs") -Raw
+if ($appInfo -notmatch 'public const string Version = "([^"]+)"') { throw "CutPro.Core/AppInfo.cs is missing AppInfo.Version" }
 $ver = $Matches[1]
 $csproj = Get-Content $proj -Raw
 if ($csproj -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $ver) { throw "CutPro.csproj Version must match AppInfo.Version $ver" }
+$core = Get-Content (Join-Path $root "CutPro.Core\CutPro.Core.csproj") -Raw
+if ($core -notmatch '<Version>([^<]+)</Version>' -or $Matches[1] -ne $ver) { throw "CutPro.Core.csproj Version must match AppInfo.Version $ver" }
 $rel = Get-Content (Join-Path $root "website\release.json") -Raw | ConvertFrom-Json
 if ($rel.version -ne $ver) { throw "website/release.json version '$($rel.version)' must match AppInfo.Version $ver" }
 $iss = Get-Content (Join-Path $root "installer\vedit.iss") -Raw
