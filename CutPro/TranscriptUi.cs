@@ -60,6 +60,7 @@ public partial class MainWindow
         Tool("Delete", "Remove the selected words from the sequence (Delete) — the rest closes up", DeleteTranscriptSelection);
         Tool("Select fillers", "Select every “um”, “uh”, “erm” …", () => { trSel.Clear(); for (int i = 0; i < trWords.Count; i++) if (Transcript.IsFiller(trWords[i].W)) trSel.Add(i); PaintTranscript(); trStatus.Text = $"{trSel.Count} filler words selected — Delete removes them"; });
         Tool("Shorten pauses…", "Shorten every pause between words longer than a second", ShortenPauses);
+        Tool("Clean up speech…", "Fillers, pauses and optional repeated takes — preview the cuts first", () => OpenSpeechCleanup());
         tools.Children.Add(row2);
         var fg = new Grid();
         trFind = new TextBox { ToolTip = "Find a word or phrase (Enter: the next one)" };

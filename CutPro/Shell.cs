@@ -219,6 +219,7 @@ public partial class MainWindow
                     MI("Match Loudness of Selected Clips (−14 LUFS)", "", () => _ = MatchLoudnessAsync()), "-",
                     MI("Sections from markers", "", () => ed.SyncSectionsFromMarkers()),
                     AutoEditMenu.Create(this, ed, null),
+                    MI("Clean up speech…", "", () => OpenSpeechCleanup()),
                     MI($"{ViralTemplate.Name} Template…", "", () => new ViralTemplateDialog(this, ed).ShowDialog()));
                 break;
             }
@@ -614,6 +615,7 @@ public partial class MainWindow
             new("Window: Save as New Workspace…", "", SaveWorkspaceAs),
             new("Audio: Match Loudness of Selected Clips (−14 LUFS)", "", () => _ = MatchLoudnessAsync()),
             new("Publish: Thumbnail Studio…", "", () => OpenThumbnails()), new("Publish: Intro & Hook…", "", () => OpenHook()), new("Publish: Auto-create Shorts…", "", () => OpenShorts()),
+            new("Sequence: Clean up speech…", "", () => OpenSpeechCleanup()),
             new("Clip: Speed/Duration…", "Ctrl+R", () => SpeedDialog()), new("Clip: Add Frame Hold", "", () => FrameHold(false)),
             new("Clip: Insert Frame Hold Segment", "", () => FrameHold(true)),
             new("Preferences: Color Theme", "", () => Dispatcher.BeginInvoke(() => OpenPalette(PaletteMode.Theme))),

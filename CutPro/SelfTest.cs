@@ -747,6 +747,19 @@ public static class SelfTest
         FaceFollow.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
         Check("face-aware reframe falls back when YuNet is missing", !FaceDetector.Present || FaceDetector.Present);
 
+        SpeechCleanup.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        {
+            var edClean = Fresh(out var mediaClean);
+            mediaClean.Words = new List<Word> { new("Hello", 0, 0.4), new("um", 0.5, 0.7), new("there", 0.8, 1.2), new("friend", 2.4, 2.9) };
+            var cleanWords = Transcript.Of(edClean).Select(w => new CleanWord(w.W, w.T0, w.T1)).ToList();
+            var cleanCuts = SpeechCleanup.Plan(cleanWords, 0.8, 0.08, false);
+            Check("clean up speech finds the filler and the pause on a transcribed clip",
+                  cleanCuts.Any(c => c.Reason.Contains("filler")) && cleanCuts.Any(c => c.Reason.Contains("pause")));
+            double endBeforeClean = edClean.End;
+            edClean.RemoveRanges(cleanCuts.Select(c => (c.Start, c.End)), "Clean up speech");
+            Check("clean up speech ripple shortens the sequence", edClean.End < endBeforeClean - 0.3);
+        }
+
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, log);
         return fails == 0 ? 0 : 1;

@@ -50,6 +50,7 @@ public static class CoreSelfTest
         LlmClient.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         ViralCaptions.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         FaceFollow.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        SpeechCleanup.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
         log.WriteLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
         return fail == 0 ? 0 : 1;
