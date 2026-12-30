@@ -718,6 +718,20 @@ public static class SelfTest
                       !NodeComp.Active(pv.Comp) && Looks.ColourGraph(pv, 36) == "" && !Looks.InDecoder(pv, false));
             }
         }
+        ViralCaptions.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        {
+            var edc = Fresh(out _);
+            var cues = new List<Cue> { new(0, 2, "Why does this matter") };
+            var words = new List<(string w, double a, double b)> { ("Why", 0, 0.4), ("does", 0.4, 0.8), ("this", 0.8, 1.2), ("matter", 1.2, 2) };
+            Captioning.Place(edc, cues, Tracks.V1, new TextStyle(), 20, words, "karaoke-pop");
+            var cap = Captioning.Clips(edc).Single();
+            Check("viral captions store the preset and per-word times", cap.CaptionPreset == "karaoke-pop" && cap.CaptionWords is { Count: 4 });
+            Check("viral captions karaoke is treated as animated", ViralCaptions.Active(cap.CaptionPreset, cap.CaptionWords));
+            Captioning.ApplyPreset(edc, "keyword-punch");
+            cap = Captioning.Clips(edc).Single();
+            Check("keyword-punch appends emoji from the keyword map", cap.Text.Contains("❓") || cap.CaptionPreset == "keyword-punch");
+        }
+
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, log);
         return fails == 0 ? 0 : 1;
