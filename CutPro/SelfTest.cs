@@ -760,6 +760,9 @@ public static class SelfTest
             Check("clean up speech ripple shortens the sequence", edClean.End < endBeforeClean - 0.3);
         }
 
+        PostCalendar.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        Check("YouTube and Facebook are the schedulable platforms", PostCalendar.CanSchedule("youtube") && PostCalendar.CanSchedule("facebook") && !PostCalendar.CanSchedule("tiktok"));
+
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, log);
         return fails == 0 ? 0 : 1;

@@ -29,8 +29,10 @@ public partial class MainWindow
         uploadPause.Click += (_, _) => UploadQueue.Paused = !UploadQueue.Paused;
         var clear = new Button { Content = "Clear Finished", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0) };
         clear.Click += (_, _) => { RenderQueue.ClearFinished(); UploadQueue.ClearFinished(); };
-        DockPanel.SetDock(queuePause, Dock.Left); DockPanel.SetDock(uploadPause, Dock.Left); DockPanel.SetDock(clear, Dock.Left);
-        bar.Children.Add(queuePause); bar.Children.Add(uploadPause); bar.Children.Add(clear);
+        var calendar = new Button { Content = "Calendar", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Posting calendar for the upload queue (YouTube and Facebook can schedule)" };
+        calendar.Click += (_, _) => OpenPostCalendar();
+        DockPanel.SetDock(queuePause, Dock.Left); DockPanel.SetDock(uploadPause, Dock.Left); DockPanel.SetDock(clear, Dock.Left); DockPanel.SetDock(calendar, Dock.Left);
+        bar.Children.Add(queuePause); bar.Children.Add(uploadPause); bar.Children.Add(clear); bar.Children.Add(calendar);
         queueHead = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
         queueHead.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
         bar.Children.Add(queueHead);

@@ -616,6 +616,7 @@ public partial class MainWindow
             new("Audio: Match Loudness of Selected Clips (−14 LUFS)", "", () => _ = MatchLoudnessAsync()),
             new("Publish: Thumbnail Studio…", "", () => OpenThumbnails()), new("Publish: Intro & Hook…", "", () => OpenHook()), new("Publish: Auto-create Shorts…", "", () => OpenShorts()),
             new("Sequence: Clean up speech…", "", () => OpenSpeechCleanup()),
+            new("Publish: Export all Shorts", "", () => ExportAllShorts()), new("Publish: Posting calendar…", "", () => OpenPostCalendar()),
             new("Clip: Speed/Duration…", "Ctrl+R", () => SpeedDialog()), new("Clip: Add Frame Hold", "", () => FrameHold(false)),
             new("Clip: Insert Frame Hold Segment", "", () => FrameHold(true)),
             new("Preferences: Color Theme", "", () => Dispatcher.BeginInvoke(() => OpenPalette(PaletteMode.Theme))),
