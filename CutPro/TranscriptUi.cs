@@ -222,7 +222,7 @@ public partial class MainWindow
         if (items.Count == 0 || trCts != null) return;
         if (!Whisper.Present && !await EnsureWhisperAsync()) return;
         var ff = Exporter.FindFfmpeg();
-        if (ff == null) return;
+        if (ff == null) { Alert.Show(this, FfmpegLocator.MissingToolsMessage(), "ffmpeg required", AlertKind.Warning); return; }
         string? lang = Whisper.Languages[Math.Max(0, trLang.SelectedIndex)].code;
         trCts = new CancellationTokenSource(); var ct = trCts.Token;
         trGo.Content = "Cancel";

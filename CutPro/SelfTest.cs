@@ -13,6 +13,16 @@ public static class SelfTest
         void Check(string name, bool ok) { log.Add((ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; }
         static bool Near(double a, double b) => Math.Abs(a - b) < 1e-3;
         static bool NearT(double a, double b, double tol) => Math.Abs(a - b) < tol;
+        static string? FindRepoFile(params string[] parts)
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            for (int i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
+            {
+                var path = Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray());
+                if (File.Exists(path)) return path;
+            }
+            return null;
+        }
 
         Editor Fresh(out MediaItem m)
         {
@@ -517,6 +527,15 @@ public static class SelfTest
                       File.ReadAllText(file) == "new project" && !File.Exists(file + ".tmp"));
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
+        }
+        Check("missing ffmpeg message names ffmpeg and ffprobe",
+              FfmpegLocator.MissingToolsMessage().Contains("ffmpeg", StringComparison.OrdinalIgnoreCase)
+              && FfmpegLocator.MissingToolsMessage().Contains("ffprobe", StringComparison.OrdinalIgnoreCase));
+        if (FindRepoFile("CutPro", "TranscriptUi.cs") is { } transcriptUi && FindRepoFile("CutPro", "CaptionsUi.cs") is { } captionsUi)
+        {
+            Check("transcript and captions tell the user when ffmpeg is missing",
+                  File.ReadAllText(transcriptUi).Contains("MissingToolsMessage()", StringComparison.Ordinal)
+                  && File.ReadAllText(captionsUi).Contains("MissingToolsMessage()", StringComparison.Ordinal));
         }
         Check("installed version is a dotted release", UpdateCheck.TryParseVersion(AppInfo.Version, out _));
         Check("release URL is the live site metadata", AppInfo.ReleaseUrl == AppInfo.Website.TrimEnd('/') + "/release.json" && AppInfo.Website == "https://v-edit.app");
