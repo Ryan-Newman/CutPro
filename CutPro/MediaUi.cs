@@ -78,7 +78,8 @@ public partial class MainWindow
     /// files to copy (one per source file; two files of one name from different folders get "name (2)"), the offline files left out.</summary>
     internal static (ProjectFile pf, List<(string from, string to)> files, List<string> offline) CollectPlan(string json, string mediaDir)
     {
-        var pf = JsonSerializer.Deserialize<ProjectFile>(json)!;
+        var pf = JsonSerializer.Deserialize<ProjectFile>(json) ?? throw new InvalidDataException("The project is empty.");
+        pf.Normalize();
         var files = new List<(string from, string to)>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string Dest(string from)
@@ -136,7 +137,7 @@ public partial class MainWindow
                 File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(from));
             }
             var projFile = Path.Combine(root, name + ".cutpro");
-            File.WriteAllText(projFile, JsonSerializer.Serialize(pf, new JsonSerializerOptions { WriteIndented = true }));
+            AutoSave.WriteSafe(projFile, JsonSerializer.Serialize(pf, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (OperationCanceledException) { error = "Cancelled — the folder holds what was copied so far."; }
         catch (Exception ex) { error = ex.Message; }

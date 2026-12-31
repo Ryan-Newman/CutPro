@@ -175,15 +175,22 @@ public partial class MainWindow
         if (shorts.Count == 0) { SetTask("No Short sequences to export — create some with Auto-create Shorts first", 4000); return 0; }
         var preset = ExportSettings.Presets.First(p => p.Name == "YouTube Shorts").Clone();
         string dir = ProjectFolder() ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "V-Edit Shorts");
-        System.IO.Directory.CreateDirectory(dir);
+        try { System.IO.Directory.CreateDirectory(dir); }
+        catch (Exception ex)
+        {
+            Alert.Show(this, "The Shorts folder could not be created.\n\n" + ex.Message, "Export all Shorts", AlertKind.Error);
+            return 0;
+        }
         int n = 0;
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             foreach (var sq in shorts)
             {
                 ed.Activate(sq);
                 string name = string.Concat(sq.Name.Split(System.IO.Path.GetInvalidFileNameChars()));
-                string path = System.IO.Path.Combine(dir, name + ".mp4");
+                string path = UniqueShortPath(dir, name, taken);
+                taken.Add(path);
                 RenderQueue.Add(ed, preset, path);
                 n++;
             }
@@ -192,5 +199,16 @@ public partial class MainWindow
         ShowDock("Queue");
         SetTask($"Queued {n} Short{(n == 1 ? "" : "s")} for export", 4000);
         return n;
+    }
+
+    /// <summary>A free .mp4 path. Two Shorts with the same name, or a file already on disk, must not overwrite each other.</summary>
+    internal static string UniqueShortPath(string dir, string name, ISet<string>? taken = null)
+    {
+        if (string.IsNullOrWhiteSpace(name)) name = "Short";
+        string path = System.IO.Path.Combine(dir, name + ".mp4");
+        for (int i = 2; System.IO.File.Exists(path) || taken?.Contains(path) == true
+             || RenderQueue.Jobs.Any(j => string.Equals(j.Output, path, StringComparison.OrdinalIgnoreCase)); i++)
+            path = System.IO.Path.Combine(dir, name + " " + i + ".mp4");
+        return path;
     }
 }

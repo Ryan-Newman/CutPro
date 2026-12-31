@@ -525,6 +525,23 @@ public static class SelfTest
                 AutoSave.WriteSafe(file, "new project");
                 Check("project save replaces the file and leaves no partial write",
                       File.ReadAllText(file) == "new project" && !File.Exists(file + ".tmp"));
+                var broken = System.Text.Json.JsonSerializer.Deserialize<ProjectFile>("{\"Media\":null,\"Clips\":null,\"Sequences\":[{\"Name\":\"Short\",\"Clips\":null}]}")!;
+                broken.Normalize();
+                var seqs = broken.AllSequences();
+                Check("a project with null lists opens as empty lists",
+                      broken.Media.Count == 0 && seqs.Count == 1 && seqs[0].Clips.Count == 0);
+                Check("an empty project file is rejected",
+                      System.Text.Json.JsonSerializer.Deserialize<ProjectFile>("null") == null);
+                string shortsDir = Path.Combine(dir, "shorts");
+                Directory.CreateDirectory(shortsDir);
+                File.WriteAllText(Path.Combine(shortsDir, "Short.mp4"), "old");
+                string freeShort = MainWindow.UniqueShortPath(shortsDir, "Short");
+                string nextShort = MainWindow.UniqueShortPath(shortsDir, "Short", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { freeShort });
+                Check("export all Shorts picks a free file name",
+                      Path.GetFileName(freeShort) == "Short 2.mp4" && Path.GetFileName(nextShort) == "Short 3.mp4");
+                if (FindRepoFile("CutPro", "MediaUi.cs") is { } mediaUi)
+                    Check("Collect Files writes the project through the safe replace",
+                          File.ReadAllText(mediaUi).Contains("AutoSave.WriteSafe(projFile", StringComparison.Ordinal));
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
         }

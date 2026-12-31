@@ -249,8 +249,10 @@ public partial class App : Application
             int code = 1;
             try
             {
-                var pf = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(a[1]))!;
-                var ed = new Editor { Media = pf.Media, MaskTracks = pf.MaskTracks ?? new() };
+                var pf = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(a[1]))
+                         ?? throw new InvalidDataException("The project file is empty.");
+                pf.Normalize();
+                var ed = new Editor { Media = pf.Media, MaskTracks = pf.MaskTracks };
                 ed.UseSequences(pf.AllSequences(), pf.Active);                   // (the sequence that was open; a version 1 file is one)
                 var log = new System.Text.StringBuilder();
                 foreach (var m in ed.Media) { bool ok = await MediaProbe.FillAsync(m); log.AppendLine($"{m.Name} ok={ok} err={MediaProbe.LastError} dur={m.Duration:0.00} {m.Width}x{m.Height} audio={m.HasAudio}"); }
