@@ -150,6 +150,13 @@ static class DesktopUiTest
             var labels = ShortsUiTest.Visuals<Button>(tab).Select(b => b.Content as string).Where(s => s != null).ToHashSet();
             check("Auto Clip setup lists all six caption looks",
                   ViralCaptions.Presets.All(p => labels.Contains(p.Name)));
+            var skipEnd = ShortsUiTest.Visuals<TextBox>(tab).FirstOrDefault(tb => AutomationProperties.GetName(tb) == "Skip seconds from end");
+            check("Auto Clip end box is seconds to skip from the end, default 0", skipEnd is { Text: "0" });
+            var ranged = ShortsPlanner.FilterRange(
+                [new ShortProposal(0, 20, "intro", 1, "x"), new ShortProposal(50, 70, "middle", 1, "x"), new ShortProposal(100, 120, "outro", 1, "x")],
+                10, 110);
+            check("Auto Clip range keeps the middle and drops intro/outro",
+                  ranged.Count == 1 && ranged[0].Label == "middle");
             Shot(main, "autoclip-looks");
             main.HideAutoClip();
         }

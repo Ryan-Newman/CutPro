@@ -412,8 +412,10 @@ sealed class AutoClipTab : UserControl
         sourceLine.Text = $"{name}\n{TimeUtil.Format(ed.End, false)} · from the active sequence";
         sourceLine.SetResourceReference(TextBlock.ForegroundProperty, "B.AutoClip.Fg");
         if (string.IsNullOrWhiteSpace(rangeStart.Text)) rangeStart.Text = "0";
-        if (string.IsNullOrWhiteSpace(rangeEnd.Text)) rangeEnd.Text = ed.End.ToString("0.##", CultureInfo.InvariantCulture);
+        if (string.IsNullOrWhiteSpace(rangeEnd.Text)) rangeEnd.Text = "0";
         StyleInput(rangeStart); StyleInput(rangeEnd);
+        AutomationProperties.SetName(rangeStart, "Skip seconds from start");
+        AutomationProperties.SetName(rangeEnd, "Skip seconds from end");
     }
 
     async Task StartJobAsync()
@@ -437,7 +439,9 @@ sealed class AutoClipTab : UserControl
     async Task RunJobAsync(CancellationToken ct)
     {
         await Dispatcher.Yield(DispatcherPriority.Background);
-        double t0 = Parse(rangeStart.Text, 0), t1 = Parse(rangeEnd.Text, ed.End);
+        double skipStart = Math.Max(0, Parse(rangeStart.Text, 0));
+        double skipEnd = Math.Max(0, Parse(rangeEnd.Text, 0));
+        double t0 = skipStart, t1 = Math.Max(0, ed.End - skipEnd);
         if (t1 <= t0) { t0 = 0; t1 = ed.End; }
         double maxDur = SelectedMaxDur();
         var notes = new List<string>();
