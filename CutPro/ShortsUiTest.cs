@@ -100,7 +100,10 @@ static class ShortsUiTest
 
     internal static void MouseClick(Window win, FrameworkElement el)
     {
+        bool topmost = win.Topmost;
+        win.Topmost = true;
         win.Activate();
+        win.UpdateLayout();
         Pump(80);
         var screen = el.PointToScreen(new Point(el.ActualWidth / 2, el.ActualHeight / 2));
         SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y));
@@ -108,6 +111,7 @@ static class ShortsUiTest
         mouse_event(MouseLeftDown, 0, 0, 0, 0);
         mouse_event(MouseLeftUp, 0, 0, 0, 0);
         Pump(160);
+        win.Topmost = topmost;
     }
 
     internal static Button? ButtonNamed(DependencyObject root, string content) =>
@@ -247,10 +251,13 @@ public partial class MainWindow
         bool closed = AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true };
         var closeAt = tab.CloseButton.TranslatePoint(new Point(tab.CloseButton.ActualWidth / 2, tab.CloseButton.ActualHeight / 2), this);
         var closeHit = InputHitTest(closeAt) as DependencyObject;
-        string hitName = closeHit == null ? "none" : closeHit.GetType().Name + " " + (closeHit as FrameworkElement)?.Name;
+        bool hitClose = false;
+        for (var node = closeHit; node != null; node = VisualTreeHelper.GetParent(node))
+            if (node == tab.CloseButton) hitClose = true;
+        string hitName = closeHit == null ? "none" : closeHit.GetType().Name;
         check(closed
             ? "Auto Clip UI: mouse click on the close X closes the tab"
-            : $"Auto Clip UI: mouse click on the close X closes the tab (host {AutoClipHost.Visibility}, open {autoClip?.IsOpen}, screen {LayoutScreen}, hit {hitName}, at {closeAt.X:0},{closeAt.Y:0})",
+            : $"Auto Clip UI: mouse click on the close X closes the tab (host {AutoClipHost.Visibility}, open {autoClip?.IsOpen}, screen {LayoutScreen}, hit {hitName}, insideClose {hitClose}, mouseDown {tab.CloseMouseDownForTest}, at {closeAt.X:0},{closeAt.Y:0})",
             closed);
 
         OpenShorts();
