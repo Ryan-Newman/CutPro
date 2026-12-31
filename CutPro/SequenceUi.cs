@@ -60,11 +60,22 @@ public partial class MainWindow
             foreach (var b in trackBtns) b.Visibility = tracks ? Visibility.Collapsed : Visibility.Visible;
             foreach (var el in drawTools) el.Visibility = draw ? Visibility.Collapsed : Visibility.Visible;
         }
+        Grid.SetRow(EditorTools, 0);
+        EditorToolsRow.Height = new GridLength(0);
         Show(false, false, false);
         EditorGrid.UpdateLayout();
         if (RowOverlap(ProgramTab, EditorTools)) { Show(true, false, false); EditorGrid.UpdateLayout(); }
         if (RowOverlap(ProgramTab, EditorTools)) { Show(true, true, false); EditorGrid.UpdateLayout(); }
         if (RowOverlap(ProgramTab, EditorTools)) { Show(true, true, true); EditorGrid.UpdateLayout(); }
+        if (RowOverlap(ProgramTab, EditorTools))
+        {
+            Show(false, false, false);
+            Grid.SetRow(EditorTools, 1);
+            EditorTools.HorizontalAlignment = HorizontalAlignment.Left;
+            EditorToolsRow.Height = new GridLength(35);
+            EditorGrid.UpdateLayout();
+        }
+        else EditorTools.HorizontalAlignment = HorizontalAlignment.Right;
     }
 
     bool RowOverlap(FrameworkElement left, FrameworkElement right)
@@ -156,6 +167,7 @@ public partial class MainWindow
         bool Fits(FrameworkElement bar) { bar.Measure(inf); PanelTabs.Measure(inf); return PanelTabs.DesiredSize.Width + PanelTabs.Margin.Left + bar.DesiredSize.Width + bar.Margin.Right + 12 <= avail; }
         SelectLabel.Visibility = RazorLabel.Visibility = TrimLabel.Visibility = Visibility.Visible; ZoomSlider.Width = 140;
         SnapChk.Visibility = Visibility.Visible;
+        Grid.SetRow(TlBar, 0); Grid.SetRow(KeyBar, 0); PanelToolsRow.Height = new GridLength(0);
         if (TimeSnapCombo != null) { TimeSnapCombo.Visibility = Visibility.Visible; TimeSnapCombo.Width = 64; }
         // (longer words in other languages: then Lift / Extract go too — they stay in the Edit menu and on ; and ')
         var spare = TlBar.Children.OfType<Button>().Where(b => b.Content is string s && Loc.English(s) is "Lift" or "Extract").ToList();
@@ -189,6 +201,19 @@ public partial class MainWindow
             SnapChk.Visibility = Visibility.Collapsed;
             PanelGrid.UpdateLayout();
         }
+        bool wrap = TlBar.IsVisible && RowOverlap(PanelTabs, TlBar);
+        Grid.SetRow(TlBar, wrap ? 1 : 0);
+        Grid.SetRow(KeyBar, wrap ? 1 : 0);
+        PanelToolsRow.Height = new GridLength(wrap ? 35 : 0);
+        if (wrap)
+        {
+            SelectLabel.Visibility = RazorLabel.Visibility = TrimLabel.Visibility = Visibility.Visible;
+            SnapChk.Visibility = Visibility.Visible;
+            ZoomSlider.Visibility = Visibility.Visible;
+            ZoomSlider.Width = 80;
+            TabKeysText.Text = "KEYFRAMES";
+        }
+        PanelGrid.UpdateLayout();
         var optional = KeyBar.Children.OfType<Button>().Where(b => (b.Tag as string) is "Ease In" or "Ease Out" or "Auto Bezier").ToList();
         foreach (var b in optional) b.Visibility = Visibility.Visible;
         if (!Fits(KeyBar)) foreach (var b in optional) b.Visibility = Visibility.Collapsed;

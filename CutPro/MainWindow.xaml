@@ -314,7 +314,9 @@
 
                 <!-- editor: Program monitor as a tab -->
                 <local:Card x:Name="EditorCard" Region="Editor" Surface="B.Surf.Editor"><Grid x:Name="EditorGrid" SizeChanged="EditorGrid_SizeChanged">
-                    <Grid.RowDefinitions><RowDefinition Height="35"/><RowDefinition Height="*"/><RowDefinition Height="44"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="44"/></Grid.RowDefinitions>
+                    <Grid x:Name="EditorHeader">
+                    <Grid.RowDefinitions><RowDefinition Height="35"/><RowDefinition x:Name="EditorToolsRow" Height="0"/></Grid.RowDefinitions>
                     <Border Background="{DynamicResource B.Strip}" BorderBrush="{DynamicResource B.Divider}" BorderThickness="0,0,0,1">
                         <StackPanel Orientation="Horizontal">
                             <Border x:Name="ProgramTab" Background="{DynamicResource B.Tab.Active}" BorderBrush="{DynamicResource B.Divider}" BorderThickness="0,0,1,0" Margin="0,0,0,-1">
@@ -362,6 +364,7 @@
                         <Button Style="{StaticResource Flat}" Content="Track ▶" Tag="1" Click="TrackBtn_Click" ToolTip="Track the active mask forwards from the playhead"/>
                         <Button Style="{StaticResource Flat}" Content="◀ Both ▶" Tag="0" Click="TrackBtn_Click" ToolTip="Track the active mask in both directions"/>
                     </StackPanel>
+                    </Grid>
                     <Viewbox x:Name="MonitorBox" Grid.Row="1" Margin="12" Stretch="Uniform">
                         <Border Background="{DynamicResource B.Monitor.Bg}" BorderBrush="{DynamicResource B.Border}" BorderThickness="1">
                             <Grid>
@@ -398,9 +401,10 @@
 
                 <!-- bottom panel: TIMELINE -->
                 <local:Card x:Name="PanelCard" Grid.Row="1" Region="Panel" Surface="B.Surf.Panel" SizeChanged="PanelCard_SizeChanged"><Grid x:Name="PanelGrid">
-                    <Grid.RowDefinitions><RowDefinition Height="35"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Border BorderBrush="{DynamicResource B.Divider}" BorderThickness="0,1,0,0" Grid.RowSpan="3"/>
-                    <Grid ClipToBounds="True">
+                    <Grid x:Name="PanelHeader" ClipToBounds="True">
+                        <Grid.RowDefinitions><RowDefinition Height="35"/><RowDefinition x:Name="PanelToolsRow" Height="0"/></Grid.RowDefinitions>
                         <StackPanel x:Name="PanelTabs" Orientation="Horizontal" HorizontalAlignment="Left" Margin="8,0,0,0">
                             <Button x:Name="TabTimeline" Style="{StaticResource Flat}" Tag="Timeline" Click="PanelTab_Click" ToolTip="Timeline" Padding="6,0">
                                 <Grid Height="35">
