@@ -410,7 +410,7 @@ static class DesktopUiTest
         ShortsUiTest.Pump(80);
         check(main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest
             ? "Guided Script Edit keeps the thin timeline after a Home import"
-            : $"Guided Script Edit keeps the thin timeline after a Home import (timeline {main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, tools row {main.PanelToolsRow.Height.Value:0}, tools {main.TlBar.Visibility})",
+            : $"Guided Script Edit keeps the thin timeline after a Home import (timeline {main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, chip {(main.TimelinePropsChipForTest is { IsVisible: true } chip ? chip.ActualHeight : 0):0}, tools row {main.PanelToolsRow.Height.Value:0}, tools {main.TlBar.Visibility})",
             main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest);
         await Task.CompletedTask;
     }

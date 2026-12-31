@@ -11,6 +11,7 @@ namespace CutPro;
 public partial class MainWindow
 {
     Border? tlPropsChip;
+    internal FrameworkElement? TimelinePropsChipForTest => tlPropsChip;
     TextBlock? tlPropsTitle, tlPropsMeta;
     Popup? tlPropsPopup;
     bool tlPropsBusy;
@@ -29,6 +30,7 @@ public partial class MainWindow
         tlPropsChip.SetResourceReference(Border.BorderBrushProperty, "B.Border");
         tlPropsChip.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 2, Opacity = 0.3 };
         Panel.SetZIndex(tlPropsChip, 40);
+        Grid.SetRow(tlPropsChip, 1);   // overlay the timeline; row 0 is the header, and this chip would stretch that Auto row
 
         tlPropsTitle = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         tlPropsMeta = new TextBlock { FontSize = 10, Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
