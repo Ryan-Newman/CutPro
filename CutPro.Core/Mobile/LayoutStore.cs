@@ -33,10 +33,10 @@ public sealed class LayoutStore
 
     public LayoutStore(IPrefStore prefs) => this.prefs = prefs;
 
-    public LayoutKind Layout
+    public MobileLayoutKind Layout
     {
         get => DesignTokens.ParseLayout(prefs.Get(KeyLayout, "C"));
-        set { prefs.Set(KeyLayout, value switch { LayoutKind.StudioRail => "A", LayoutKind.GuidedSteps => "B", _ => "C" }); Changed?.Invoke(); }
+        set { prefs.Set(KeyLayout, value switch { MobileLayoutKind.StudioRail => "A", MobileLayoutKind.GuidedSteps => "B", _ => "C" }); Changed?.Invoke(); }
     }
 
     public ThemeMode Mode
@@ -66,9 +66,9 @@ public sealed class LayoutStore
     public Palette Colors => DesignTokens.PaletteOf(Layout, Mode);
 
     /// <summary>Clip First first-run uses Guided Steps plain language and the Sermon clip template.</summary>
-    public bool UsePlainLanguage => Layout == LayoutKind.GuidedSteps || (Layout == LayoutKind.ClipFirst && !FirstRunDone);
+    public bool UsePlainLanguage => Layout == MobileLayoutKind.GuidedSteps || (Layout == MobileLayoutKind.ClipFirst && !FirstRunDone);
 
-    public bool UseSermonTemplate => Layout == LayoutKind.GuidedSteps || Layout == LayoutKind.ClipFirst;
+    public bool UseSermonTemplate => Layout == MobileLayoutKind.GuidedSteps || Layout == MobileLayoutKind.ClipFirst;
 
     public static int SelfCheck(Action<string, bool, string> check)
     {
@@ -76,21 +76,21 @@ public sealed class LayoutStore
         void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
         var mem = new MemoryPrefStore();
         var store = new LayoutStore(mem);
-        C("default layout C", store.Layout == LayoutKind.ClipFirst);
+        C("default layout C", store.Layout == MobileLayoutKind.ClipFirst);
         C("default dark", store.Mode == ThemeMode.Dark);
         C("first run not done", !store.FirstRunDone);
         C("C first-run uses plain language", store.UsePlainLanguage);
-        store.Layout = LayoutKind.StudioRail;
-        C("persist A", new LayoutStore(mem).Layout == LayoutKind.StudioRail);
+        store.Layout = MobileLayoutKind.StudioRail;
+        C("persist A", new LayoutStore(mem).Layout == MobileLayoutKind.StudioRail);
         store.Mode = ThemeMode.Light;
         C("persist light", new LayoutStore(mem).Mode == ThemeMode.Light);
-        store.Layout = LayoutKind.ClipFirst;
+        store.Layout = MobileLayoutKind.ClipFirst;
         store.FirstRunDone = true;
         C("after first run C drops forced plain language", !store.UsePlainLanguage);
-        store.Layout = LayoutKind.GuidedSteps;
+        store.Layout = MobileLayoutKind.GuidedSteps;
         C("B always plain language", store.UsePlainLanguage);
         C("sermon template on C and B", store.UseSermonTemplate);
-        store.Layout = LayoutKind.StudioRail;
+        store.Layout = MobileLayoutKind.StudioRail;
         C("A does not force sermon template", !store.UseSermonTemplate);
         return fail;
     }

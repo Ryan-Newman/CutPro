@@ -18,7 +18,7 @@ public sealed partial class PreviewHost : Grid
         BackgroundColor = ThemeService.C("#000000");
         Children.Add(surface);
         Children.Add(fallback);
-        title.TextColor = ThemeService.C(DesignTokens.PaletteOf(LayoutKind.ClipFirst, ThemeMode.Dark).Gold);
+        title.TextColor = ThemeService.C(DesignTokens.PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Dark).Gold);
         title.FontSize = 18;
         title.FontAttributes = FontAttributes.Bold;
         title.VerticalOptions = LayoutOptions.Start;

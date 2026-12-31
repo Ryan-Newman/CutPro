@@ -40,7 +40,7 @@ public sealed class AppViewModel
 
     public AppViewModel(LayoutStore store) => Store = store;
 
-    public LayoutKind Layout => Store.Layout;
+    public MobileLayoutKind Layout => Store.Layout;
     public ThemeMode Mode => Store.Mode;
     public Palette Pal => Store.Colors;
     public bool Plain => Store.UsePlainLanguage;
@@ -53,7 +53,7 @@ public sealed class AppViewModel
         Notify();
     }
 
-    public void SetLayout(LayoutKind layout) { Store.Layout = layout; Notify(); }
+    public void SetLayout(MobileLayoutKind layout) { Store.Layout = layout; Notify(); }
     public void SetMode(ThemeMode mode) { Store.Mode = mode; Notify(); }
 
     public void Notify() => Changed?.Invoke();
@@ -146,7 +146,7 @@ public sealed class AppViewModel
     public IEnumerable<MobileShort> VisibleShorts()
     {
         var list = Project.Shorts.Where(s => !s.Skipped);
-        if (Screen == AppScreen.Results && Layout == LayoutKind.ClipFirst && !ShowGrid)
+        if (Screen == AppScreen.Results && Layout == MobileLayoutKind.ClipFirst && !ShowGrid)
             return list;
         return list.OrderByDescending(s => s.Score);
     }
@@ -198,15 +198,15 @@ public sealed class AppViewModel
 
     public string HomeTitle => Layout switch
     {
-        LayoutKind.StudioRail => "Projects",
-        LayoutKind.GuidedSteps => "What are you making today?",
+        MobileLayoutKind.StudioRail => "Projects",
+        MobileLayoutKind.GuidedSteps => "What are you making today?",
         _ => "Turn a sermon into Shorts",
     };
 
     public string[] Tabs => Layout switch
     {
-        LayoutKind.StudioRail => new[] { "Home", "Shorts", "Calendar", "Settings" },
-        LayoutKind.GuidedSteps => new[] { "Make", "Projects", "Schedule" },
+        MobileLayoutKind.StudioRail => new[] { "Home", "Shorts", "Calendar", "Settings" },
+        MobileLayoutKind.GuidedSteps => new[] { "Make", "Projects", "Schedule" },
         _ => new[] { "Clips", "Edit", "+", "Calendar", "Me" },
     };
 
@@ -215,16 +215,16 @@ public sealed class AppViewModel
         int fail = 0;
         void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
         var vm = new AppViewModel(new LayoutStore(new MemoryPrefStore()));
-        C("vm default C", vm.Layout == LayoutKind.ClipFirst);
+        C("vm default C", vm.Layout == MobileLayoutKind.ClipFirst);
         C("vm default dark gold", vm.Pal.Gold == "#FFD25A");
         vm.SeedSampleLibrary();
         C("library has 4 projects", vm.Library.Count == 4);
         C("sample shorts 8", vm.Project.Shorts.Count == 8);
         C("liked top 3", vm.Project.Shorts.Count(s => s.Liked) == 3);
         C("C tabs include plus", vm.Tabs.Contains("+"));
-        vm.SetLayout(LayoutKind.StudioRail);
-        C("switch to A", vm.Layout == LayoutKind.StudioRail && vm.Tabs[0] == "Home");
-        vm.SetLayout(LayoutKind.GuidedSteps);
+        vm.SetLayout(MobileLayoutKind.StudioRail);
+        C("switch to A", vm.Layout == MobileLayoutKind.StudioRail && vm.Tabs[0] == "Home");
+        vm.SetLayout(MobileLayoutKind.GuidedSteps);
         C("B home question", vm.HomeTitle.Contains("making"));
         vm.SetMode(ThemeMode.Light);
         C("light C/B palette switches", vm.Mode == ThemeMode.Light);

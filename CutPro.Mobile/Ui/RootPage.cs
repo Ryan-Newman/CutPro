@@ -88,8 +88,8 @@ public sealed partial class RootPage : ContentPage
 
     View BuildHome() => Vm.Layout switch
     {
-        LayoutKind.StudioRail => HomeA(),
-        LayoutKind.GuidedSteps => HomeB(),
+        MobileLayoutKind.StudioRail => HomeA(),
+        MobileLayoutKind.GuidedSteps => HomeB(),
         _ => HomeC(),
     };
 
@@ -184,8 +184,8 @@ public sealed partial class RootPage : ContentPage
 
     View BuildPicker() => Vm.Layout switch
     {
-        LayoutKind.GuidedSteps => PickerB(),
-        LayoutKind.StudioRail => PickerA(),
+        MobileLayoutKind.GuidedSteps => PickerB(),
+        MobileLayoutKind.StudioRail => PickerA(),
         _ => PickerC(),
     };
 
@@ -228,7 +228,7 @@ public sealed partial class RootPage : ContentPage
         stack.Add(GoldBtn(sug == null ? "Continue" : "Continue with " + sug.Name, () =>
         {
             if (sug != null) Vm.Project = sug;
-            Vm.Go(Vm.Layout == LayoutKind.ClipFirst ? AppScreen.ClipSetup : AppScreen.Editor);
+            Vm.Go(Vm.Layout == MobileLayoutKind.ClipFirst ? AppScreen.ClipSetup : AppScreen.Editor);
         }));
         return Scroll(stack);
     }
@@ -259,8 +259,8 @@ public sealed partial class RootPage : ContentPage
 
     View BuildEditor() => Vm.Layout switch
     {
-        LayoutKind.GuidedSteps => EditorB(),
-        LayoutKind.StudioRail => BuildTimelineEditor(),
+        MobileLayoutKind.GuidedSteps => EditorB(),
+        MobileLayoutKind.StudioRail => BuildTimelineEditor(),
         _ => EditorC(),
     };
 
@@ -341,8 +341,8 @@ public sealed partial class RootPage : ContentPage
 
     View BuildClipSetup() => Vm.Layout switch
     {
-        LayoutKind.GuidedSteps => SetupB(),
-        LayoutKind.StudioRail => SetupA(),
+        MobileLayoutKind.GuidedSteps => SetupB(),
+        MobileLayoutKind.StudioRail => SetupA(),
         _ => SetupC(),
     };
 
@@ -400,7 +400,7 @@ public sealed partial class RootPage : ContentPage
     {
         var pal = ThemeService.Pal;
         var p = Vm.ClipProgress;
-        if (Vm.Layout == LayoutKind.GuidedSteps)
+        if (Vm.Layout == MobileLayoutKind.GuidedSteps)
         {
             var stack = Col(pal);
             stack.Add(Lbl("Finding the best moments", 28, 800, pal.Text));
@@ -414,7 +414,7 @@ public sealed partial class RootPage : ContentPage
             stack.Add(GhostBtn("Got it", () => Vm.Go(AppScreen.Home)));
             return Scroll(stack);
         }
-        if (Vm.Layout == LayoutKind.StudioRail)
+        if (Vm.Layout == MobileLayoutKind.StudioRail)
         {
             var stack = Col(pal);
             stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Finding Shorts", 17, 700, pal.Text), new BoxView { WidthRequest = 16 }));
@@ -442,10 +442,10 @@ public sealed partial class RootPage : ContentPage
 
     View BuildResults()
     {
-        if (Vm.Layout == LayoutKind.ClipFirst && !Vm.ShowGrid) return FeedC();
+        if (Vm.Layout == MobileLayoutKind.ClipFirst && !Vm.ShowGrid) return FeedC();
         var pal = ThemeService.Pal;
         var stack = Col(pal);
-        if (Vm.Layout == LayoutKind.GuidedSteps)
+        if (Vm.Layout == MobileLayoutKind.GuidedSteps)
         {
             stack.Add(Lbl("We found " + Vm.Project.Shorts.Count + " great moments", 22, 800, pal.Text));
             stack.Add(Lbl("Best first. Tap one to watch it.", 15, 400, pal.Text2));
@@ -530,7 +530,7 @@ public sealed partial class RootPage : ContentPage
         var pal = ThemeService.Pal;
         var box = new VerticalStackLayout { Spacing = 8, Padding = 12, BackgroundColor = ThemeService.C(pal.Surface) };
         box.Add(Handle());
-        if (Vm.Layout == LayoutKind.ClipFirst)
+        if (Vm.Layout == MobileLayoutKind.ClipFirst)
         {
             box.Add(Seg(new[] { "Presets", "Highlight", "Position", "Lines" }, 0));
             var car = new HorizontalStackLayout { Spacing = 6 };
@@ -549,7 +549,7 @@ public sealed partial class RootPage : ContentPage
             }
             box.Add(colors);
         }
-        else if (Vm.Layout == LayoutKind.GuidedSteps)
+        else if (Vm.Layout == MobileLayoutKind.GuidedSteps)
         {
             box.Add(StepHead(3, "Choose how words look"));
             var grid = new Grid { ColumnDefinitions = { Star(), Star() }, ColumnSpacing = 8, RowSpacing = 8 };
@@ -586,7 +586,7 @@ public sealed partial class RootPage : ContentPage
         var pal = ThemeService.Pal;
         var box = new VerticalStackLayout { Spacing = 8, Padding = 14, BackgroundColor = ThemeService.C(pal.Surface) };
         box.Add(Handle());
-        if (Vm.Layout == LayoutKind.ClipFirst)
+        if (Vm.Layout == MobileLayoutKind.ClipFirst)
         {
             int liked = Math.Max(1, Vm.Project.Shorts.Count(s => s.Liked));
             box.Add(Lbl($"Export {liked} liked Shorts", 22, 800, pal.Text));
@@ -596,7 +596,7 @@ public sealed partial class RootPage : ContentPage
             box.Add(ToggleRow("Add to posting calendar", Vm.AddToCalendar, v => Vm.AddToCalendar = v));
             box.Add(GoldBtn($"Export {liked} Shorts", async () => await ExportNow()));
         }
-        else if (Vm.Layout == LayoutKind.GuidedSteps)
+        else if (Vm.Layout == MobileLayoutKind.GuidedSteps)
         {
             box.Add(StepHead(5, "Your clip is ready"));
             box.Add(ChoiceCard("Save to Photos", "Best quality, 1080p, no watermark", "down", false, async () => await ExportNow()));
@@ -626,9 +626,9 @@ public sealed partial class RootPage : ContentPage
         var stack = Col(pal);
         stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Settings", 17, 700, pal.Text), new BoxView { WidthRequest = 16 }));
         stack.Add(Lbl("Layout", 13, 700, pal.Text2));
-        stack.Add(ChoiceCard("Clip First", "Auto Clip leads. Default.", "spark", Vm.Layout == LayoutKind.ClipFirst, () => Vm.SetLayout(LayoutKind.ClipFirst)));
-        stack.Add(ChoiceCard("Studio Rail", "Preview, timeline, tool rail.", "layers", Vm.Layout == LayoutKind.StudioRail, () => Vm.SetLayout(LayoutKind.StudioRail)));
-        stack.Add(ChoiceCard("Guided Steps", "Plain-language steps.", "book", Vm.Layout == LayoutKind.GuidedSteps, () => Vm.SetLayout(LayoutKind.GuidedSteps)));
+        stack.Add(ChoiceCard("Clip First", "Auto Clip leads. Default.", "spark", Vm.Layout == MobileLayoutKind.ClipFirst, () => Vm.SetLayout(MobileLayoutKind.ClipFirst)));
+        stack.Add(ChoiceCard("Studio Rail", "Preview, timeline, tool rail.", "layers", Vm.Layout == MobileLayoutKind.StudioRail, () => Vm.SetLayout(MobileLayoutKind.StudioRail)));
+        stack.Add(ChoiceCard("Guided Steps", "Plain-language steps.", "book", Vm.Layout == MobileLayoutKind.GuidedSteps, () => Vm.SetLayout(MobileLayoutKind.GuidedSteps)));
         stack.Add(Lbl("All layouts are free.", 13, 400, pal.Text2));
         stack.Add(ToggleRow("Light mode", Vm.Mode == ThemeMode.Light, v => Vm.SetMode(v ? ThemeMode.Light : ThemeMode.Dark)));
         stack.Add(ToggleRow("Reduce Motion", Vm.Store.ReduceMotion, v => { Vm.Store.ReduceMotion = v; Rebuild(); }));
@@ -684,8 +684,8 @@ public sealed partial class RootPage : ContentPage
             else
             {
                 var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center };
-                col.Add(Icon(TabIcon(label), pal.GoldText, Vm.Layout == LayoutKind.GuidedSteps ? 22 : 18));
-                col.Add(Lbl(label, Vm.Layout == LayoutKind.GuidedSteps ? 13 : 11, 600, pal.GoldText));
+                col.Add(Icon(TabIcon(label), pal.GoldText, Vm.Layout == MobileLayoutKind.GuidedSteps ? 22 : 18));
+                col.Add(Lbl(label, Vm.Layout == MobileLayoutKind.GuidedSteps ? 13 : 11, 600, pal.GoldText));
                 var tap = new TapGestureRecognizer();
                 tap.Tapped += (_, _) => OnTab(label);
                 col.GestureRecognizers.Add(tap);
@@ -988,9 +988,9 @@ public sealed partial class RootPage : ContentPage
             BorderColor = ThemeService.C(gold ? pal.Gold : pal.Border),
             BorderWidth = gold ? 0 : 1,
             CornerRadius = (int)DesignTokens.RadiusControl(Vm.Layout),
-            HeightRequest = DesignTokens.PrimaryButtonHeight(Vm.Layout) - (Vm.Layout == LayoutKind.GuidedSteps ? 10 : 0),
+            HeightRequest = DesignTokens.PrimaryButtonHeight(Vm.Layout) - (Vm.Layout == MobileLayoutKind.GuidedSteps ? 10 : 0),
             FontFamily = ThemeService.Font(700),
-            FontSize = Vm.Layout == LayoutKind.GuidedSteps ? 17 : 15,
+            FontSize = Vm.Layout == MobileLayoutKind.GuidedSteps ? 17 : 15,
             MinimumHeightRequest = DeviceInfo.Platform == DevicePlatform.Android ? 48 : 44,
         };
         b.Clicked += async (_, _) =>
@@ -1259,7 +1259,7 @@ public sealed partial class RootPage : ContentPage
             Padding = 10,
             BackgroundColor = ThemeService.C(pal.Raised),
             Stroke = ThemeService.C(pal.Border),
-            Content = Lbl(text, Vm.Layout == LayoutKind.GuidedSteps ? 17 : 13, 400, pal.Text2),
+            Content = Lbl(text, Vm.Layout == MobileLayoutKind.GuidedSteps ? 17 : 13, 400, pal.Text2),
         };
     }
 

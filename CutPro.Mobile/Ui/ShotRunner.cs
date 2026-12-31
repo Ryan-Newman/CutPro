@@ -63,7 +63,7 @@ public static class ShotRunner
         var mode = DesignTokens.ParseMode(LaunchValue("VEDIT_MODE", Preferences.Default.Get("vedit.shotMode", "dark")));
         ThemeService.Store.Layout = layout;
         ThemeService.Store.Mode = mode;
-        ThemeService.Store.FirstRunDone = layout != LayoutKind.ClipFirst;
+        ThemeService.Store.FirstRunDone = layout != MobileLayoutKind.ClipFirst;
         page.VmSet();
     }
 
@@ -76,7 +76,7 @@ public static class ShotRunner
         string prefix = $"{layout}_{mode}";
         foreach (var (screen, name) in Screens)
         {
-            RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != LayoutKind.ClipFirst;
+            RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != MobileLayoutKind.ClipFirst;
             if (screen == AppScreen.Processing)
             {
                 RootPage.Vm.ClipProgress.Fraction = 0.62;

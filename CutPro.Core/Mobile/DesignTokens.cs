@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace CutPro;
 
-public enum LayoutKind { StudioRail = 0, GuidedSteps = 1, ClipFirst = 2 }
+public enum MobileLayoutKind { StudioRail = 0, GuidedSteps = 1, ClipFirst = 2 }
 public enum ThemeMode { Dark = 0, Light = 1 }
 
 /// <summary>One Black &amp; Gold palette from the mobile redesign spec.</summary>
@@ -52,26 +52,26 @@ public static class DesignTokens
         },
     };
 
-    public static Palette PaletteOf(LayoutKind layout, ThemeMode mode) =>
+    public static Palette PaletteOf(MobileLayoutKind layout, ThemeMode mode) =>
         Palettes[(int)layout][(int)mode];
 
-    public static string FontFamily(LayoutKind layout) => layout switch
+    public static string FontFamily(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.GuidedSteps => "Nunito",
-        LayoutKind.ClipFirst => "Inter",
+        MobileLayoutKind.GuidedSteps => "Nunito",
+        MobileLayoutKind.ClipFirst => "Inter",
         _ => "", // system SF Pro / Roboto
     };
 
-    public static string FontFile(LayoutKind layout, int weight) => layout switch
+    public static string FontFile(MobileLayoutKind layout, int weight) => layout switch
     {
-        LayoutKind.GuidedSteps => weight >= 800 ? "NunitoExtraBold" : weight >= 700 ? "NunitoBold" : weight >= 600 ? "NunitoSemiBold" : "NunitoRegular",
-        LayoutKind.ClipFirst => weight >= 800 ? "InterExtraBold" : weight >= 700 ? "InterBold" : weight >= 600 ? "InterSemiBold" : weight >= 500 ? "InterMedium" : "InterRegular",
+        MobileLayoutKind.GuidedSteps => weight >= 800 ? "NunitoExtraBold" : weight >= 700 ? "NunitoBold" : weight >= 600 ? "NunitoSemiBold" : "NunitoRegular",
+        MobileLayoutKind.ClipFirst => weight >= 800 ? "InterExtraBold" : weight >= 700 ? "InterBold" : weight >= 600 ? "InterSemiBold" : weight >= 500 ? "InterMedium" : "InterRegular",
         _ => weight >= 600 ? "OpenSansSemibold" : "OpenSansRegular",
     };
 
-    public static IReadOnlyList<TypeStyle> TypeScale(LayoutKind layout) => layout switch
+    public static IReadOnlyList<TypeStyle> TypeScale(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.StudioRail => new[]
+        MobileLayoutKind.StudioRail => new[]
         {
             new TypeStyle("Large title", 28, 34, 700, "Home header"),
             new TypeStyle("Title", 20, 25, 600, "Sheet titles"),
@@ -82,7 +82,7 @@ public static class DesignTokens
             new TypeStyle("Timecode", 13, 16, 600, "00:12.4 / 00:48.0"),
             new TypeStyle("Score", 15, 18, 700, "Score rings"),
         },
-        LayoutKind.GuidedSteps => new[]
+        MobileLayoutKind.GuidedSteps => new[]
         {
             new TypeStyle("Screen question", 28, 34, 800, "What are you making today?"),
             new TypeStyle("Step title", 22, 28, 800, "Trim the start and end"),
@@ -105,63 +105,63 @@ public static class DesignTokens
         },
     };
 
-    public static double TypeSize(LayoutKind layout, string name) =>
+    public static double TypeSize(MobileLayoutKind layout, string name) =>
         TypeScale(layout).First(t => t.Name == name).Size;
 
-    public static IReadOnlyList<double> Spacing(LayoutKind layout) => layout switch
+    public static IReadOnlyList<double> Spacing(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.GuidedSteps => new[] { 8.0, 16, 24, 32, 48 },
-        LayoutKind.ClipFirst => new[] { 4.0, 8, 12, 20, 28 },
+        MobileLayoutKind.GuidedSteps => new[] { 8.0, 16, 24, 32, 48 },
+        MobileLayoutKind.ClipFirst => new[] { 4.0, 8, 12, 20, 28 },
         _ => new[] { 4.0, 8, 12, 16, 24, 32 },
     };
 
-    public static double ScreenMargin(LayoutKind layout) => layout == LayoutKind.GuidedSteps ? 20 : 16;
+    public static double ScreenMargin(MobileLayoutKind layout) => layout == MobileLayoutKind.GuidedSteps ? 20 : 16;
 
-    public static double RadiusClip(LayoutKind layout) => layout switch
+    public static double RadiusClip(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.GuidedSteps => 14,
-        LayoutKind.ClipFirst => 12,
+        MobileLayoutKind.GuidedSteps => 14,
+        MobileLayoutKind.ClipFirst => 12,
         _ => 6,
     };
 
-    public static double RadiusControl(LayoutKind layout) => layout switch
+    public static double RadiusControl(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.GuidedSteps => 14,
-        LayoutKind.ClipFirst => 12,
+        MobileLayoutKind.GuidedSteps => 14,
+        MobileLayoutKind.ClipFirst => 12,
         _ => 8,
     };
 
-    public static double RadiusCard(LayoutKind layout) => layout switch
+    public static double RadiusCard(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.GuidedSteps => 18,
-        LayoutKind.ClipFirst => 16,
+        MobileLayoutKind.GuidedSteps => 18,
+        MobileLayoutKind.ClipFirst => 16,
         _ => 12,
     };
 
-    public static double RadiusSheet(LayoutKind layout) => layout switch
+    public static double RadiusSheet(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.GuidedSteps => 28,
-        LayoutKind.ClipFirst => 22,
+        MobileLayoutKind.GuidedSteps => 28,
+        MobileLayoutKind.ClipFirst => 22,
         _ => 16,
     };
 
-    public static double PrimaryButtonHeight(LayoutKind layout) => layout == LayoutKind.GuidedSteps ? 56 : 44;
+    public static double PrimaryButtonHeight(MobileLayoutKind layout) => layout == MobileLayoutKind.GuidedSteps ? 56 : 44;
 
-    public static double TrackHeight(LayoutKind layout) => layout == LayoutKind.StudioRail ? 36 : 34;
+    public static double TrackHeight(MobileLayoutKind layout) => layout == MobileLayoutKind.StudioRail ? 36 : 34;
 
-    public static string Elevation(LayoutKind layout, ThemeMode mode) => layout switch
+    public static string Elevation(MobileLayoutKind layout, ThemeMode mode) => layout switch
     {
-        LayoutKind.StudioRail => "flat-tonal",
-        LayoutKind.GuidedSteps => mode == ThemeMode.Light ? "card-shadow-0-2-8-6" : "raised-tone",
+        MobileLayoutKind.StudioRail => "flat-tonal",
+        MobileLayoutKind.GuidedSteps => mode == ThemeMode.Light ? "card-shadow-0-2-8-6" : "raised-tone",
         _ => "glass-over-video",
     };
 
-    public static (double y, double blur, double opacity) CardShadow(LayoutKind layout, ThemeMode mode) =>
-        layout == LayoutKind.GuidedSteps && mode == ThemeMode.Light ? (2, 8, 0.06) : (0, 0, 0);
+    public static (double y, double blur, double opacity) CardShadow(MobileLayoutKind layout, ThemeMode mode) =>
+        layout == MobileLayoutKind.GuidedSteps && mode == ThemeMode.Light ? (2, 8, 0.06) : (0, 0, 0);
 
-    public static IReadOnlyList<MotionToken> Motion(LayoutKind layout) => layout switch
+    public static IReadOnlyList<MotionToken> Motion(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.StudioRail => new[]
+        MobileLayoutKind.StudioRail => new[]
         {
             new MotionToken("Tool rail swaps on selection", 220, "spring 0.30/0.86", "120 ms crossfade"),
             new MotionToken("Bottom sheet opens", 350, "spring 0.38/0.90", "150 ms fade"),
@@ -170,7 +170,7 @@ public static class DesignTokens
             new MotionToken("Split", 160, "spring 0.25/0.80", "no gap animation"),
             new MotionToken("Export progress", 0, "linear ring", "percentage text only"),
         },
-        LayoutKind.GuidedSteps => new[]
+        MobileLayoutKind.GuidedSteps => new[]
         {
             new MotionToken("Next step", 280, "slide+fade ease in-out (0.4, 0, 0.2, 1)", "150 ms crossfade"),
             new MotionToken("Tip appears", 200, "fade and rise 6 pt ease out", "fade only"),
@@ -188,9 +188,9 @@ public static class DesignTokens
         },
     };
 
-    public static IReadOnlyList<HapticToken> Haptics(LayoutKind layout) => layout switch
+    public static IReadOnlyList<HapticToken> Haptics(MobileLayoutKind layout) => layout switch
     {
-        LayoutKind.StudioRail => new[]
+        MobileLayoutKind.StudioRail => new[]
         {
             new HapticToken("Clip edge or playhead snaps", "Selection changed", "SEGMENT_TICK"),
             new HapticToken("Split", "Impact rigid", "CONTEXT_CLICK"),
@@ -201,7 +201,7 @@ public static class DesignTokens
             new HapticToken("Export finished", "Notification success", "CONFIRM"),
             new HapticToken("Whisper or export failed", "Notification error", "REJECT"),
         },
-        LayoutKind.GuidedSteps => new[]
+        MobileLayoutKind.GuidedSteps => new[]
         {
             new HapticToken("Step completed", "Impact light", "CONFIRM"),
             new HapticToken("Choice card selected", "Selection changed", "CLOCK_TICK"),
@@ -241,18 +241,18 @@ public static class DesignTokens
 
     public static readonly string[] HighlightColors = { "#FFD25A", "#FFFFFF", "#FF8A3D", "#7FD1FF" };
 
-    public static string LayoutName(LayoutKind k) => k switch
+    public static string LayoutName(MobileLayoutKind k) => k switch
     {
-        LayoutKind.StudioRail => "Studio Rail",
-        LayoutKind.GuidedSteps => "Guided Steps",
+        MobileLayoutKind.StudioRail => "Studio Rail",
+        MobileLayoutKind.GuidedSteps => "Guided Steps",
         _ => "Clip First",
     };
 
-    public static LayoutKind ParseLayout(string? s) => s?.Trim().ToUpperInvariant() switch
+    public static MobileLayoutKind ParseLayout(string? s) => s?.Trim().ToUpperInvariant() switch
     {
-        "A" or "STUDIO" or "STUDIO RAIL" or "0" => LayoutKind.StudioRail,
-        "B" or "GUIDED" or "GUIDED STEPS" or "1" => LayoutKind.GuidedSteps,
-        _ => LayoutKind.ClipFirst,
+        "A" or "STUDIO" or "STUDIO RAIL" or "0" => MobileLayoutKind.StudioRail,
+        "B" or "GUIDED" or "GUIDED STEPS" or "1" => MobileLayoutKind.GuidedSteps,
+        _ => MobileLayoutKind.ClipFirst,
     };
 
     public static ThemeMode ParseMode(string? s) =>
@@ -275,7 +275,7 @@ public static class DesignTokens
         return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
     }
 
-    public static IReadOnlyList<ContrastPair> ContrastReport(LayoutKind layout, ThemeMode mode)
+    public static IReadOnlyList<ContrastPair> ContrastReport(MobileLayoutKind layout, ThemeMode mode)
     {
         var p = PaletteOf(layout, mode);
         (string n, string fg, string bg)[] pairs =
@@ -300,7 +300,7 @@ public static class DesignTokens
     }
 
     /// <summary>Resource-dictionary keys written by the mobile ThemeService.</summary>
-    public static IReadOnlyDictionary<string, string> ColorMap(LayoutKind layout, ThemeMode mode)
+    public static IReadOnlyDictionary<string, string> ColorMap(MobileLayoutKind layout, ThemeMode mode)
     {
         var p = PaletteOf(layout, mode);
         return new Dictionary<string, string>
@@ -319,24 +319,24 @@ public static class DesignTokens
         int fail = 0;
         void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
 
-        C("default layout is Clip First", ParseLayout(null) == LayoutKind.ClipFirst);
-        C("parse A", ParseLayout("A") == LayoutKind.StudioRail);
-        C("parse B", ParseLayout("Guided Steps") == LayoutKind.GuidedSteps);
-        C("C dark bg is black", PaletteOf(LayoutKind.ClipFirst, ThemeMode.Dark).Bg == "#000000");
-        C("C dark gold", PaletteOf(LayoutKind.ClipFirst, ThemeMode.Dark).Gold == "#FFD25A");
-        C("C light bg", PaletteOf(LayoutKind.ClipFirst, ThemeMode.Light).Bg == "#F6F4EF");
-        C("A dark bg", PaletteOf(LayoutKind.StudioRail, ThemeMode.Dark).Bg == "#0A0A0A");
-        C("B dark gold", PaletteOf(LayoutKind.GuidedSteps, ThemeMode.Dark).Gold == "#F2C94C");
+        C("default layout is Clip First", ParseLayout(null) == MobileLayoutKind.ClipFirst);
+        C("parse A", ParseLayout("A") == MobileLayoutKind.StudioRail);
+        C("parse B", ParseLayout("Guided Steps") == MobileLayoutKind.GuidedSteps);
+        C("C dark bg is black", PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Dark).Bg == "#000000");
+        C("C dark gold", PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Dark).Gold == "#FFD25A");
+        C("C light bg", PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Light).Bg == "#F6F4EF");
+        C("A dark bg", PaletteOf(MobileLayoutKind.StudioRail, ThemeMode.Dark).Bg == "#0A0A0A");
+        C("B dark gold", PaletteOf(MobileLayoutKind.GuidedSteps, ThemeMode.Dark).Gold == "#F2C94C");
         C("six caption presets", CaptionPresets.Length == 6);
-        C("C uses Inter", FontFamily(LayoutKind.ClipFirst) == "Inter");
-        C("B uses Nunito", FontFamily(LayoutKind.GuidedSteps) == "Nunito");
-        C("C screen margin 16", ScreenMargin(LayoutKind.ClipFirst) == 16);
-        C("B primary button 56", PrimaryButtonHeight(LayoutKind.GuidedSteps) == 56);
-        C("C sheet radius 22", RadiusSheet(LayoutKind.ClipFirst) == 22);
-        C("A motion has 6 rows", Motion(LayoutKind.StudioRail).Count == 6);
-        C("C haptics include like", Haptics(LayoutKind.ClipFirst).Any(h => h.Moment.Contains("Like")));
+        C("C uses Inter", FontFamily(MobileLayoutKind.ClipFirst) == "Inter");
+        C("B uses Nunito", FontFamily(MobileLayoutKind.GuidedSteps) == "Nunito");
+        C("C screen margin 16", ScreenMargin(MobileLayoutKind.ClipFirst) == 16);
+        C("B primary button 56", PrimaryButtonHeight(MobileLayoutKind.GuidedSteps) == 56);
+        C("C sheet radius 22", RadiusSheet(MobileLayoutKind.ClipFirst) == 22);
+        C("A motion has 6 rows", Motion(MobileLayoutKind.StudioRail).Count == 6);
+        C("C haptics include like", Haptics(MobileLayoutKind.ClipFirst).Any(h => h.Moment.Contains("Like")));
 
-        foreach (LayoutKind layout in Enum.GetValues<LayoutKind>())
+        foreach (MobileLayoutKind layout in Enum.GetValues<MobileLayoutKind>())
         foreach (ThemeMode mode in Enum.GetValues<ThemeMode>())
         {
             var report = ContrastReport(layout, mode);
