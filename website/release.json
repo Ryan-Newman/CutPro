@@ -1,11 +1,11 @@
 {
   "product": "V-Edit",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "channel": "stable",
-  "updated": "2026-12-17T16:13:07Z",
-  "installer": "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.1.exe",
-  "sha256": "357e351df93a9c0516296ddae5b7da66de7e7e17d976298c7d33671c876c9e81",
-  "sizeBytes": 65977175,
+  "updated": "2026-12-31T05:00:53Z",
+  "installer": "https://veditweb.blob.core.windows.net/releases/V-Edit-Setup-1.0.4.exe",
+  "sha256": "7c4afe4aeab3d7f8be3b9a38d3e664451265185878a05b6df2af0ae34a66f3b7",
+  "sizeBytes": 66163022,
   "requirements": [
     "Windows 10 or 11 (64-bit)",
     "ffmpeg + ffprobe 7 or newer on PATH (or next to the app)",

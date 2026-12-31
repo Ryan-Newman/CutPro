@@ -45,6 +45,18 @@ public static class CoreSelfTest
         var tools = FfmpegLocator.Find();
         // ffmpeg is required for the shipping editor, but Core self-test only reports presence.
         log.WriteLine($"  ..  ffmpeg={(tools.Ffmpeg ?? "not found")} ffprobe={(tools.Ffprobe ?? "not found")}");
+        if (tools.Ffmpeg != null)
+            Check("discovered ffmpeg is not a WinGet Links stub", !FfmpegLocator.IsWinGetLinksPath(tools.Ffmpeg), tools.Ffmpeg);
+        if (tools.Ffprobe != null)
+            Check("discovered ffprobe is not a WinGet Links stub", !FfmpegLocator.IsWinGetLinksPath(tools.Ffprobe), tools.Ffprobe);
+        FfmpegLocator.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+
+        ShortsScore.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        LlmClient.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        ViralCaptions.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        FaceFollow.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        SpeechCleanup.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        PostCalendar.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
         int mobile = MobileSelfTest.Run(log);
         fail += mobile;

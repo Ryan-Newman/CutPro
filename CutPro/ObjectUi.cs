@@ -266,7 +266,7 @@ public partial class MainWindow
 
     readonly System.Windows.Threading.DispatcherTimer taskTimer = new();
     /// <summary>Status-bar task text; hides after ms (0 = keep).</summary>
-    void SetTask(string text, int ms)
+    internal void SetTask(string text, int ms)
     {
         StatusTaskText.Text = text; StatusTask.Visibility = Visibility.Visible;
         taskTimer.Stop();

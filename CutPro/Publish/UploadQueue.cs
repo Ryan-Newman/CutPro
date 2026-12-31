@@ -50,6 +50,21 @@ public static class UploadQueue
         return j;
     }
 
+    /// <summary>Updates a still-queued job's schedule fields (YouTube publishAt / Facebook scheduleAt).</summary>
+    public static bool Reschedule(Job j, DateTime when)
+    {
+        lock (gate)
+        {
+            if (j.Status != State.Queued) return false;
+            if (!PostCalendar.CanSchedule(j.PlatformId)) return false;
+            PostCalendar.ApplySchedule(j.Values, j.PlatformId, when);
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static DateTime? WhenOf(Job j) => PostCalendar.ParseWhen(j.Values, j.PlatformId);
+
     public static void Cancel(Job j)
     {
         lock (gate) { if (j.Status == State.Queued) j.Status = State.Cancelled; }

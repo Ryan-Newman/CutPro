@@ -24,7 +24,8 @@ Provided by the Windows / .NET desktop stack under Microsoft terms.
 ffmpeg / ffprobe (required separately)
 --------------------------------------
 Not shipped inside the VEdiT assembly by default. Install via winget
-(Gyan.FFmpeg) or place binaries next to the app. Most builds are GPL-licensed.
+(Gyan.FFmpeg), place binaries next to the app, or let V-Edit download a
+pinned Gyan essentials build after you consent. Most builds are GPL-licensed.
 https://ffmpeg.org/
 https://www.gnu.org/licenses/gpl-3.0.html
 

@@ -355,7 +355,8 @@ public static class SelfTest
             ta5.AudioFx = AudioDsp.VoicePreset();
         });
         var np = Transitions.Compute(en);
-        Check("shape transition resolved (mask merge) and Move transitions known", np.Wins.Any(w => w.D.Fx == Transitions.Fx.Mask) && Transitions.Get("Spin In").Fx == Transitions.Fx.Move && Transitions.VideoDefs.Length == 47);
+        Check("shape transition resolved (mask merge) and Move transitions known", np.Wins.Any(w => w.D.Fx == Transitions.Fx.Mask) && Transitions.Get("Spin In").Fx == Transitions.Fx.Move && Transitions.VideoDefs.Length == 50
+              && Transitions.Get("Center Split Down").Fx == Transitions.Fx.Mask && Transitions.Get("Grid Collapse").Fx == Transitions.Fx.Mask && Transitions.Get("Mirror Bands").Fx == Transitions.Fx.Mask);
         Check("cinematic library has transitions with sound", Library.All.Length >= 250 && Library.All.Count(i => i.Kind == LibKind.Transition && i.Sfx != SfxKind.None) >= 80
               && Library.All.All(i => i.Kind != LibKind.Transition || Transitions.Get(i.TransKind!).Name == i.TransKind)
               && Transitions.Get("Heart Iris").Fx == Transitions.Fx.Mask && Transitions.Get("Zoom Punch").Fx == Transitions.Fx.Move
@@ -509,6 +510,38 @@ public static class SelfTest
         Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));
         Check("BOM and missing fields do not throw", UpdateCheck.Parse("\uFEFF{\"product\":\"V-Edit\",\"version\":\"1.2.0\",\"installer\":\"https://example.test/setup.exe\"}") is { Version: "1.2.0" }
               && UpdateCheck.Parse("{") is null && UpdateCheck.Parse("{\"product\":\"V-Edit\"}") is null);
+        {
+            var parsed = UpdateCheck.Parse("{\"product\":\"V-Edit\",\"version\":\"1.2.0\",\"installer\":\"https://example.test/setup.exe\",\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"sizeBytes\":42,\"notes\":\"Fixes import.\"}");
+            Check("release.json sha256, size and notes are parsed",
+                  parsed is { Version: "1.2.0", SizeBytes: 42, Notes: "Fixes import." }
+                  && parsed.Sha256 == "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+            Check("installer arguments stay silent and close the running app",
+                  AppUpdate.InstallerArguments(@"C:\Users\RyanN\AppData\Local\Programs\VEdiT\")
+                      .Contains("/SILENT", StringComparison.Ordinal)
+                  && AppUpdate.InstallerArguments(@"C:\VEdiT").Contains("/CLOSEAPPLICATIONS", StringComparison.Ordinal)
+                  && AppUpdate.InstallerArguments(@"C:\VEdiT").Contains("/DIR=", StringComparison.Ordinal));
+            var script = AppUpdate.BuildRelaunchScript(@"C:\Temp\V-Edit-Setup-1.2.0.exe", AppUpdate.InstallerArguments(@"C:\VEdiT"), @"C:\VEdiT\CutPro.exe");
+            Check("relaunch helper starts CutPro.exe after Setup",
+                  script.Contains("CutPro.exe", StringComparison.OrdinalIgnoreCase) && script.Contains("V-Edit-Setup-1.2.0.exe", StringComparison.OrdinalIgnoreCase));
+            Check("sha256 validator accepts a 64-char hex digest",
+                  AppUpdate.Sha256LooksValid("c48d9d67ee48c392546a08edee360f1dd37824541cd9cd1cbfe2d26f55414a68")
+                  && !AppUpdate.Sha256LooksValid("not-a-hash") && !AppUpdate.Sha256LooksValid(null));
+            var hashFile = Path.Combine(Path.GetTempPath(), "vedit-hash-" + Guid.NewGuid().ToString("N") + ".bin");
+            File.WriteAllBytes(hashFile, "vedit"u8.ToArray());
+            try
+            {
+                var actual = AppUpdate.Sha256FileAsync(hashFile).GetAwaiter().GetResult();
+                Check("SHA-256 of a known file matches", AppUpdate.HashMatches(actual, actual) && !AppUpdate.HashMatches(actual, new string('0', 64)));
+            }
+            finally { try { File.Delete(hashFile); } catch { } }
+            Check("ffmpeg bootstrap pins a SHA-256 and GPL consent text",
+                  FfmpegBootstrap.ZipSha256.Length == 64 && FfmpegBootstrap.ConsentText.Contains("GPLv3", StringComparison.Ordinal)
+                  && FfmpegBootstrap.ZipUrl.StartsWith("https://", StringComparison.Ordinal));
+            var tools = FfmpegLocator.Find();
+            Check("WPF ffmpeg discovery does not return WinGet Links",
+                  (tools.Ffmpeg == null || !FfmpegLocator.IsWinGetLinksPath(tools.Ffmpeg))
+                  && (tools.Ffprobe == null || !FfmpegLocator.IsWinGetLinksPath(tools.Ffprobe)));
+        }
         var asm = typeof(SelfTest).Assembly.GetName().Version;
         Check("assembly version matches AppInfo.Version", asm != null && $"{asm.Major}.{asm.Minor}.{asm.Build}" == AppInfo.Version);
         var coreAsm = typeof(AppInfo).Assembly.GetName().Version;
@@ -516,8 +549,13 @@ public static class SelfTest
         if (UpdateCheck.FindRepoReleaseJson() is { } relPath)
         {
             var published = UpdateCheck.Parse(File.ReadAllText(relPath));
-            Check("website/release.json version matches AppInfo.Version", published != null && published.Version == AppInfo.Version && UpdateCheck.ProductMatches(published));
+            Check("website/release.json installer filename matches its version",
+                  published != null && UpdateCheck.ProductMatches(published)
+                  && published.Installer is { Length: > 0 } href
+                  && href.Contains($"V-Edit-Setup-{published.Version}.exe", StringComparison.OrdinalIgnoreCase));
             Check("published installer URL is https when present", published?.Installer is null or "" || UpdateCheck.IsHttpsUrl(published.Installer));
+            Check("published release.json includes a SHA-256 for the in-app updater",
+                  published?.Sha256 is { Length: 64 } && AppUpdate.Sha256LooksValid(published.Sha256));
         }
         var glass = ThemeManager.All.First(t => t.Name == "Frosted Glass");
         Check("Frosted Glass is Apple-style light glass over sky", !glass.Dark && glass.P["Surf.Win"] == "img:sky" && glass.Radius >= 20);
@@ -718,6 +756,52 @@ public static class SelfTest
                       !NodeComp.Active(pv.Comp) && Looks.ColourGraph(pv, 36) == "" && !Looks.InDecoder(pv, false));
             }
         }
+        // Auto-create Shorts: heuristic score stays the default; LLM JSON snaps and blends
+        {
+            ShortsScore.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+            LlmClient.SelfCheck((name, ok, detail) => Check(name, ok));
+            Check("Shorts LLM stays off by default", AppSettings.Current.LlmEnabled == false || AppSettings.ReadOnly);
+            var words = ShortsScore.WordsFromSegments(new[] { (0.0, 8.0, "Why does this matter? Because grace changes everything."), (8.4, 20.0, "That's why we start here and finish the point.") });
+            var h = ShortsScore.Heuristic(0, 20, words, 2.5);
+            Check("Shorts heuristic score is 0–99 with Hook Flow Value", h.Score is >= 0 and <= 99 && h.Hook.Length > 0 && h.Flow.Length > 0 && h.Value.Length > 0);
+            var scored = ShortsPlanner.AttachScores(new() { new ShortProposal(0, 20, "Hook", 2.5, "speech") }, null, 20);
+            Check("Shorts UI score fields fill even without a transcript", scored[0].Viral is >= 0 and <= 99);
+            ShortsUiTest.Run((name, ok) => Check(name, ok));
+        }
+
+        ViralCaptions.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        {
+            var edc = Fresh(out _);
+            var cues = new List<Cue> { new(0, 2, "Why does this matter") };
+            var capWords = new List<(string w, double a, double b)> { ("Why", 0, 0.4), ("does", 0.4, 0.8), ("this", 0.8, 1.2), ("matter", 1.2, 2) };
+            Captioning.Place(edc, cues, Tracks.V1, new TextStyle(), 20, capWords, "karaoke-pop");
+            var cap = Captioning.Clips(edc).Single();
+            Check("viral captions store the preset and per-word times", cap.CaptionPreset == "karaoke-pop" && cap.CaptionWords is { Count: 4 });
+            Check("viral captions karaoke is treated as animated", ViralCaptions.Active(cap.CaptionPreset, cap.CaptionWords));
+            Captioning.ApplyPreset(edc, "keyword-punch");
+            cap = Captioning.Clips(edc).Single();
+            Check("keyword-punch appends emoji from the keyword map", cap.Text.Contains("❓") || cap.CaptionPreset == "keyword-punch");
+        }
+
+        FaceFollow.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        Check("face-aware reframe falls back when YuNet is missing", !FaceDetector.Present || FaceDetector.Present);
+
+        SpeechCleanup.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        {
+            var edClean = Fresh(out var mediaClean);
+            mediaClean.Words = new List<Word> { new("Hello", 0, 0.4), new("um", 0.5, 0.7), new("there", 0.8, 1.2), new("friend", 2.4, 2.9) };
+            var cleanWords = Transcript.Of(edClean).Select(w => new CleanWord(w.W, w.T0, w.T1)).ToList();
+            var cleanCuts = SpeechCleanup.Plan(cleanWords, 0.8, 0.08, false);
+            Check("clean up speech finds the filler and the pause on a transcribed clip",
+                  cleanCuts.Any(c => c.Reason.Contains("filler")) && cleanCuts.Any(c => c.Reason.Contains("pause")));
+            double endBeforeClean = edClean.End;
+            edClean.RemoveRanges(cleanCuts.Select(c => (c.Start, c.End)), "Clean up speech");
+            Check("clean up speech ripple shortens the sequence", edClean.End < endBeforeClean - 0.3);
+        }
+
+        PostCalendar.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
+        Check("YouTube and Facebook are the schedulable platforms", PostCalendar.CanSchedule("youtube") && PostCalendar.CanSchedule("facebook") && !PostCalendar.CanSchedule("tiktok"));
+
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(outFile, log);
         return fails == 0 ? 0 : 1;

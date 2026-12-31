@@ -276,7 +276,42 @@ public static class ThemeManager
         res["Th.CardMargin"] = new Thickness(g / 2); res["Th.RootPad"] = new Thickness(g / 2);
         res["Th.TitleH"] = new GridLength(36 + g); res["Th.StatusH"] = new GridLength(24 + g); res["Th.ActivityW"] = new GridLength(48 + g);
         ThemeArt.Apply(res, th);                                            // themed play button, slider thumbs / tracks, separators
+        ApplyAutoClipTokens(res, th);
         Changed?.Invoke();
+    }
+
+    /// <summary>Auto Clip colour tokens follow the active theme. Black &amp; Gold keeps the Direction A hex values.</summary>
+    static void ApplyAutoClipTokens(ResourceDictionary res, EditorTheme th)
+    {
+        string P(string key, string fallback) => th.P.GetValueOrDefault(key, fallback);
+        bool gold = th.Name == "Black & Gold";
+        string canvas = gold ? "#0A0A0A" : P("Win.Bg", "#0A0A0A");
+        string card = gold ? "#14120E" : P("Panel.Bg", "#14120E");
+        string raised = gold ? "#1C1912" : P("Button.Bg", "#1C1912");
+        string border = gold ? "#2A2418" : P("Border", "#2A2418");
+        string fg = P("Fg", "#E8E2D4");
+        string dim = P("Fg.Dim", "#A89F88");
+        string accent = P("Accent", "#C9A227");
+        string accentHi = P("Accent2", "#F0D05A");
+        string onAccent = th.Name == "Colorful Theme" ? "#221A40" : P("Accent.Fg", "#1A1408");
+        string done = gold ? "#7FD18B" : th.Dark ? "#7FD18B" : "#1B7A32";
+        string input = P("Input.Bg", "#1A1810");
+        string inputBd = P("Input.Border", "#5C4E28");
+        void Put(string key, string hex) { res["B." + key] = MakeBrush(hex); res["C." + key] = FirstColor(hex); }
+        Put("AutoClip.Canvas", canvas);
+        Put("AutoClip.Card", card);
+        Put("AutoClip.Raised", raised);
+        Put("AutoClip.Border", border);
+        Put("AutoClip.Fg", fg);
+        Put("AutoClip.Dim", dim);
+        Put("AutoClip.Accent", accent);
+        Put("AutoClip.AccentHi", accentHi);
+        Put("AutoClip.OnAccent", onAccent);
+        Put("AutoClip.Done", done);
+        Put("AutoClip.Focus", accentHi);
+        Put("AutoClip.Input", input);
+        Put("AutoClip.InputBorder", inputBd);
+        Put("AutoClip.Panel", gold ? "#0C0C0C" : P("SideBar.Bg", canvas));
     }
 
     /// <summary>Applies the current theme's per-card palettes (local resources) — call before redrawing custom-drawn panels.</summary>
@@ -384,6 +419,14 @@ public class AppSettings
     public Dictionary<string, string>? VstPlaceholders { get; set; }
     /// <summary>Timeline time-snap interval in seconds (0 = off). When Snap is on, edits also magnet to this grid and to clip-start + n × interval.</summary>
     public double TimeSnapSeconds { get; set; }
+    /// <summary>Opt-in language model for Auto-create Shorts. Off by default — nothing is sent until this is on.</summary>
+    public bool LlmEnabled { get; set; }
+    /// <summary>local (Ollama / llama.cpp on this PC) or cloud (the user's own API key).</summary>
+    public string LlmMode { get; set; } = "local";
+    public string LlmEndpoint { get; set; } = "http://127.0.0.1:11434/v1";
+    public string LlmModel { get; set; } = "llama3.2";
+    /// <summary>The user's own cloud API key. Stored only in settings.json on this PC.</summary>
+    public string LlmApiKey { get; set; } = "";
 
     static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "settings.json");
     static AppSettings? current;

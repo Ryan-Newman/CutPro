@@ -34,7 +34,8 @@ public class TitleVisual : Canvas
     /// <summary>What the drawing depends on, except motion (applied separately).</summary>
     public static string Signature(Clip c, bool matte) =>
         $"{matte}|{c.Text}|{c.Mask}|{c.MaskFeather}|{JsonSerializer.Serialize(c.Look)}|{(TitleAnim.Units(c.TextFx) ? JsonSerializer.Serialize(c.TextFx) : "")}" +
-        (c.Shapes is { Count: > 0 } ? "|" + JsonSerializer.Serialize(c.Shapes) + (matte ? $"|{c.Dur}" : "") : "");
+        (c.Shapes is { Count: > 0 } ? "|" + JsonSerializer.Serialize(c.Shapes) + (matte ? $"|{c.Dur}" : "") : "") +
+        (ViralCaptions.Active(c.CaptionPreset, c.CaptionWords) ? "|cap:" + c.CaptionPreset + "|" + JsonSerializer.Serialize(c.CaptionWords) : "");
 
     /// <summary>Rebuilds the drawing if anything that affects it changed (cheap when nothing did).</summary>
     /// <param name="local">seconds since the clip's start (text animation and roll / crawl, shape layers' animation; null = everything fully shown, in place)</param>
@@ -66,6 +67,22 @@ public class TitleVisual : Canvas
                 if (u.Tr.Y != dy * em) u.Tr.Y = dy * em;
             }
         }
+        if (karaoke != null && ViralCaptions.Find(c.CaptionPreset) is { } preset && c.CaptionWords is { Count: > 0 } cw)
+        {
+            double t = c.Start + (local ?? 0);
+            int active = local == null ? -1 : ViralCaptions.ActiveIndex(cw, t);
+            for (int i = 0; i < karaoke.Count; i++)
+            {
+                var k = karaoke[i];
+                bool on = i == active;
+                var fill = TitleVisual.ParseColor(ViralCaptions.FillOf(preset, k.Word, on), Colors.White);
+                if (k.Fill.Fill is not SolidColorBrush sb || sb.Color != fill) k.Fill.Fill = new SolidColorBrush(fill);
+                double scl = local is double lu && i < cw.Count ? ViralCaptions.PopScale(preset, i, active, t, cw[i]) : 1;
+                if (Math.Abs(k.Sc.ScaleX - scl) > 1e-4) { k.Sc.ScaleX = k.Sc.ScaleY = scl; }
+                double dy = preset.Id == "bounce" && on ? -0.08 * c.Look.Size : 0;
+                if (Math.Abs(k.Tr.Y - dy) > 1e-3) k.Tr.Y = dy;
+            }
+        }
         if (mtr.X != tx) mtr.X = tx; if (mtr.Y != ty) mtr.Y = ty;
         if (!matteBuilt)
         {
@@ -78,15 +95,22 @@ public class TitleVisual : Canvas
 
     /// <summary>Text animation: each unit (letter / word / line) on its own canvas with its own layers, opacity and transform (null = whole text).</summary>
     sealed record Unit(Canvas El, ScaleTransform Sc, TranslateTransform Tr, (int c, int w, int l) Idx);
+    sealed record KaraokeBit(Canvas El, ScaleTransform Sc, TranslateTransform Tr, Path Fill, string Word);
     List<Unit>? units;
+    List<KaraokeBit>? karaoke;
     (int c, int w, int l) unitCounts;
     Rect blockR; double anchorX;
 
     void Build(Clip c, bool matte, string s)
     {
         sig = s;
-        Children.Clear(); Effect = null; units = null;
+        Children.Clear(); Effect = null; units = null; karaoke = null;
         var st = c.Look;
+        if (!matte && ViralCaptions.Active(c.CaptionPreset, c.CaptionWords))
+        {
+            BuildKaraoke(c, st);
+            return;
+        }
         if (!matte && TitleAnim.Units(c.TextFx))
         {
             var parts = UnitLayout(c.Text, st, out var ub);
@@ -319,6 +343,58 @@ public class TitleVisual : Canvas
     }
 
     /// <summary>The text's layers (shadow, glow, outline, fill) for a geometry, into a panel.</summary>
+    void BuildKaraoke(Clip c, TextStyle st)
+    {
+        var parts = UnitLayout(c.Text, st, out var ub);
+        blockR = ub;
+        var uxf = Placement(st, ub);
+        matteBuilt = false;
+        var ul = new Canvas { RenderTransform = uxf };
+        Children.Add(ul);
+        if (st.Box)
+        {
+            var r = ub; r.Inflate(st.BoxPadding, st.BoxPadding);
+            ul.Children.Add(new Path { Data = new RectangleGeometry(r, st.BoxRadius, st.BoxRadius), Fill = Solid(st.BoxColor, st.BoxOpacity / 100) });
+        }
+        karaoke = new();
+        int words = parts.Count == 0 ? 0 : parts.Max(p => p.w) + 1;
+        var preset = ViralCaptions.Find(c.CaptionPreset)!;
+        for (int w = 0; w < words; w++)
+        {
+            var letters = parts.Where(p => p.w == w).ToList();
+            if (letters.Count == 0) continue;
+            var gb = letters.Select(p => p.b).Aggregate(Rect.Union);
+            var sc = new ScaleTransform(1, 1, gb.X + gb.Width / 2, gb.Y + gb.Height / 2);
+            var tr = new TranslateTransform();
+            var u = new Canvas { RenderTransform = new TransformGroup { Children = { sc, tr } } };
+            Geometry g = letters[0].g;
+            for (int i = 1; i < letters.Count; i++) g = Group(g, letters[i].g);
+            string word = c.CaptionWords != null && w < c.CaptionWords.Count ? c.CaptionWords[w].W : "";
+            var fill = new Path { Data = g, Fill = new SolidColorBrush(ParseColor(ViralCaptions.FillOf(preset, word, false), Colors.White)) };
+            LayersKaraoke(u, g, st, fill);
+            ul.Children.Add(u);
+            karaoke.Add(new KaraokeBit(u, sc, tr, fill, word));
+        }
+        BuildShapes(c);
+    }
+
+    void LayersKaraoke(Panel layer, Geometry geom, TextStyle st, Path fill)
+    {
+        Geometry outlined = st.Stroke && st.StrokeWidth > 0 ? Group(geom, geom.GetWidenedPathGeometry(new Pen(Brushes.Black, st.StrokeWidth * 2) { LineJoin = PenLineJoin.Round })) : geom;
+        if (st.Shadow && st.ShadowOpacity > 0)
+        {
+            double a = st.ShadowAngle * Math.PI / 180;
+            layer.Children.Add(new Path
+            {
+                Data = outlined, Fill = Solid(st.ShadowColor, st.ShadowOpacity / 100), Effect = Blur(st.ShadowBlur),
+                RenderTransform = new TranslateTransform(Math.Sin(a) * st.ShadowDistance, -Math.Cos(a) * st.ShadowDistance)
+            });
+        }
+        if (st.Stroke && st.StrokeWidth > 0)
+            layer.Children.Add(new Path { Data = geom, Stroke = Solid(st.StrokeColor, 1), StrokeThickness = st.StrokeWidth * 2, StrokeLineJoin = PenLineJoin.Round });
+        layer.Children.Add(fill);
+    }
+
     void Layers(Panel layer, Geometry geom, TextStyle st)
     {
         Geometry outlined = st.Stroke && st.StrokeWidth > 0 ? Group(geom, geom.GetWidenedPathGeometry(new Pen(Brushes.Black, st.StrokeWidth * 2) { LineJoin = PenLineJoin.Round })) : geom;
@@ -524,7 +600,7 @@ public class TitleVisual : Canvas
         var (root, tv) = Root(matte, outW, outH);
         var px = new byte[outW * outH * 4];
         (Motion mo, double op, int k)? last = null;
-        bool textAnim = TitleAnim.Active(c.TextFx) && !matte || Shapes.Animated(c);   // (text animation, moving shape layers: every frame drawn)
+        bool textAnim = TitleAnim.Active(c.TextFx) && !matte || Shapes.Animated(c) || ViralCaptions.Active(c.CaptionPreset, c.CaptionWords) && !matte;   // (text animation, moving shape layers, karaoke captions: every frame drawn)
         for (int k = 0; k < n; k++)
         {
             double t = c.Start + k / TimeUtil.Fps;
@@ -554,7 +630,7 @@ public class TitleVisual : Canvas
         foreach (var c in Transitions.Extended(ed.Clips, plan).Where(c => c.Kind == ClipKind.Text && !ed.TrackOff[c.Track] && !(skipCaptions && Captioning.IsCaption(c))))   // (lengthened by transitions; captions not burned in: none)
         {
             bool matte = c.Mask != MaskMode.None;
-            if ((Anim.AnyAnimated(c, Anim.Visual) || Transitions.Moves(plan, c) || TitleAnim.Active(c.TextFx) && !matte || Shapes.Animated(c)) && Exporter.FindFfmpeg() is { } ff)
+            if ((Anim.AnyAnimated(c, Anim.Visual) || Transitions.Moves(plan, c) || TitleAnim.Active(c.TextFx) && !matte || Shapes.Animated(c) || ViralCaptions.Active(c.CaptionPreset, c.CaptionWords) && !matte) && Exporter.FindFfmpeg() is { } ff)
             {
                 // animated: every frame through this renderer (motion + opacity baked in) → lossless BGRA video
                 var mkv = System.IO.Path.Combine(dir, c.Id + ".mkv");
