@@ -60,6 +60,7 @@ public static class CoreSelfTest
 
         fail += DesktopTokens.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         fail += DesktopShell.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += EffectsSelfCheck.Run((name, ok, detail) => Check(name, ok, detail));
 
         int mobile = MobileSelfTest.Run(log);
         fail += mobile;

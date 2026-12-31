@@ -1108,7 +1108,7 @@ public partial class TimelineView : FrameworkElement
             if (!Equals(at, dropAt)) { dropAt = at; InvalidateVisual(); }
             e.Effects = at != null ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; return;
         }
-        if (e.Data.GetDataPresent("CutPro.Library"))
+        if (e.Data.GetDataPresent("CutPro.Library") || e.Data.GetDataPresent("CutPro.Effects"))
         {
             e.Effects = DragDropEffects.Copy; e.Handled = true; return;
         }
@@ -1118,6 +1118,12 @@ public partial class TimelineView : FrameworkElement
 
     protected override void OnDrop(DragEventArgs e)
     {
+        if (e.Data.GetDataPresent("CutPro.Effects") && e.Data.GetData("CutPro.Effects") is string fxId)
+        {
+            dropAt = null;
+            if (Window.GetWindow(this) is MainWindow mw) mw.DropEffectsItem(fxId, Snap(X2T(e.GetPosition(this).X), null, 0));
+            InvalidateVisual(); e.Handled = true; return;
+        }
         if (e.Data.GetDataPresent("CutPro.Transition") || e.Data.GetDataPresent("CutPro.Library"))
         {
             LibItem? lib = e.Data.GetDataPresent("CutPro.Library") ? Library.Of((string)e.Data.GetData("CutPro.Library")!) : null;

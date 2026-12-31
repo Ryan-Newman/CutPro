@@ -70,6 +70,7 @@ static class DesktopUiTest
                 if (mediaTask.IsFaulted) check("media / export checks faulted: " + mediaTask.Exception?.GetBaseException(), false);
                 else if (!mediaTask.IsCompleted) check("media / export checks timed out", false);
             });
+            Section(check, "effects gallery", () => EffectsScenario.Run(main, check));
             Section(check, "inventory", () =>
             {
                 var inventory = CheckInventory(main, check);

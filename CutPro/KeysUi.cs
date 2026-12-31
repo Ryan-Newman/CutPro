@@ -19,6 +19,16 @@ public partial class MainWindow
         ["view.palette"] = () => OpenPalette(),
         ["view.sidebar"] = () => SetSideBar(!sideVisible),
         ["view.inspector"] = () => { if (DockOf("Inspector") is { Zone: "Right" }) SetInspector(!inspVisible); else ShowDock("Inspector"); },
+        ["view.effects"] = ToggleEffectsGallery,
+        ["effects.search"] = () => { if (!EffectsGalleryOpen) OpenEffectsGallery(); gallerySearch?.Focus(); },
+        ["effects.cat1"] = () => { OpenEffectsGallery(EffectsCat.Trans); },
+        ["effects.cat2"] = () => { OpenEffectsGallery(EffectsCat.Titles); },
+        ["effects.cat3"] = () => { OpenEffectsGallery(EffectsCat.Sfx); },
+        ["effects.cat4"] = () => { OpenEffectsGallery(EffectsCat.Looks); },
+        ["effects.cat5"] = () => { OpenEffectsGallery(EffectsCat.Over); },
+        ["effects.preview"] = () => { if (galleryFocus != null) PreviewGalleryItem(galleryFocus, 0.5); },
+        ["effects.favorite"] = () => { if (galleryFocus != null) ToggleFav(galleryFocus); },
+        ["effects.default"] = () => { if (galleryFocus != null) SetTask("Default transition: " + galleryFocus.Name, 2000); },
         ["view.fullscreen"] = ToggleFullScreen,
         ["view.maximize"] = () => ToggleMaximizePanel(),
         ["view.history"] = () => ShowDock("History"),
@@ -102,6 +112,7 @@ public partial class MainWindow
         // shell shortcuts (VS Code): work even while typing in a field
         if (id != null && Keymap.Get(id)!.Global) { RunCommand(id); return true; }
         if (HandleLayoutKey(key, mods)) return true;
+        if (HandleEffectsKey(key, mods)) return true;
         if (Palette.Visibility == Visibility.Visible) return false;           // the palette handles its own keys
         if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem) return false;
         if (Kfe.IsVisible && Kfe.IsKeyboardFocused && Kfe.HandleKey(key, ctrl)) return true;
