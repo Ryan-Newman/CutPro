@@ -82,7 +82,7 @@ public partial class MainWindow
         foreach (var d in docks.Where(d => !d.Fixed)) if (d.El is DockPanel dp && dp.Children.Count > 0 && dp.Children[0] is FrameworkElement head) HookDock(head, d.Id);
         HookDock(ProgramTab, "Program");
         HookDock(TabTimeline, "Timeline");
-        PanelGrid.SizeChanged += (_, _) => FitPanelTools();
+        PanelGrid.SizeChanged += (_, e) => { if (e.WidthChanged) QueuePanelFit(); };
         Closing += (_, e) => { if (e.Cancel) return; if (!AppSettings.ReadOnly) SaveLayout(); foreach (var d in docks) if (d.Win != null) d.Win.Quiet = true; };
         // the saved layout (automated runs: the default one, or CUTPRO_WORKSPACE)
         var forced = Environment.GetEnvironmentVariable("CUTPRO_WORKSPACE");

@@ -176,8 +176,14 @@ public partial class MainWindow
 
     /// <summary>Timeline / keyframe toolbars share their row with the panel tabs: when narrow (side panels open, material-theme
     /// gaps), icon-only Select / Razor, a shorter zoom slider, then fewer easing buttons.</summary>
-    void PanelCard_SizeChanged(object s, SizeChangedEventArgs e) { if (e.WidthChanged) FitPanelTools(); }
-    bool fittingPanelTools;
+    void PanelCard_SizeChanged(object s, SizeChangedEventArgs e) { if (e.WidthChanged) QueuePanelFit(); }
+    bool fittingPanelTools, panelFitQueued;
+    internal void QueuePanelFit()
+    {
+        if (fittingPanelTools || panelFitQueued) return;
+        panelFitQueued = true;
+        Dispatcher.BeginInvoke(() => { panelFitQueued = false; FitPanelTools(); }, System.Windows.Threading.DispatcherPriority.Background);
+    }
     void FitPanelTools()
     {
         if (fittingPanelTools) return;
@@ -211,7 +217,6 @@ public partial class MainWindow
         var edits = TlBar.Children.OfType<Button>().Where(b => b.Content is string s && Loc.English(s) is "Add Edit" or "Ripple Delete").ToList();
         foreach (var b in edits) b.Visibility = Visibility.Visible;
         if (!Fits(TlBar)) foreach (var b in edits) b.Visibility = Visibility.Collapsed;
-        PanelGrid.UpdateLayout();
         if (RowOverlap(PanelTabs, TlBar))
         {
             TabKeysText.Text = "KEYS";
@@ -219,13 +224,11 @@ public partial class MainWindow
             ZoomSlider.Visibility = Visibility.Collapsed;
             if (TimeSnapCombo != null) TimeSnapCombo.Visibility = Visibility.Collapsed;
             foreach (var b in spare.Concat(marks).Concat(edits)) b.Visibility = Visibility.Collapsed;
-            PanelGrid.UpdateLayout();
-        }
+            }
         if (RowOverlap(PanelTabs, TlBar))
         {
             SnapChk.Visibility = Visibility.Collapsed;
-            PanelGrid.UpdateLayout();
-        }
+            }
         bool wrap = TlBar.IsVisible && RowOverlap(PanelTabs, TlBar);
         Grid.SetRow(TlBar, wrap ? 1 : 0);
         Grid.SetRow(KeyBar, wrap ? 1 : 0);
@@ -244,19 +247,15 @@ public partial class MainWindow
             SnapChk.Visibility = Visibility.Visible;
             if (TimeSnapCombo != null) TimeSnapCombo.Visibility = Visibility.Collapsed;
             foreach (var b in spare.Concat(marks).Concat(edits)) b.Visibility = Visibility.Collapsed;
-            PanelGrid.UpdateLayout();
-            if (TlBar.ActualWidth > PanelHeader.ActualWidth - 8)
+                if (TlBar.ActualWidth > PanelHeader.ActualWidth - 8)
             {
                 ZoomSlider.Visibility = Visibility.Collapsed;
-                PanelGrid.UpdateLayout();
-            }
+                    }
             if (TlBar.ActualWidth > PanelHeader.ActualWidth - 8)
             {
                 SnapChk.Visibility = Visibility.Collapsed;
-                PanelGrid.UpdateLayout();
-            }
+                    }
         }
-        PanelGrid.UpdateLayout();
         var optional = KeyBar.Children.OfType<Button>().Where(b => (b.Tag as string) is "Ease In" or "Ease Out" or "Auto Bezier").ToList();
         foreach (var b in optional) b.Visibility = Visibility.Visible;
         if (!Fits(KeyBar)) foreach (var b in optional) b.Visibility = Visibility.Collapsed;
