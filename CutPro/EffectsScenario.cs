@@ -98,7 +98,10 @@ static class EffectsScenario
 
         ShotAll(main);
 
-        ExportAndProbe(main, check).GetAwaiter().GetResult();
+        var export = ExportAndProbe(main, check);
+        ShortsUiTest.Wait(() => export.IsCompleted, 120_000);
+        if (export.IsFaulted) check("effects export threw: " + export.Exception?.GetBaseException(), false);
+        else if (!export.IsCompleted) check("effects export timed out", false);
         try { Directory.Delete(mock, true); } catch { }
     }
 
@@ -119,7 +122,10 @@ static class EffectsScenario
         ed.Media.Clear(); ed.Clips.Clear();
         foreach (var path in new[] { a, b })
         {
-            var m = MediaProbe.ProbeAsync(path).GetAwaiter().GetResult();
+            // ProbeAsync resumes on the WPF dispatcher; blocking with GetResult deadlocks --selftest.
+            var probe = MediaProbe.ProbeAsync(path);
+            ShortsUiTest.Wait(() => probe.IsCompleted, 30_000);
+            var m = probe.IsCompletedSuccessfully ? probe.Result : null;
             if (m != null) { ed.Media.Add(m); ed.AddMedia(m, null, ed.End); }
         }
     }

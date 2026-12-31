@@ -38,8 +38,8 @@ public partial class MainWindow
     {
         EnsureExtraTemplates();
         galleryFavs = new HashSet<string>(S.LibraryFavorites ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        galleryRecents.Clear();
         if (S.LibraryRecents != null) galleryRecents.AddRange(S.LibraryRecents);
-        PackStore.ResetForTest();
     }
 
     internal void ToggleEffectsGallery()
@@ -134,6 +134,9 @@ public partial class MainWindow
         wrap.Children.Add(row);
         if (galleryToast != null)
         {
+            // RebuildGallery replaces the tree; the toast Border is reused and must leave its old parent first.
+            if (galleryToast.Parent is Panel old) old.Children.Remove(galleryToast);
+            else if (galleryToast.Parent is Decorator dec) dec.Child = null;
             galleryToast.HorizontalAlignment = HorizontalAlignment.Center;
             galleryToast.VerticalAlignment = VerticalAlignment.Bottom;
             galleryToast.Margin = new Thickness(0, 0, 0, 16);
