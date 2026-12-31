@@ -27,6 +27,7 @@ public partial class MainWindow
     readonly DockPanel layoutTools = new() { LastChildFill = true };
     readonly ContentControl layoutPageBody = new();
     bool layoutReady, layoutShotMode, applyingChrome, sideBeforeLayout = true, inspBeforeLayout = true;
+    string chromeSig = "";
     double timelineBeforeLayout = 300;
 
     internal void InitLayout()
@@ -46,6 +47,7 @@ public partial class MainWindow
 
     internal void SetDesktopLayout(DesktopLayoutKind kind, bool persist = true)
     {
+        chromeSig = "";
         shell.SelectLayout(kind);
         if (persist && !AppSettings.ReadOnly)
         {
@@ -62,6 +64,7 @@ public partial class MainWindow
 
     internal void ShowDesktopScreen(DesktopScreen screen, bool animate = true)
     {
+        chromeSig = "";
         shell.Show(screen);
         if (!layoutReady && layoutBar == null) return;
         ApplyLayoutChrome();
@@ -73,6 +76,8 @@ public partial class MainWindow
 
         if (layoutPage != null)
         {
+            var pal = CurrentPalette();
+            layoutPage.Background = Brush(pal.Bg);
             layoutPage.Visibility = page ? Visibility.Visible : Visibility.Collapsed;
             if (page) layoutPageBody.Content = screen switch
             {
@@ -150,6 +155,9 @@ public partial class MainWindow
         if (layoutBar == null) return;
         shell.SetSize(ActualWidth, ActualHeight);
         LayoutCompact = shell.Compact;
+        string sig = $"{DesktopLayout}|{LayoutScreen}|{LayoutCompact}|{ThemeManager.Current.Name}|{ActualWidth:0}|{ActualHeight:0}";
+        if (sig == chromeSig && layoutTools.Children.Count > 0) return;
+        chromeSig = sig;
         var p = CurrentPalette();
         layoutBar.Background = Brush(p.Chrome);
         layoutBar.BorderBrush = Brush(p.Border);
@@ -164,7 +172,10 @@ public partial class MainWindow
 
         ApplyNav(p);
         ApplyMenuCompact();
+        ActivityCard.Visibility = DesktopLayout == DesktopLayoutKind.StudioPages ? Visibility.Visible : Visibility.Collapsed;
         FontFamily = new FontFamily(DesktopTokens.FontOf(DesktopLayout));
+        if (LayoutScreen == DesktopScreen.Edit)
+            Dispatcher.BeginInvoke(() => { FitColumns(); FitTransport(); }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     void BuildStepBar(DesktopPalette p)
@@ -271,6 +282,7 @@ public partial class MainWindow
             layoutNav.Margin = new Thickness(0);
             Grid.SetColumn(layoutNav, 0);
             Grid.SetColumnSpan(layoutNav, 4);
+            Panel.SetZIndex(layoutNav, 40);
             layoutNav.Child = PageBar(p);
             layoutPage.Margin = new Thickness(0, 0, 0, layoutNav.Height);
             BodyMargin(new Thickness(0, 0, 0, layoutNav.Height));
@@ -306,27 +318,30 @@ public partial class MainWindow
 
     UIElement PageBar(DesktopPalette p)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var row = new Grid();
+        for (int i = 0; i < 5; i++) row.ColumnDefinitions.Add(new ColumnDefinition());
         (DesktopScreen Screen, string Label)[] items =
         [
             (DesktopScreen.Home, "Home"), (DesktopScreen.AutoClip, "Auto Clip"), (DesktopScreen.Edit, "Edit"),
             (DesktopScreen.Captions, "Captions"), (DesktopScreen.Export, "Export"),
         ];
-        foreach (var (screen, label) in items)
+        for (int i = 0; i < items.Length; i++)
         {
+            var (screen, label) = items[i];
             bool on = LayoutScreen == screen;
             var btn = new Button
             {
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0, 2, 0, 0),
                 BorderBrush = Brush(on ? p.Gold : p.Chrome), Cursor = Cursors.Hand,
-                Padding = new Thickness(12, 4, 12, 4), MinHeight = 32, MinWidth = LayoutCompact ? 36 : 72,
-                Foreground = Brush(on ? p.GoldText : p.Text2),
-                Content = LayoutCompact ? label[..1] : label,
+                Padding = new Thickness(8, 4, 8, 4), MinHeight = 32,
+                Foreground = Brush(on ? p.GoldText : p.Text),
+                Content = label,
                 FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
             };
             AutomationProperties.SetName(btn, label + " page");
             var go = screen;
             btn.Click += (_, _) => ShowDesktopScreen(go);
+            Grid.SetColumn(btn, i);
             row.Children.Add(btn);
         }
         return row;

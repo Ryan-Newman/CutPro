@@ -90,6 +90,14 @@ public partial class MainWindow
     void FitTransport()
     {
         if (TransportBar.ActualWidth < 40) return;
+        if (TransportBar.ActualWidth < 520)
+        {
+            TimeText.Visibility = Visibility.Collapsed;
+            DurText.Visibility = Visibility.Collapsed;
+            ProxyBtn.Visibility = Visibility.Collapsed;
+            TransportPlay.HorizontalAlignment = HorizontalAlignment.Center;
+            return;
+        }
         DurText.Visibility = ProxyBtn.Visibility = Visibility.Visible;
         TimeText.Visibility = Visibility.Visible;
         TransportPlay.HorizontalAlignment = HorizontalAlignment.Center;
