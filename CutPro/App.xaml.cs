@@ -29,7 +29,7 @@ public partial class App : Application
         };
         // pixel shaders: the tests and screenshots render with RenderTargetBitmap (WPF's software renderer: pixel centres at 0), and so does a PC
         // without a usable GPU on screen (Pin.Half)
-        if (a.Length >= 1 && (a[0].EndsWith("test") && a[0] != "--playtest" || a[0] == "--uishot") || (System.Windows.Media.RenderCapability.Tier >> 16) == 0) Pin.Half = 0;
+        if (a.Length >= 1 && (a[0].EndsWith("test") && a[0] != "--playtest" || a[0] is "--uishot" or "--layoutshot") || (System.Windows.Media.RenderCapability.Tier >> 16) == 0) Pin.Half = 0;
         if (a.Length >= 2 && a[0] == "--selftest")
         {
             // Closing the Auto Clip test window must not tear down Application.Current before later UI checks.
@@ -272,9 +272,10 @@ public partial class App : Application
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         base.OnStartup(e);
         ThemeManager.Apply(a.Length >= 3 && a[0] == "--uishot" ? a[2] : Environment.GetEnvironmentVariable("CUTPRO_THEME") ?? AppSettings.Current.Theme);   // CUTPRO_THEME: tests in another theme   // editor colour theme (default: Black & Gold)
-        if (a.Length >= 2 && a[0] is "--uishot" or "--objui" or "--playtest" or "--docktest" or "--srctest" or "--trackui" or "--featureui" or "--highui" or "--extraui" or "--mcui" or "--graphicsui") AppSettings.ReadOnly = true;   // automated runs leave the saved settings alone
+        if (a.Length >= 2 && a[0] is "--uishot" or "--layoutshot" or "--objui" or "--playtest" or "--docktest" or "--srctest" or "--trackui" or "--featureui" or "--highui" or "--extraui" or "--mcui" or "--graphicsui") AppSettings.ReadOnly = true;   // automated runs leave the saved settings alone
         var w = new MainWindow(); w.Show();
         if (a.Length >= 2 && a[0] == "--uishot") w.UiShot(a[1]);
+        if (a.Length >= 2 && a[0] == "--layoutshot") w.LayoutShotAll(a[1]);
         if (a.Length >= 2 && a[0] == "--objui") w.ObjScenario(a[1], a.Length > 2 ? a[2] : null);
         if (a.Length >= 2 && a[0] == "--docktest") w.DockScenario(a[1]);
         if (a.Length >= 2 && a[0] == "--srctest") w.SourceScenario(a[1]);

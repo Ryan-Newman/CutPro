@@ -40,6 +40,7 @@ public partial class MainWindow : Window
         suppressTheme = true; ThemeCombo.ItemsSource = Themes.All.Select(t => t.Name).ToList(); ThemeCombo.SelectedIndex = 0; suppressTheme = false;
         ready = true;
         InitShell();
+        InitLayout();
         InitObjects();
         InitKeyframes();
         InitSequence();

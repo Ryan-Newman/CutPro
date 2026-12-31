@@ -352,6 +352,7 @@ public partial class MainWindow
     {
         if (docks.Count == 0) { sideView = view; return; }                    // (before the docks exist: InitDock applies the layout)
         ShowDock(view is "Settings" || DockOf(view) != null ? view : "Project");
+        if (view == "Settings") BuildLayoutSettings();
     }
 
     void CheckActivity()
@@ -374,6 +375,7 @@ public partial class MainWindow
     {
         inspVisible = show; S.InspectorVisible = show;
         AnimateLength(InspCol, show ? Math.Max(240, S.InspectorWidth) : 0, animate);
+        InspCard.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         InspSash.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         AppSettings.Save();
     }

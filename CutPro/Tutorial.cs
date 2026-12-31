@@ -60,11 +60,20 @@ public static class Tutorial
     public static void Show(MainWindow win, bool force = false)
     {
         if (!force && AppSettings.Current.TutorialDone) return;
-        new TutorialHost(win, Steps, persistTutorialDone: true, showDontShowAgain: true).Start();
+        win.ShowLayoutPicker(() => new TutorialHost(win, StepsFor(win.DesktopLayout), persistTutorialDone: true, showDontShowAgain: true).Start());
     }
 
-    /// <summary>Tutorial step titles (tests).</summary>
-    internal static IReadOnlyList<string> StepTitles => Steps.Select(s => s.Title).ToList();
+    /// <summary>Tutorial step titles (tests). The live tour starts with the layout picker, then these steps.</summary>
+    internal static IReadOnlyList<string> StepTitles => new[] { "Choose your layout" }.Concat(Steps.Select(s => s.Title)).ToList();
+
+    internal static SpotlightStep[] StepsFor(DesktopLayoutKind kind)
+    {
+        var first = new SpotlightStep(
+            DesktopShell.TutorialTitle(kind),
+            DesktopShell.TutorialBody(kind),
+            kind == DesktopLayoutKind.GuidedScript ? w => w.LayoutBarForTest : w => w.LayoutNavForTest);
+        return new[] { first }.Concat(Steps.Skip(1)).ToArray();
+    }
 }
 
 /// <summary>Long-form spotlight tour of the editor (Help → Advanced Tutorial…). Does not change first-run skip.</summary>
