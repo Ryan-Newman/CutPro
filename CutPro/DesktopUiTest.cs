@@ -14,7 +14,7 @@ static class DesktopUiTest
     public static void Run(Action<string, bool> check)
     {
         try { RunCore(check); }
-        catch (Exception ex) { check("Desktop UI test threw: " + ex.Message, false); }
+        catch (Exception ex) { check("Desktop UI test threw: " + ex, false); }
     }
 
     static void RunCore(Action<string, bool> check)
@@ -39,15 +39,18 @@ static class DesktopUiTest
             check("main window fits a 1280×720 layout", main.ActualWidth >= 800 && main.ActualHeight >= 500);
             check("Black & Gold stays the default theme", ThemeManager.Default == "Black & Gold" && ThemeManager.Current.Name == "Black & Gold");
 
-            CheckThemes(check);
-            CheckLayout(main, check);
-            CheckWindowsClose(main, check);
-            CheckAutoClipLooks(main, check);
-            CheckSettingsAndTutorial(main, check);
-            var mediaTask = CheckMediaRoundTrip(main, check);
-            ShortsUiTest.Wait(() => mediaTask.IsCompleted, 120_000);
-            if (mediaTask.IsFaulted) check("media / export checks faulted: " + mediaTask.Exception?.GetBaseException().Message, false);
-            else if (!mediaTask.IsCompleted) check("media / export checks timed out", false);
+            Section(check, "themes", () => CheckThemes(check));
+            Section(check, "layout", () => CheckLayout(main, check));
+            Section(check, "windows", () => CheckWindowsClose(main, check));
+            Section(check, "autoclip looks", () => CheckAutoClipLooks(main, check));
+            Section(check, "settings tutorial", () => CheckSettingsAndTutorial(main, check));
+            Section(check, "media export", () =>
+            {
+                var mediaTask = CheckMediaRoundTrip(main, check);
+                ShortsUiTest.Wait(() => mediaTask.IsCompleted, 120_000);
+                if (mediaTask.IsFaulted) check("media / export checks faulted: " + mediaTask.Exception?.GetBaseException(), false);
+                else if (!mediaTask.IsCompleted) check("media / export checks timed out", false);
+            });
         }
         finally
         {
@@ -58,6 +61,12 @@ static class DesktopUiTest
             Alert.Auto = null;
             ThemeManager.Apply(ThemeManager.Default);
         }
+    }
+
+    static void Section(Action<string, bool> check, string name, Action body)
+    {
+        try { body(); }
+        catch (Exception ex) { check($"Desktop UI {name} threw: {ex}", false); }
     }
 
     static void CheckThemes(Action<string, bool> check)
