@@ -95,12 +95,7 @@ static class ShortsUiTest
     }
 
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT pt);
-    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT pt);
-    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern void mouse_event(int flags, int dx, int dy, int data, int extra);
-    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X; public int Y; }
-    internal static string LastClickDiag = "";
     const int MouseLeftDown = 0x0002, MouseLeftUp = 0x0004;
 
     internal static void MouseClick(Window win, FrameworkElement el)
@@ -108,15 +103,8 @@ static class ShortsUiTest
         win.Activate();
         Pump(80);
         var screen = el.PointToScreen(new Point(el.ActualWidth / 2, el.ActualHeight / 2));
-        var topLeft = el.PointToScreen(new Point(0, 0));
-        var bottomRight = el.PointToScreen(new Point(el.ActualWidth, el.ActualHeight));
         SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y));
         Pump(40);
-        GetCursorPos(out var cursor);
-        var hitWnd = WindowFromPoint(cursor);
-        var fg = GetForegroundWindow();
-        var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
-        LastClickDiag = $"screen {screen.X:0},{screen.Y:0} cursor {cursor.X},{cursor.Y} rect {topLeft.X:0},{topLeft.Y:0}-{bottomRight.X:0},{bottomRight.Y:0} fg {(fg == hwnd ? "self" : "other")} hit {(hitWnd == hwnd ? "self" : "other")}";
         mouse_event(MouseLeftDown, 0, 0, 0, 0);
         mouse_event(MouseLeftUp, 0, 0, 0, 0);
         Pump(160);
@@ -256,17 +244,7 @@ public partial class MainWindow
         check("Auto Clip UI: close button is the hit target", ShortsUiTest.Hits(this, tab.CloseButton));
         ShortsUiTest.MouseClick(this, tab.CloseButton);
         ShortsUiTest.Wait(() => autoClip is not { IsOpen: true } && AutoClipHost.Visibility != Visibility.Visible, 2500);
-        bool closed = AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true };
-        var closeAt = tab.CloseButton.TranslatePoint(new Point(tab.CloseButton.ActualWidth / 2, tab.CloseButton.ActualHeight / 2), this);
-        var closeHit = InputHitTest(closeAt) as DependencyObject;
-        bool hitClose = false;
-        for (var node = closeHit; node != null; node = VisualTreeHelper.GetParent(node))
-            if (node == tab.CloseButton) hitClose = true;
-        string hitName = closeHit == null ? "none" : closeHit.GetType().Name;
-        check(closed
-            ? "Auto Clip UI: mouse click on the close X closes the tab"
-            : $"Auto Clip UI: mouse click on the close X closes the tab (host {AutoClipHost.Visibility}, open {autoClip?.IsOpen}, screen {LayoutScreen}, hit {hitName}, insideClose {hitClose}, mouseDown {tab.CloseMouseDownForTest}, at {closeAt.X:0},{closeAt.Y:0}, {ShortsUiTest.LastClickDiag})",
-            closed);
+        check("Auto Clip UI: mouse click on the close X closes the tab", AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true });
 
         OpenShorts();
         ShortsUiTest.Pump(150);

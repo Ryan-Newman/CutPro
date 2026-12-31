@@ -94,7 +94,6 @@ sealed class AutoClipTab : UserControl
     int previewFrame;
 
     internal Button CloseButton => closeBtn;
-    internal bool CloseMouseDownForTest { get; private set; }
     internal Button FindButton => findBtn;
     internal TextBox PromptBox => promptBox;
     internal bool Busy => busy;
@@ -128,7 +127,6 @@ sealed class AutoClipTab : UserControl
         var head = new DockPanel { Height = 44, Margin = new Thickness(16, 0, 8, 0) };
         DockPanel.SetDock(closeBtn, Dock.Right);
         closeBtn.Click += (_, _) => main.HideAutoClip();
-        closeBtn.PreviewMouseLeftButtonDown += (_, e) => { CloseMouseDownForTest = true; main.HideAutoClip(); e.Handled = true; };
         closeBtn.PreviewMouseLeftButtonUp += (_, e) => { main.HideAutoClip(); e.Handled = true; };
         head.Children.Add(closeBtn);
         toast.TextTrimming = TextTrimming.CharacterEllipsis;
