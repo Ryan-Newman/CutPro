@@ -130,6 +130,8 @@ public static class UpdateCheck
                 return;
             }
             if (IsNewer(rel.Version, AppInfo.Version)) ShowNewer(owner, rel);
+            else if (IsNewer(AppInfo.Version, rel.Version))
+                Alert.Show(owner, $"{AppInfo.Name} {AppInfo.Version} is newer than the published {rel.Version}.", "Check for Updates");
             else Alert.Show(owner, $"{AppInfo.Name} {AppInfo.Version} is the current published version.", "Check for Updates");
         });
     }

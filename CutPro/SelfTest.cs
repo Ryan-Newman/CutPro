@@ -578,6 +578,10 @@ public static class SelfTest
         Check("installed version is a dotted release", UpdateCheck.TryParseVersion(AppInfo.Version, out _));
         Check("release URL is the live site metadata", AppInfo.ReleaseUrl == AppInfo.Website.TrimEnd('/') + "/release.json" && AppInfo.Website == "https://v-edit.app");
         Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));
+        Check("a newer installed version is not treated as the published one", UpdateCheck.IsNewer("1.0.7", "1.0.6") && !UpdateCheck.IsNewer("1.0.6", "1.0.7"));
+        if (FindRepoFile("CutPro", "UpdateCheck.cs") is { } updateUi)
+            Check("Check for Updates says when this build is newer than the published one",
+                  File.ReadAllText(updateUi).Contains("is newer than the published", StringComparison.Ordinal));
         Check("BOM and missing fields do not throw", UpdateCheck.Parse("\uFEFF{\"product\":\"V-Edit\",\"version\":\"1.2.0\",\"installer\":\"https://example.test/setup.exe\"}") is { Version: "1.2.0" }
               && UpdateCheck.Parse("{") is null && UpdateCheck.Parse("{\"product\":\"V-Edit\"}") is null);
         {
