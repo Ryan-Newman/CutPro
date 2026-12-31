@@ -72,4 +72,12 @@
 		</NativeReference>
 	</ItemGroup>
 
+	<!-- Resizetizer writes RGBA PNGs even when every pixel is opaque. App Store rejects an icon that still has an alpha channel. -->
+	<Target Name="StripIosAppIconAlpha"
+	        AfterTargets="ResizetizeImages"
+	        BeforeTargets="Build"
+	        Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<Exec Command="python3 &quot;$(MSBuildProjectDirectory)/build/StripPngAlpha.py&quot; &quot;$([MSBuild]::EnsureTrailingSlash('$(IntermediateOutputPath)'))resizetizer/r/Assets.xcassets/appicon.appiconset&quot; &quot;$([MSBuild]::EnsureTrailingSlash('$(IntermediateOutputPath)'))actool/cloned-assets/Assets.xcassets/appicon.appiconset&quot;" />
+	</Target>
+
 </Project>
