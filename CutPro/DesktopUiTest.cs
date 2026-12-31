@@ -38,9 +38,11 @@ static class DesktopUiTest
                   main.MinWidth <= 853 && main.MinHeight <= 480);
             check("main window fits a 1280×720 layout", main.ActualWidth >= 800 && main.ActualHeight >= 500);
             check("Black & Gold stays the default theme", ThemeManager.Default == "Black & Gold" && ThemeManager.Current.Name == "Black & Gold");
+            check("Guided Script is the default desktop layout", DesktopTokens.DefaultLayout == DesktopLayoutKind.GuidedScript && DesktopTokens.ParseLayout(null) == DesktopLayoutKind.GuidedScript);
 
             Section(check, "themes", () => CheckThemes(check));
-            Section(check, "layout", () => CheckLayout(main, check));
+            Section(check, "layouts", () => CheckDesktopLayouts(main, check));
+            Section(check, "layout", () => { main.ShowDesktopScreenForTest(DesktopScreen.Edit); CheckLayout(main, check); });
             Section(check, "windows", () => CheckWindowsClose(main, check));
             Section(check, "autoclip looks", () => CheckAutoClipLooks(main, check));
             Section(check, "settings tutorial", () => CheckSettingsAndTutorial(main, check));
@@ -246,11 +248,50 @@ static class DesktopUiTest
 
         Tutorial.Show(main, force: true);
         ShortsUiTest.Pump(250);
+        check("tutorial asks for a layout first", main.LayoutPickerOpen);
+        var picks = ShortsUiTest.Visuals<Border>(main).Where(b => (AutomationProperties.GetName(b) ?? "").StartsWith("Choose ")).ToList();
+        check("layout picker shows Studio Pages, Guided Script and Clip First Desk", picks.Count >= 3);
+        var guided = picks.FirstOrDefault(b => AutomationProperties.GetName(b) == "Choose Guided Script");
+        check("Guided Script is offered as the recommended layout", guided != null);
+        var cont = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Continue") && b.IsVisible);
+        if (cont != null) ShortsUiTest.Invoke(cont);
+        ShortsUiTest.Pump(250);
+        check("choosing a layout closes the picker", !main.LayoutPickerOpen);
         var skip = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Skip"));
         check("tutorial overlay shows Skip", skip is { IsVisible: true });
         if (skip != null) ShortsUiTest.Invoke(skip);
         ShortsUiTest.Wait(() => ShortsUiTest.Visuals<Button>(main).All(b => !Equals(b.Content, "Skip") || !b.IsVisible), 2000);
         check("tutorial Skip dismisses the overlay", ShortsUiTest.Visuals<Button>(main).All(b => !Equals(b.Content, "Skip") || !b.IsVisible));
+    }
+
+    static void CheckDesktopLayouts(MainWindow main, Action<string, bool> check)
+    {
+        foreach (DesktopLayoutKind kind in Enum.GetValues<DesktopLayoutKind>())
+        {
+            main.SetDesktopLayout(kind, persist: false);
+            ShortsUiTest.Pump(80);
+            check($"{DesktopTokens.LayoutName(kind)} is selected", main.DesktopLayout == kind);
+            foreach (DesktopScreen screen in Enum.GetValues<DesktopScreen>())
+            {
+                main.ShowDesktopScreenForTest(screen);
+                ShortsUiTest.Pump(80);
+                check($"{DesktopTokens.LayoutLetter(kind)} {screen} is showing", main.LayoutScreen == screen);
+                bool page = screen != DesktopScreen.Edit;
+                if (page)
+                    check($"{DesktopTokens.LayoutLetter(kind)} {screen} page is visible", main.LayoutPageForTest is { IsVisible: true });
+                else
+                    check($"{DesktopTokens.LayoutLetter(kind)} Edit keeps the timeline", main.Tl.IsVisible && main.Tl.ActualHeight > 40);
+            }
+            main.ShowSideViewForTest("Settings");
+            ShortsUiTest.Pump(80);
+            var layoutBtn = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => AutomationProperties.GetName(b) == "Layout " + DesktopTokens.LayoutName(kind));
+            check($"Settings lists {DesktopTokens.LayoutName(kind)}", layoutBtn != null);
+        }
+        main.SetDesktopLayout(DesktopLayoutKind.GuidedScript, persist: false);
+        main.ShowDesktopScreenForTest(DesktopScreen.Edit);
+        ShortsUiTest.Pump(80);
+        check("layout switch returns to Guided Script", main.DesktopLayout == DesktopLayoutKind.GuidedScript);
+        Shot(main, "layout-guided-edit");
     }
 
     static async Task CheckMediaRoundTrip(MainWindow main, Action<string, bool> check)

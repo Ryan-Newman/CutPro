@@ -60,11 +60,28 @@ public static class Tutorial
     public static void Show(MainWindow win, bool force = false)
     {
         if (!force && AppSettings.Current.TutorialDone) return;
-        new TutorialHost(win, Steps, persistTutorialDone: true, showDontShowAgain: true).Start();
+        win.ShowLayoutPicker(() => new TutorialHost(win, StepsFor(win.DesktopLayout), persistTutorialDone: true, showDontShowAgain: true).Start());
     }
 
-    /// <summary>Tutorial step titles (tests).</summary>
-    internal static IReadOnlyList<string> StepTitles => Steps.Select(s => s.Title).ToList();
+    /// <summary>Tutorial step titles (tests). The live tour starts with the layout picker, then these steps.</summary>
+    internal static IReadOnlyList<string> StepTitles => new[] { "Choose your layout" }.Concat(Steps.Select(s => s.Title)).ToList();
+
+    internal static SpotlightStep[] StepsFor(DesktopLayoutKind kind)
+    {
+        var first = kind switch
+        {
+            DesktopLayoutKind.StudioPages => new SpotlightStep("Meet Studio Pages",
+                "Home, Auto Clip, Edit, Captions and Export sit on the page bar. Ctrl+1 through Ctrl+5 switch pages.",
+                w => w.LayoutNavForTest),
+            DesktopLayoutKind.ClipFirstDesk => new SpotlightStep("Meet Clip First Desk",
+                "The sidebar leads with Auto Clip. Ctrl+1 through Ctrl+6 jump Home, Auto Clip, Edit, Captions, Export and Calendar. Ctrl+B collapses the sidebar.",
+                w => w.LayoutNavForTest),
+            _ => new SpotlightStep("Meet Guided Script",
+                "Import, Script, Clips, Captions, Share. The transcript is the editing surface. Ctrl+1 through Ctrl+5 jump steps, Ctrl+Enter goes Next.",
+                w => w.LayoutBarForTest),
+        };
+        return new[] { first }.Concat(Steps.Skip(1)).ToArray();
+    }
 }
 
 /// <summary>Long-form spotlight tour of the editor (Help → Advanced Tutorial…). Does not change first-run skip.</summary>

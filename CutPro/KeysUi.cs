@@ -101,6 +101,7 @@ public partial class MainWindow
         var id = gesture == null ? null : Keymap.Find(gesture);
         // shell shortcuts (VS Code): work even while typing in a field
         if (id != null && Keymap.Get(id)!.Global) { RunCommand(id); return true; }
+        if (HandleLayoutKey(key, mods)) return true;
         if (Palette.Visibility == Visibility.Visible) return false;           // the palette handles its own keys
         if (Keyboard.FocusedElement is TextBox or ComboBox or ComboBoxItem) return false;
         if (Kfe.IsVisible && Kfe.IsKeyboardFocused && Kfe.HandleKey(key, ctrl)) return true;

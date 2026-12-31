@@ -403,6 +403,10 @@ public class AppSettings
     public int NatureDim { get; set; }
     /// <summary>First-run tutorial dismissed ("Do not show again").</summary>
     public bool TutorialDone { get; set; }
+    /// <summary>Desktop layout letter: B Guided Script (default), A Studio Pages, C Clip First Desk.</summary>
+    public string DesktopLayout { get; set; } = "B";
+    /// <summary>True after the first-run layout picker has been answered or skipped.</summary>
+    public bool LayoutChosen { get; set; }
     /// <summary>Starred library item ids (Effects pack favorites).</summary>
     public List<string>? LibraryFavorites { get; set; }
     /// <summary>Custom theme creator state (<see cref="CustomTheme"/>).</summary>

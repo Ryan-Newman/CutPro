@@ -352,6 +352,7 @@ public partial class MainWindow
     {
         if (docks.Count == 0) { sideView = view; return; }                    // (before the docks exist: InitDock applies the layout)
         ShowDock(view is "Settings" || DockOf(view) != null ? view : "Project");
+        if (view == "Settings") BuildLayoutSettings();
     }
 
     void CheckActivity()
