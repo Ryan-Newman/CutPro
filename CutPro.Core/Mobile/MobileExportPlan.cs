@@ -14,7 +14,7 @@ public static class MobileExportPlan
 
     public sealed record Plan(IReadOnlyList<string> Arguments, string FilterGraph, string OutputPath);
 
-    public static Plan Build(MobileProject p, string outputPath, string? fontFile = null)
+    public static Plan Build(MobileProject p, string outputPath, string? fontFile = null, bool burnText = true)
     {
         if (p.Clips.Count == 0) throw new InvalidOperationException("Timeline is empty.");
         int w = p.OutWidth, h = p.OutHeight;
@@ -56,7 +56,7 @@ public static class MobileExportPlan
         string vlast = "vcat";
         int overlay = 0;
         string? font = fontFile != null && File.Exists(fontFile) ? fontFile.Replace("\\", "/").Replace(":", "\\:") : null;
-        foreach (var title in p.Titles)
+        foreach (var title in burnText ? p.Titles : Enumerable.Empty<MobileTitle>())
         {
             string text = EscapeDraw(title.Text);
             string y = title.Role == "caption" ? $"(h-text_h)*0.82" : $"(h-text_h)*0.18";
@@ -66,7 +66,7 @@ public static class MobileExportPlan
             vlast = $"vt{overlay}";
             overlay++;
         }
-        foreach (var cap in p.Captions)
+        foreach (var cap in burnText ? p.Captions : Enumerable.Empty<MobileCaption>())
         {
             string text = EscapeDraw(cap.Text);
             string fontPart = font != null ? $":fontfile='{font}'" : "";

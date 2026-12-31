@@ -94,7 +94,8 @@ public static class MobileFfmpeg
         if (tools.Ffmpeg == null) throw new InvalidOperationException("ffmpeg was not found on this device.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
         string? font = FindFont();
-        var plan = MobileExportPlan.Build(project, outputPath, font);
+        bool burnText = await HasFilterAsync(tools.Ffmpeg, "drawtext", ct);
+        var plan = MobileExportPlan.Build(project, outputPath, font, burnText);
         progress?.Report(0.05);
         await RunAsync(tools.Ffmpeg, plan.Arguments, ct);
         progress?.Report(1);
@@ -126,6 +127,22 @@ public static class MobileFfmpeg
             "/system/fonts/Roboto-Regular.ttf",
         };
         return candidates.FirstOrDefault(File.Exists);
+    }
+
+    public static async Task<bool> HasFilterAsync(string ffmpeg, string name, CancellationToken ct = default)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(ffmpeg) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            psi.ArgumentList.Add("-hide_banner");
+            psi.ArgumentList.Add("-filters");
+            using var p = Process.Start(psi);
+            if (p == null) return false;
+            string output = await p.StandardOutput.ReadToEndAsync(ct) + await p.StandardError.ReadToEndAsync(ct);
+            await p.WaitForExitAsync(ct);
+            return output.Contains(" " + name + " ", StringComparison.Ordinal) || output.Contains(name, StringComparison.Ordinal);
+        }
+        catch { return false; }
     }
 
     static async Task RunAsync(string exe, IEnumerable<string> args, CancellationToken ct)
