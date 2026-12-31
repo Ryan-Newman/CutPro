@@ -355,7 +355,8 @@ sealed class ThumbnailWindow : Window
     {
         this.main = main; this.ed = ed;
         status.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-        Title = "Thumbnail Studio"; Width = 1240; Height = 780; MinWidth = 980; MinHeight = 600;
+        Title = "Thumbnail Studio"; Width = 1240; Height = 780; MinWidth = 720; MinHeight = 480;
+        WindowFit.Attach(this);
         ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; UseLayoutRounding = true;
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 44, GlassFrameThickness = new Thickness(-1),

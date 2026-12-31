@@ -76,7 +76,8 @@ public static class Materials
             }
             catch { }
         }
-        bmp.Freeze();
+        bmp ??= Make("forest");
+        if (bmp.CanFreeze) bmp.Freeze();
         lock (gate) cache[name] = bmp;
         return bmp;
     }

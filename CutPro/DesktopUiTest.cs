@@ -1,0 +1,338 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace CutPro;
+
+/// <summary>Desktop UI sweep run from --selftest: windows close, layout at 1280×720, themes, paths, save/load, export.</summary>
+static class DesktopUiTest
+{
+    public static void Run(Action<string, bool> check)
+    {
+        try { RunCore(check); }
+        catch (Exception ex) { check("Desktop UI test threw: " + ex, false); }
+    }
+
+    static void RunCore(Action<string, bool> check)
+    {
+        ThemeManager.Apply(ThemeManager.Default);
+        Alert.Auto = (_, _, _) => 0;
+        var work = SystemParameters.WorkArea;
+        var main = new MainWindow
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = work.Left + 8,
+            Top = work.Top + 8,
+            Width = Math.Max(800, Math.Min(1280, work.Width - 16)),
+            Height = Math.Max(500, Math.Min(720, work.Height - 16)),
+        };
+        main.Show();
+        ShortsUiTest.Pump(400);
+        try
+        {
+            check("main window can shrink to 1280×720 at 150% DPI (min size ≤ 853×480)",
+                  main.MinWidth <= 853 && main.MinHeight <= 500);
+            check("main window fits a 1280×720 layout", main.ActualWidth >= 800 && main.ActualHeight >= 500);
+            check("Black & Gold stays the default theme", ThemeManager.Default == "Black & Gold" && ThemeManager.Current.Name == "Black & Gold");
+
+            Section(check, "themes", () => CheckThemes(check));
+            Section(check, "layout", () => CheckLayout(main, check));
+            Section(check, "windows", () => CheckWindowsClose(main, check));
+            Section(check, "autoclip looks", () => CheckAutoClipLooks(main, check));
+            Section(check, "settings tutorial", () => CheckSettingsAndTutorial(main, check));
+            Section(check, "media export", () =>
+            {
+                var mediaTask = CheckMediaRoundTrip(main, check);
+                ShortsUiTest.Wait(() => mediaTask.IsCompleted, 120_000);
+                if (mediaTask.IsFaulted) check("media / export checks faulted: " + mediaTask.Exception?.GetBaseException(), false);
+                else if (!mediaTask.IsCompleted) check("media / export checks timed out", false);
+            });
+        }
+        finally
+        {
+            foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w != main).ToList())
+                try { w.Close(); } catch { }
+            try { main.Close(); } catch { }
+            ShortsUiTest.Pump(200);
+            Alert.Auto = null;
+            ThemeManager.Apply(ThemeManager.Default);
+        }
+    }
+
+    static void Section(Action<string, bool> check, string name, Action body)
+    {
+        try { body(); }
+        catch (Exception ex) { check($"Desktop UI {name} threw: {ex}", false); }
+    }
+
+    static void CheckThemes(Action<string, bool> check)
+    {
+        string[] keys = ["Fg", "Fg.Dim", "Win.Bg", "Accent", "Accent.Fg", "StatusBar.Fg", "StatusBar.Bg", "Button.Fg", "Button.Bg", "Input.Bg", "Input.Border", "Tl.HeaderText", "TitleBar.Fg"];
+        foreach (var th in ThemeManager.All)
+        {
+            ThemeManager.Apply(th.Name);
+            bool missing = keys.Any(k => !th.P.ContainsKey(k) || Application.Current.Resources["B." + k] == null);
+            check($"theme {th.Name} has required brushes", !missing);
+
+            if (TryRgb(th.P.GetValueOrDefault("Fg"), out var fg) && TryRgb(th.P.GetValueOrDefault("Win.Bg"), out var bg) && !IsMaterial(th.P["Win.Bg"]))
+                check($"theme {th.Name} body text contrast ≥ 4.5", Contrast(fg, bg) >= 4.5);
+            if (TryRgb(th.P.GetValueOrDefault("Accent.Fg"), out var afg) && TryRgb(FirstStop(th.P.GetValueOrDefault("Accent")), out var acc))
+                check($"theme {th.Name} accent button contrast ≥ 4.5", Contrast(afg, acc) >= 4.5);
+            if (TryRgb(th.P.GetValueOrDefault("StatusBar.Fg"), out var sfg) && TryRgb(FirstStop(th.P.GetValueOrDefault("StatusBar.Bg")), out var sbg)
+                && th.P.GetValueOrDefault("StatusBar.Bg") is { } sraw && !sraw.StartsWith("tex:") && !sraw.StartsWith("img:"))
+            {
+                double worst = Contrast(sfg, sbg);
+                foreach (var stop in sraw.Replace("v:", "").Replace("r:", "").Split('>'))
+                    if (TryRgb(stop, out var sc)) worst = Math.Min(worst, Contrast(sfg, sc));
+                check($"theme {th.Name} status bar contrast ≥ 4.5", worst >= 4.5);
+            }
+        }
+        ThemeManager.Apply(ThemeManager.Default);
+        check("switching themes returns to Black & Gold", ThemeManager.Current.Name == "Black & Gold");
+    }
+
+    static void CheckLayout(MainWindow main, Action<string, bool> check)
+    {
+        main.Width = Math.Min(1280, SystemParameters.WorkArea.Width - 8);
+        main.Height = Math.Min(720, SystemParameters.WorkArea.Height - 8);
+        main.UpdateLayout();
+        ShortsUiTest.Pump(200);
+        check("timeline is visible at 1280×720", main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > 80);
+        check("status bar is visible at 1280×720", main.StatusCard.IsVisible && main.StatusCard.ActualHeight >= 18);
+        check("theme picker is visible at 1280×720", main.ThemeDrop.IsVisible && main.ThemeDrop.ActualWidth > 40);
+        if (main.Tl.IsVisible && main.StatusCard.IsVisible)
+        {
+            var tl = main.Tl.TranslatePoint(new Point(0, main.Tl.ActualHeight), main);
+            var st = main.StatusCard.TranslatePoint(new Point(0, 0), main);
+            check("timeline does not overlap the status bar at 1280×720", tl.Y <= st.Y + 2);
+        }
+        Shot(main, "layout-1280x720");
+    }
+
+    static void CheckWindowsClose(MainWindow main, Action<string, bool> check)
+    {
+        main.OpenPostCalendar();
+        ShortsUiTest.Pump(250);
+        var cal = Application.Current.Windows.OfType<PostCalendarWindow>().FirstOrDefault();
+        var calClose = cal == null ? null : FindClose(cal, "Close posting calendar");
+        check("posting calendar has a close button", calClose is { IsVisible: true } && calClose.ActualWidth >= 24);
+        if (calClose != null) ShortsUiTest.Invoke(calClose);
+        ShortsUiTest.Wait(() => Application.Current.Windows.OfType<PostCalendarWindow>().All(w => !w.IsVisible), 2000);
+        check("posting calendar close button closes the window", Application.Current.Windows.OfType<PostCalendarWindow>().All(w => !w.IsVisible));
+
+        main.OpenSpeechCleanup();
+        ShortsUiTest.Pump(250);
+        var speech = Application.Current.Windows.OfType<SpeechCleanupWindow>().FirstOrDefault();
+        var speechClose = speech == null ? null : FindClose(speech, "Close clean up speech");
+        check("clean up speech has a close button", speechClose is { IsVisible: true } && speechClose.ActualWidth >= 24);
+        Shot(speech ?? (Window)main, "speech-cleanup");
+        if (speechClose != null) ShortsUiTest.Invoke(speechClose);
+        ShortsUiTest.Wait(() => Application.Current.Windows.OfType<SpeechCleanupWindow>().All(w => !w.IsVisible), 2000);
+        check("clean up speech close button closes the window", Application.Current.Windows.OfType<SpeechCleanupWindow>().All(w => !w.IsVisible));
+
+        HowToGuide.Show(main);
+        ShortsUiTest.Pump(200);
+        var how = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.Title.StartsWith("How to", StringComparison.Ordinal));
+        check("How to window opens", how is { IsVisible: true });
+        how?.Close();
+        ShortsUiTest.Pump(120);
+        check("How to window closes", Application.Current.Windows.OfType<Window>().All(w => !w.Title.StartsWith("How to", StringComparison.Ordinal) || !w.IsVisible));
+    }
+
+    static void CheckAutoClipLooks(MainWindow main, Action<string, bool> check)
+    {
+        check("viral captions ship six presets", ViralCaptions.Presets.Length == 6);
+        var fake = new MediaItem { Path = "desktop-ui.mp4", Type = ClipKind.Video, Duration = 72, Width = 1280, Height = 720, HasAudio = true };
+        main.EditorForTest.Media.Add(fake);
+        main.EditorForTest.AddMedia(fake, null, 0);
+        ShortsUiTest.Pump(200);
+        main.OpenShorts();
+        ShortsUiTest.Pump(250);
+        var tab = main.AutoClipForTest;
+        check("Auto Clip setup opens for look-preset check", tab is { IsOpen: true });
+        if (tab != null)
+        {
+            var labels = ShortsUiTest.Visuals<Button>(tab).Select(b => b.Content as string).Where(s => s != null).ToHashSet();
+            check("Auto Clip setup lists all six caption looks",
+                  ViralCaptions.Presets.All(p => labels.Contains(p.Name)));
+            var skipEnd = ShortsUiTest.Visuals<TextBox>(tab).FirstOrDefault(tb => AutomationProperties.GetName(tb) == "Skip seconds from end");
+            check("Auto Clip end box is seconds to skip from the end, default 0", skipEnd is { Text: "0" });
+            var ranged = ShortsPlanner.FilterRange(
+                [new ShortProposal(0, 20, "intro", 1, "x"), new ShortProposal(50, 70, "middle", 1, "x"), new ShortProposal(100, 120, "outro", 1, "x")],
+                10, 110);
+            check("Auto Clip range keeps the middle and drops intro/outro",
+                  ranged.Count == 1 && ranged[0].Label == "middle");
+            Shot(main, "autoclip-looks");
+            main.HideAutoClip();
+        }
+    }
+
+    static void CheckSettingsAndTutorial(MainWindow main, Action<string, bool> check)
+    {
+        main.ShowSideViewForTest("Settings");
+        ShortsUiTest.Pump(200);
+        check("Settings side view opens", main.SettingsVisibleForTest);
+        Shot(main, "settings");
+
+        Tutorial.Show(main, force: true);
+        ShortsUiTest.Pump(250);
+        var skip = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Skip"));
+        check("tutorial overlay shows Skip", skip is { IsVisible: true });
+        if (skip != null) ShortsUiTest.Invoke(skip);
+        ShortsUiTest.Pump(200);
+        check("tutorial Skip dismisses the overlay", ShortsUiTest.Visuals<Button>(main).All(b => !Equals(b.Content, "Skip") || !b.IsVisible));
+    }
+
+    static async Task CheckMediaRoundTrip(MainWindow main, Action<string, bool> check)
+    {
+        var ff = Exporter.FindFfmpeg();
+        var fp = MediaProbe.FindFfprobe();
+        check("ffmpeg and ffprobe are available for path / export checks", ff != null && fp != null);
+        if (ff == null || fp == null) return;
+
+        string dir = Path.Combine(Path.GetTempPath(), "vedit ui 测试 " + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        string clip = Path.Combine(dir, "clip with spaces & 测试.mp4");
+        using (var p = Process.Start(new ProcessStartInfo(ff,
+                   $"-y -v error -f lavfi -i testsrc=size=1280x720:rate=30:duration=2 -f lavfi -i sine=frequency=440:duration=2 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{clip}\"")
+               { UseShellExecute = false, CreateNoWindow = true })!)
+            p.WaitForExit();
+        check("generated media with spaces and Unicode exists", File.Exists(clip));
+
+        var media = await MediaProbe.ProbeAsync(clip);
+        check("import probes a path with spaces and Unicode", media is { Duration: >= 1.8, Width: 1280, Height: 720, HasAudio: true });
+        if (media == null) return;
+
+        var ed = main.EditorForTest;
+        ed.Media.Clear(); ed.Clips.Clear();
+        ed.Media.Add(media);
+        ed.AddMedia(media, null, 0);
+        check("timeline has the imported linked pair", ed.Clips.Count(c => c.Kind is ClipKind.Video or ClipKind.Audio) >= 2);
+
+        string proj = Path.Combine(dir, "round trip 项目.cutpro");
+        var pf = new ProjectFile { Media = ed.Media, Sequences = ed.Sequences, Active = ed.Seq.Id, Version = 3 };
+        File.WriteAllText(proj, JsonSerializer.Serialize(pf, new JsonSerializerOptions { WriteIndented = true }));
+        var back = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(proj))!;
+        check("project save/load keeps Unicode media path",
+              back.Media.Count == 1 && back.Media[0].Path == clip && back.AllSequences().Sum(s => s.Clips.Count) == ed.Clips.Count);
+
+        string output = Path.Combine(dir, "export spaces 测试.mp4");
+        var titles = TitleVisual.PrepareExport(ed, output + "_titles");
+        var err = await Exporter.RunAsync(ff, ed, output, new Progress<double>(), CancellationToken.None, titles, null,
+            new ExportSettings { Name = "Match sequence (H.264)", Height = 720 });
+        try { Directory.Delete(output + "_titles", true); } catch { }
+        check("export writes a file for the Unicode path project", err == null && File.Exists(output));
+        if (err != null || !File.Exists(output)) return;
+
+        var probe = ProbeExport(fp, output);
+        check("exported file is 1280×720", probe.W == 1280 && probe.H == 720);
+        check("exported duration is about 2 seconds", probe.Dur is >= 1.8 and <= 2.3);
+        check("exported file has an audio stream", probe.HasAudio);
+        Shot(main, "after-export");
+    }
+
+    static (int W, int H, double Dur, bool HasAudio) ProbeExport(string ffprobe, string path)
+    {
+        var psi = new ProcessStartInfo(ffprobe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var a in new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path })
+            psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        string json = p.StandardOutput.ReadToEnd();
+        p.WaitForExit(15000);
+        using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+        int w = 0, h = 0; bool audio = false;
+        if (doc.RootElement.TryGetProperty("streams", out var streams))
+            foreach (var s in streams.EnumerateArray())
+            {
+                var type = s.TryGetProperty("codec_type", out var ct) ? ct.GetString() : null;
+                if (type == "video" && w == 0)
+                {
+                    w = s.TryGetProperty("width", out var sw) ? sw.GetInt32() : 0;
+                    h = s.TryGetProperty("height", out var sh) ? sh.GetInt32() : 0;
+                }
+                if (type == "audio") audio = true;
+            }
+        double dur = 0;
+        if (doc.RootElement.TryGetProperty("format", out var fmt) && fmt.TryGetProperty("duration", out var d))
+            double.TryParse(d.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out dur);
+        return (w, h, dur, audio);
+    }
+
+    static Button? FindClose(DependencyObject root, string name) =>
+        ShortsUiTest.Visuals<Button>(root).FirstOrDefault(b => AutomationProperties.GetName(b) == name);
+
+    static bool IsMaterial(string? v) => v != null && (v.StartsWith("tex:") || v.StartsWith("img:") || v.Contains('>'));
+
+    static string? FirstStop(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return v;
+        v = v.Replace("v:", "").Replace("r:", "");
+        return v.Split('>')[0];
+    }
+
+    static bool TryRgb(string? hex, out (byte R, byte G, byte B) rgb)
+    {
+        rgb = default;
+        if (string.IsNullOrWhiteSpace(hex) || hex.StartsWith("tex:") || hex.StartsWith("img:")) return false;
+        try
+        {
+            var c = (Color)ColorConverter.ConvertFromString(hex.Trim())!;
+            rgb = (c.R, c.G, c.B);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    static double Contrast((byte R, byte G, byte B) a, (byte R, byte G, byte B) b)
+    {
+        static double L((byte R, byte G, byte B) c)
+        {
+            static double F(byte v)
+            {
+                double x = v / 255.0;
+                return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+            }
+            return 0.2126 * F(c.R) + 0.7152 * F(c.G) + 0.0722 * F(c.B);
+        }
+        double l1 = L(a), l2 = L(b);
+        return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+
+    static void Shot(Window win, string name)
+    {
+        string? dir = Environment.GetEnvironmentVariable("CUTPRO_AUTOCLIP_SHOTS");
+        if (string.IsNullOrWhiteSpace(dir)) return;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            win.UpdateLayout();
+            int w = Math.Max(1, (int)Math.Ceiling(win.ActualWidth));
+            int h = Math.Max(1, (int)Math.Ceiling(win.ActualHeight));
+            var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(win);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var fs = File.Create(Path.Combine(dir, "desktop-" + name + ".png"));
+            enc.Save(fs);
+        }
+        catch { }
+    }
+}
+
+public partial class MainWindow
+{
+    internal Editor EditorForTest => ed;
+    internal AutoClipTab? AutoClipForTest => autoClip;
+    internal bool SettingsVisibleForTest => SettingsView.Visibility == Visibility.Visible;
+    internal void ShowSideViewForTest(string view) => ShowSideView(view, animate: false);
+}

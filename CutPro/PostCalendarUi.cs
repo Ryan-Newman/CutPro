@@ -31,14 +31,16 @@ sealed class PostCalendarWindow : Window
         Content = root;
         SourceInitialized += (_, _) => AlertWindow.Backdrop(this, root);
         KeyDown += (_, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
+        WindowFit.Attach(this);
 
         var dock = new DockPanel();
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var close = WindowFit.CloseButton(this, "Close posting calendar");
         var prev = Btn("‹", () => { month = month.AddMonths(-1); Draw(); });
         var next = Btn("›", () => { month = month.AddMonths(1); Draw(); });
-        DockPanel.SetDock(next, Dock.Right); DockPanel.SetDock(prev, Dock.Right);
+        DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(next, Dock.Right); DockPanel.SetDock(prev, Dock.Right);
         title.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg");
-        head.Children.Add(next); head.Children.Add(prev); head.Children.Add(title);
+        head.Children.Add(close); head.Children.Add(next); head.Children.Add(prev); head.Children.Add(title);
         DockPanel.SetDock(head, Dock.Top); dock.Children.Add(head);
 
         hint.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");

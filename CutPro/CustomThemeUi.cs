@@ -35,7 +35,8 @@ sealed class CustomThemeWindow : Window
     public CustomThemeWindow()
     {
         Title = "Customize Theme";
-        Width = 980; Height = 660; MinWidth = 740; MinHeight = 500;
+        Width = 980; Height = 660; MinWidth = 640; MinHeight = 420;
+        WindowFit.Attach(this);
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanResizeWithGrip;
         SetResourceReference(BackgroundProperty, "B.Popup.Bg");
         SetResourceReference(ForegroundProperty, "B.Fg");

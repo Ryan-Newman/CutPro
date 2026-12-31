@@ -767,6 +767,7 @@ public static class SelfTest
             var scored = ShortsPlanner.AttachScores(new() { new ShortProposal(0, 20, "Hook", 2.5, "speech") }, null, 20);
             Check("Shorts UI score fields fill even without a transcript", scored[0].Viral is >= 0 and <= 99);
             ShortsUiTest.Run((name, ok) => Check(name, ok));
+            DesktopUiTest.Run((name, ok) => Check(name, ok));
         }
 
         ViralCaptions.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
