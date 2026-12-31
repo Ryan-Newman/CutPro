@@ -319,7 +319,7 @@ public partial class MainWindow
             {
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0, 2, 0, 0),
                 BorderBrush = Brush(on ? p.Gold : p.Chrome), Cursor = Cursors.Hand,
-                Padding = new Thickness(12, 4, 12, 4), MinHeight = 32, MinWidth = 48,
+                Padding = new Thickness(12, 4, 12, 4), MinHeight = 32, MinWidth = LayoutCompact ? 36 : 72,
                 Foreground = Brush(on ? p.GoldText : p.Text2),
                 Content = LayoutCompact ? label[..1] : label,
                 FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
@@ -408,7 +408,9 @@ public partial class MainWindow
             PanelRow.MinHeight = LayoutCompact ? 100 : 160;
             PanelRow.Height = new GridLength(LayoutCompact ? 150 : 236);
         }
+        UpdateLayout();
         FitColumns();
+        FitTransport();
     }
 
     void RestoreEditorChrome(bool keepTimeline)
@@ -440,6 +442,9 @@ public partial class MainWindow
         Set("Accent", p.Gold); Set("Accent.Fg", p.OnGold); Set("Accent2", p.GoldText);
         Set("TitleBar.Bg", p.Chrome); Set("TitleBar.Fg", p.Text);
         Set("Divider", p.Border); Set("Input.Bg", p.Raised); Set("Input.Border", p.Border);
+        Set("Surf.Win", p.Bg); Set("Surf.Title", p.Chrome); Set("Surf.Side", p.Surface);
+        Set("Surf.Editor", p.Bg); Set("Surf.Panel", p.Surface); Set("Surf.Insp", p.Surface);
+        Set("Button.Bg", p.Raised); Set("Button.Fg", p.Text); Set("Button.Border", p.Border);
         ApplyLayoutChrome();
     }
 
