@@ -341,6 +341,7 @@ public class Sequence
     /// <summary>Keeps the per-row lists as long as the track count (older or hand-edited files; a count within 1 … the maximum).</summary>
     public Sequence Fix()
     {
+        Clips ??= new();
         VideoTracks = Math.Clamp(VideoTracks, 1, Tracks.MaxVideo); AudioTracks = Math.Clamp(AudioTracks, 1, Tracks.MaxAudio);
         int n = TrackCount;
         if (TrackOff is not { } off || off.Length != n) TrackOff = Enumerable.Range(0, n).Select(i => TrackOff != null && i < TrackOff.Length && TrackOff[i]).ToArray();
@@ -385,9 +386,21 @@ public class ProjectFile
     /// <summary>The Project panel's bins (folder paths; media name theirs in <see cref="MediaItem.Bin"/> — kept here so empty bins survive).</summary>
     public List<string>? Bins { get; set; }
 
+    /// <summary>Fills lists a hand-edited or truncated file left null, so opening it cannot leave the editor half loaded.</summary>
+    public ProjectFile Normalize()
+    {
+        Media ??= new();
+        Clips ??= new();
+        MaskTracks ??= new();
+        Publish ??= new();
+        Theme ??= "Modern";
+        return this;
+    }
+
     /// <summary>The project's sequences (a version 1 file becomes one sequence).</summary>
     public List<Sequence> AllSequences()
     {
+        Normalize();
         if (Sequences is { Count: > 0 }) { foreach (var s in Sequences) s.Fix(); return Sequences; }
         return new List<Sequence> { new Sequence { Name = "Sequence 01", Clips = Clips, SeqW = SeqW, SeqH = SeqH, SeqFps = SeqFps, Reframe = Reframe,
                                                    Mix = Mix ?? new MixState(), TrackOff = TrackOff ?? new bool[Tracks.DefaultVideo + Tracks.DefaultAudio] }.Fix() };

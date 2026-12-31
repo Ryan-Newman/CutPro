@@ -454,7 +454,9 @@ public partial class MainWindow : Window
     {
         try
         {
-            var pf = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(file))!;
+            var pf = JsonSerializer.Deserialize<ProjectFile>(File.ReadAllText(file))
+                     ?? throw new InvalidDataException("The project file is empty.");
+            pf.Normalize();
             Pause();
             ed.Publish = pf.Publish ?? new();
             ed.Media = pf.Media; ed.Bins = pf.Bins ?? new(); binPath = ""; ed.MaskTracks = pf.MaskTracks ?? new(); ed.ThemeName = Themes.Get(pf.Theme).Name; suppressTheme = true; ThemeCombo.SelectedItem = ed.ThemeName; suppressTheme = false;
