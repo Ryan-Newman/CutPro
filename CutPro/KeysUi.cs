@@ -206,8 +206,8 @@ public partial class MainWindow
         Loc.Use(S.Language);
         ApplyUiScale();
         System.Windows.Automation.AutomationProperties.SetName(Pv, "Program monitor");
-        Loaded += (_, _) => { Loc.Apply(this); FitTitleBar(); };
-        SizeChanged += (_, _) => FitTitleBar();
+        Loaded += (_, _) => { Loc.Apply(this); FitTitleBar(); FitColumns(); };
+        SizeChanged += (_, _) => { FitTitleBar(); FitColumns(); };
     }
     void SetLanguage(string code)
     {

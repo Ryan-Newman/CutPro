@@ -35,7 +35,7 @@ static class DesktopUiTest
         try
         {
             check("main window can shrink to 1280×720 at 150% DPI (min size ≤ 853×480)",
-                  main.MinWidth <= 853 && main.MinHeight <= 500);
+                  main.MinWidth <= 853 && main.MinHeight <= 480);
             check("main window fits a 1280×720 layout", main.ActualWidth >= 800 && main.ActualHeight >= 500);
             check("Black & Gold stays the default theme", ThemeManager.Default == "Black & Gold" && ThemeManager.Current.Name == "Black & Gold");
 
@@ -44,6 +44,15 @@ static class DesktopUiTest
             Section(check, "windows", () => CheckWindowsClose(main, check));
             Section(check, "autoclip looks", () => CheckAutoClipLooks(main, check));
             Section(check, "settings tutorial", () => CheckSettingsAndTutorial(main, check));
+            Section(check, "updater", () =>
+            {
+                var fetch = UpdateCheck.FetchAsync();
+                ShortsUiTest.Wait(() => fetch.IsCompleted, 15_000);
+                var rel = fetch.IsCompletedSuccessfully ? fetch.Result : null;
+                check("updater reads the live release.json", rel != null && UpdateCheck.ProductMatches(rel) && UpdateCheck.TryParseVersion(rel.Version, out _));
+                check("published installer URL is https", rel?.Installer is null || UpdateCheck.IsHttpsUrl(rel.Installer));
+                check("published installer hash is present", rel?.Sha256 is { Length: 64 } && AppUpdate.Sha256LooksValid(rel.Sha256));
+            });
             Section(check, "media export", () =>
             {
                 var mediaTask = CheckMediaRoundTrip(main, check);
@@ -100,6 +109,7 @@ static class DesktopUiTest
         main.Width = Math.Min(1280, SystemParameters.WorkArea.Width - 8);
         main.Height = Math.Min(720, SystemParameters.WorkArea.Height - 8);
         main.UpdateLayout();
+        main.FitLayoutForTest();
         ShortsUiTest.Pump(200);
         check("timeline is visible at 1280×720", main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > 80);
         check("status bar is visible at 1280×720", main.StatusCard.IsVisible && main.StatusCard.ActualHeight >= 18);
@@ -110,7 +120,56 @@ static class DesktopUiTest
             var st = main.StatusCard.TranslatePoint(new Point(0, 0), main);
             check("timeline does not overlap the status bar at 1280×720", tl.Y <= st.Y + 2);
         }
+        CheckNoOverlap(main, check, "1280×720");
         Shot(main, "layout-1280x720");
+
+        // 1280×720 at 150% DPI is a logical work area of about 853×480.
+        main.Width = Math.Min(853, SystemParameters.WorkArea.Width - 8);
+        main.Height = Math.Min(480, SystemParameters.WorkArea.Height - 8);
+        main.UpdateLayout();
+        main.FitLayoutForTest();
+        ShortsUiTest.Pump(200);
+        check("timeline stays visible at 853×480", main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40);
+        CheckNoOverlap(main, check, "853×480");
+        Shot(main, "layout-853x480");
+
+        main.Width = Math.Min(1280, SystemParameters.WorkArea.Width - 8);
+        main.Height = Math.Min(720, SystemParameters.WorkArea.Height - 8);
+        main.UpdateLayout();
+        ShortsUiTest.Pump(120);
+    }
+
+    static void CheckNoOverlap(MainWindow main, Action<string, bool> check, string size)
+    {
+        check($"timeline tabs do not overlap the timeline tools at {size}", !Overlaps(main.PanelTabs, main.TlBar, main));
+        if (main.TlBar.IsVisible)
+        {
+            var toolsRight = main.TlBar.TranslatePoint(new Point(main.TlBar.ActualWidth, 0), main);
+            var toolsLeft = main.TlBar.TranslatePoint(new Point(0, 0), main);
+            check($"timeline tools stay inside the window at {size}", toolsLeft.X >= -1 && toolsRight.X <= main.ActualWidth + 1);
+        }
+        check($"Program tab does not overlap the monitor tools at {size}", !Overlaps(main.ProgramTab, main.EditorTools, main));
+        check($"timecode does not overlap the play controls at {size}", !main.TimeText.IsVisible || !Overlaps(main.TimeText, main.TransportPlay, main));
+        if (main.TlBar.IsVisible)
+        {
+            var panelLeft = main.PanelCard.TranslatePoint(new Point(0, 0), main);
+            var toolsLeft = main.TlBar.TranslatePoint(new Point(0, 0), main);
+            check($"timeline tools are not clipped on the left at {size}", toolsLeft.X >= panelLeft.X - 1);
+        }
+        if (main.InspCard.IsVisible && main.Inspector.IsVisible)
+        {
+            var right = main.Inspector.TranslatePoint(new Point(main.Inspector.ActualWidth, 0), main);
+            check($"effect controls stay inside the window at {size}", right.X <= main.ActualWidth + 1);
+        }
+    }
+
+    static bool Overlaps(FrameworkElement a, FrameworkElement b, UIElement root)
+    {
+        if (!a.IsVisible || !b.IsVisible || a.ActualWidth < 1 || b.ActualWidth < 1) return false;
+        var ra = new Rect(a.TranslatePoint(new Point(0, 0), root), new Size(a.ActualWidth, a.ActualHeight));
+        var rb = new Rect(b.TranslatePoint(new Point(0, 0), root), new Size(b.ActualWidth, b.ActualHeight));
+        ra.Intersect(rb);
+        return !ra.IsEmpty && ra.Width > 2 && ra.Height > 2;
     }
 
     static void CheckWindowsClose(MainWindow main, Action<string, bool> check)
@@ -202,6 +261,8 @@ static class DesktopUiTest
                { UseShellExecute = false, CreateNoWindow = true })!)
             p.WaitForExit();
         check("generated media with spaces and Unicode exists", File.Exists(clip));
+        var missing = await MediaProbe.ProbeAsync(Path.Combine(dir, "missing 测试.mp4"));
+        check("probing a missing Unicode path fails without throwing", missing == null);
 
         var media = await MediaProbe.ProbeAsync(clip);
         check("import probes a path with spaces and Unicode", media is { Duration: >= 1.8, Width: 1280, Height: 720, HasAudio: true });
@@ -335,4 +396,5 @@ public partial class MainWindow
     internal AutoClipTab? AutoClipForTest => autoClip;
     internal bool SettingsVisibleForTest => SettingsView.Visibility == Visibility.Visible;
     internal void ShowSideViewForTest(string view) => ShowSideView(view, animate: false);
+    internal void FitLayoutForTest() { FitColumns(); UpdateLayout(); FitColumns(); }
 }
