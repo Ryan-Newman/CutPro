@@ -458,6 +458,7 @@ public partial class MainWindow
         if (scenesBar != null) scenesBar.Visibility = Visibility.Collapsed;
         if (EditorTools != null) EditorTools.Visibility = Visibility.Visible;
         if (TlBar != null) TlBar.Visibility = Visibility.Visible;
+        HideScriptChrome();
         if (sideBeforeLayout) SetSideBar(true, animate: false);
         if (inspBeforeLayout) SetInspector(true, animate: false);
     }
@@ -778,8 +779,17 @@ public partial class MainWindow
             col.Children.Add(Pane(p, bar));
             if (!LayoutCompact)
             {
-                col.Children.Add(LayoutBtn(p, "Open export queue", false, () => ShowSideView("Queue")));
-                col.Children.Add(LayoutBtn(p, "Posting calendar", false, OpenPostCalendar));
+                var queue = new StackPanel { Margin = new Thickness(10) };
+                queue.Children.Add(TitleText(p, "Exporting", 13, display: false));
+                foreach (var (name, pct, state) in new[] { ("When the storm doesn't stop · 9:16", 100, "Done"), ("Peace isn't the absence of wind · 9:16", 64, "64% · about 1 min left"), ("Grace in the Storm · full 16:9", 0, "Waiting") })
+                {
+                    queue.Children.Add(new TextBlock { Text = name, Foreground = Brush(p.Text), FontSize = 12 });
+                    queue.Children.Add(new Border { Height = 4, Background = Brush(p.Border), CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 4, 0, 2), Child = new Border { Width = Math.Max(8, pct * 4), Height = 4, Background = Brush(pct == 100 ? p.Success : p.Gold), HorizontalAlignment = HorizontalAlignment.Left } });
+                    queue.Children.Add(new TextBlock { Text = state, Foreground = Brush(p.Text2), FontSize = 11, Margin = new Thickness(0, 0, 0, 8) });
+                }
+                queue.Children.Add(LayoutBtn(p, "Open export queue", false, () => ShowSideView("Queue")));
+                queue.Children.Add(LayoutBtn(p, "Posting calendar", false, OpenPostCalendar));
+                col.Children.Add(Pane(p, queue));
             }
             col.Children.Add(FeatureLinks(p));
             return Scroll(p, col);
