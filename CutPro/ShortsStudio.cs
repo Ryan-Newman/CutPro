@@ -93,12 +93,11 @@ public static class ShortsPlanner
         }
     }
 
-  /// <summary>Loudest stretches of the timeline mix.</summary>
-    public static void FromEnergy(Editor ed, List<ShortProposal> list, double duration, double maxDur)
+    /// <summary>Loudest stretches of the timeline mix. Pass <paramref name="loud"/> when the mix was already measured off the UI thread.</summary>
+    public static void FromEnergy(Editor ed, List<ShortProposal> list, double duration, double maxDur, IReadOnlyList<HookMoment>? loud = null)
     {
-        var srcs = Mixer.Sources(ed, Transitions.Compute(ed), new()).ToArray();
-        var master = Mixer.MasterOf(ed);
-        foreach (var h in Hooks.FromLoudness(srcs, master, duration))
+        loud ??= Hooks.FromLoudness(Mixer.Sources(ed, Transitions.Compute(ed), new()).ToArray(), Mixer.MasterOf(ed), duration);
+        foreach (var h in loud)
             Add(list, h.Start - 6, h.End + 18, "Loud moment", 1.6 + h.Score * 0.08, h.Why, duration, maxDur);
     }
 
@@ -146,20 +145,40 @@ public static class ShortsPlanner
         return picked.OrderBy(p => p.Start).ToList();
     }
 
-    public static List<ShortProposal> Plan(Editor ed, ContentInfo? info, IReadOnlyList<(Clip clip, List<double> srcTimes)>? scenes, double maxDur = DefaultMaxDur)
+    public static List<ShortProposal> Plan(Editor ed, ContentInfo? info, IReadOnlyList<(Clip clip, List<double> srcTimes)>? scenes, double maxDur = DefaultMaxDur,
+                                          IReadOnlyList<HookMoment>? loud = null, string? prompt = null)
     {
         double duration = ed.End;
         if (duration < MinDur) return new();
         var list = new List<ShortProposal>();
         FromMarkers(ed, list, duration, maxDur);
         FromSpeech(ed, info, list, duration, maxDur);
-        FromEnergy(ed, list, duration, maxDur);
+        FromEnergy(ed, list, duration, maxDur, loud);
         if (scenes != null && scenes.Count > 0)
         {
             var ff = Exporter.FindFfmpeg();
             if (ff != null) FromSceneCuts(ed, ff, scenes, list, duration, maxDur);
         }
+        BoostPrompt(list, prompt, info);
         return AttachScores(PickBest(list), info, ed.End);
+    }
+
+    /// <summary>OpusClip-style prompt: lift spans whose label or nearby speech matches the request.</summary>
+    public static void BoostPrompt(List<ShortProposal> list, string? prompt, ContentInfo? info)
+    {
+        if (string.IsNullOrWhiteSpace(prompt) || list.Count == 0) return;
+        var keys = prompt.Split([' ', ',', '.', ';', ':', '!', '?'], StringSplitOptions.RemoveEmptyEntries)
+                         .Select(w => w.Trim().ToLowerInvariant()).Where(w => w.Length > 2).Distinct().ToArray();
+        if (keys.Length == 0) return;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var p = list[i];
+            string text = (p.Label + " " + p.Why).ToLowerInvariant();
+            if (info != null)
+                text += " " + string.Join(" ", info.Transcript.Where(s => s.End > p.Start && s.Start < p.End).Select(s => s.Text)).ToLowerInvariant();
+            int hits = keys.Count(k => text.Contains(k, StringComparison.Ordinal));
+            if (hits > 0) list[i] = p with { Score = p.Score + 0.45 * hits, Why = p.Why + " · matches your prompt" };
+        }
     }
 
     /// <summary>Words from the Whisper transcript (even split inside each segment when word times are missing).</summary>
@@ -218,6 +237,7 @@ sealed class ShortsWindow : Window
     readonly TextBlock status = new() { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
     readonly Slider maxLen = new() { Minimum = 30, Maximum = 180, Value = ShortsPlanner.DefaultMaxDur, TickFrequency = 15, IsSnapToTickEnabled = true };
     readonly TextBlock maxLenSecs = new() { FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
+    readonly TextBox promptBox = new() { Margin = new Thickness(0, 4, 0, 0) };
     readonly CheckBox autoEdit = new() { Content = "Auto-edit each new Short (Medium)", Margin = new Thickness(0, 8, 0, 0) };
     readonly CheckBox llmOn = new() { Content = "Use a language model (opt-in)", Margin = new Thickness(0, 8, 0, 0) };
     readonly ComboBox llmMode = new() { Margin = new Thickness(0, 4, 0, 0) };
@@ -225,15 +245,31 @@ sealed class ShortsWindow : Window
     readonly TextBox llmModel = new() { Margin = new Thickness(0, 4, 0, 0) };
     readonly PasswordBox llmKey = new() { Margin = new Thickness(0, 4, 0, 0) };
     readonly StackPanel llmBox = new() { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
+    readonly Button closeBtn;
+    readonly Button cancelBtn;
     List<ShortProposal> proposals = new();
     readonly HashSet<ShortProposal> chosen = new();
     CancellationTokenSource? analyzeCts;
+    Task? analyzeTask;
+    bool busy;
+
+    internal Button CloseButton => closeBtn;
+    internal Button CancelButton => cancelBtn;
+    internal TextBlock StatusText => status;
+    internal TextBox PromptBox => promptBox;
+    internal CheckBox AutoEditBox => autoEdit;
+    internal CheckBox LlmToggle => llmOn;
+    internal StackPanel LlmFields => llmBox;
+    internal IReadOnlyList<ShortProposal> Proposals => proposals;
+    internal int ChosenCount => chosen.Count;
+    internal bool Busy => busy;
+    internal Task? AnalyzeTask => analyzeTask;
 
     public ShortsWindow(MainWindow main, Editor ed)
     {
         this.main = main; this.ed = ed;
         status.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-        Title = "Auto-create Shorts"; Width = 880; Height = 620; MinWidth = 720; MinHeight = 480;
+        Title = "Auto-create Shorts"; Width = 900; Height = 680; MinWidth = 720; MinHeight = 480;
         ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; UseLayoutRounding = true;
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 44, GlassFrameThickness = new Thickness(-1),
@@ -243,41 +279,41 @@ sealed class ShortsWindow : Window
         root.SetResourceReference(Border.BorderBrushProperty, "B.Glass.Edge");
         Content = root;
         SourceInitialized += (_, _) => AlertWindow.Backdrop(this, root);
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) { RequestClose(); e.Handled = true; } };
         Closing += (_, _) => analyzeCts?.Cancel();
 
-        var grid = new Grid { Margin = new Thickness(16, 0, 16, 16) };
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 16), ClipToBounds = true };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition());
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var head = new DockPanel();
-        var close = new Button { Content = "", FontSize = 10, Style = (Style)main.FindResource("Icon"), Width = 36, Height = 30, VerticalAlignment = VerticalAlignment.Center };
-        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(close, true);
-        void DoClose() { analyzeCts?.Cancel(); Hide(); Close(); }
-        close.Click += (_, _) => DoClose();
-        close.PreviewMouseLeftButtonUp += (_, e) => { e.Handled = true; DoClose(); };
-        DockPanel.SetDock(close, Dock.Right);
-        head.Children.Add(close);
+        closeBtn = new Button { Content = "", FontSize = 10, Style = (Style)main.FindResource("Icon"), Width = 36, Height = 30, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Close" };
+        System.Windows.Automation.AutomationProperties.SetName(closeBtn, "Close");
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(closeBtn, true);
+        closeBtn.Click += (_, _) => RequestClose();
+        DockPanel.SetDock(closeBtn, Dock.Right);
+        head.Children.Add(closeBtn);
         head.Children.Add(Th(new TextBlock { Text = "Auto-create Shorts", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.Fg"));
-        Grid.SetRow(head, 0); grid.Children.Add(head);
+        Grid.SetRow(head, 0); Panel.SetZIndex(head, 1); grid.Children.Add(head);
 
+        var body = new DockPanel();
         var intro = new TextBlock
         {
             Text = "Finds vertical Short candidates from markers, speech or on-screen text, loud audio, and shot changes on V1 (ffmpeg scene score). "
-                 + "Each proposal gets a 0–99 score with Hook, Flow and Value reasons. An optional language model (off by default) can propose extra spans from the transcript. "
+                 + "Each proposal gets a 0–99 score with Hook, Flow and Value reasons. Type a prompt to prefer certain moments, the way OpusClip does. "
+                 + "An optional language model (off by default) can propose extra spans from the transcript. "
                  + "Each Short is a new 1080×1920 sequence (Fill layout).",
             TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 8)
         };
         intro.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-        Grid.SetRow(intro, 1); grid.Children.Add(intro);
-
-        listPanel.Margin = new Thickness(0, 4, 0, 0);
-        Grid.SetRow(listPanel, 2); grid.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = listPanel });
+        DockPanel.SetDock(intro, Dock.Top); body.Children.Add(intro);
 
         var foot = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        foot.Children.Add(Th(new TextBlock { Text = "Max length per Short", FontWeight = FontWeights.SemiBold }, "B.Fg"));
+        foot.Children.Add(Th(new TextBlock { Text = "Find clips about (optional)", FontWeight = FontWeights.SemiBold }, "B.Fg"));
+        promptBox.ToolTip = "Example: the best aha moments, money, a failure story";
+        foot.Children.Add(promptBox);
+        foot.Children.Add(Th(new TextBlock { Text = "Max length per Short", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) }, "B.Fg"));
         foot.Children.Add(maxLen);
         maxLenSecs.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
         UpdateMaxLenLabel();
@@ -305,29 +341,45 @@ sealed class ShortsWindow : Window
         llmBox.Visibility = llmOn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         foot.Children.Add(llmOn);
         foot.Children.Add(llmBox);
-        var analyze = Btn("Analyze again", () => _ = AnalyzeAsync());
-        var create = new Button { Content = "Create selected Shorts", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var footScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 260, Content = foot };
+        DockPanel.SetDock(footScroll, Dock.Bottom); body.Children.Add(footScroll);
+
+        listPanel.Margin = new Thickness(0, 4, 0, 0);
+        body.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = listPanel });
+        Grid.SetRow(body, 1); grid.Children.Add(body);
+
+        var actions = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var analyze = Btn("Analyze again", () => analyzeTask = AnalyzeAsync());
+        var create = new Button { Content = "Create selected Shorts", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         create.SetResourceReference(StyleProperty, "Primary");
         create.Click += (_, _) => Create();
         var exportAll = Btn("Export all Shorts", () => main.ExportAllShorts());
         exportAll.ToolTip = "Add every Short sequence to the render queue (YouTube Shorts preset)";
         var calendar = Btn("Posting calendar…", () => main.OpenPostCalendar());
         calendar.ToolTip = "Schedule YouTube and Facebook posts from the upload queue";
-        var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        cancelBtn = Btn("Cancel", RequestClose);
+        var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         row.Children.Add(analyze);
         row.Children.Add(Btn("Select all", () => { foreach (var p in proposals) chosen.Add(p); RenderList(); }));
         row.Children.Add(Btn("Select none", () => { chosen.Clear(); RenderList(); }));
-        foot.Children.Add(row);
-        foot.Children.Add(create);
+        row.Children.Add(cancelBtn);
+        actions.Children.Add(row);
+        actions.Children.Add(create);
         var exportRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         exportRow.Children.Add(exportAll);
         exportRow.Children.Add(calendar);
-        foot.Children.Add(exportRow);
-        foot.Children.Add(status);
-        Grid.SetRow(foot, 3); grid.Children.Add(foot);
+        actions.Children.Add(exportRow);
+        actions.Children.Add(status);
+        Grid.SetRow(actions, 2); grid.Children.Add(actions);
         root.Child = grid;
 
-        Loaded += async (_, _) => await AnalyzeAsync();
+        Loaded += (_, _) => analyzeTask = AnalyzeAsync();
+    }
+
+    internal void RequestClose()
+    {
+        analyzeCts?.Cancel();
+        if (IsVisible) Close();
     }
 
     static T Th<T>(T e, string key) where T : FrameworkElement { e.SetResourceReference(TextBlock.ForegroundProperty, key); return e; }
@@ -353,6 +405,7 @@ sealed class ShortsWindow : Window
             cb.Click += (_, _) => { if (cb.IsChecked == true) chosen.Add(p); else chosen.Remove(p); };
             DockPanel.SetDock(cb, Dock.Left); dp.Children.Add(cb);
             var play = new Button { Content = "", FontSize = 12, Style = (Style)main.FindResource("Icon"), Width = 28, ToolTip = "Go to this range in the timeline" };
+            System.Windows.Automation.AutomationProperties.SetName(play, "Go to " + p.Label);
             play.Click += (_, _) => { ed.Seek(p.Start); ed.MarkIn = p.Start; ed.MarkOut = p.End; };
             DockPanel.SetDock(play, Dock.Right); dp.Children.Add(play);
             var col = new StackPanel();
@@ -380,14 +433,20 @@ sealed class ShortsWindow : Window
         analyzeCts?.Cancel();
         analyzeCts = new CancellationTokenSource();
         var ct = analyzeCts.Token;
+        busy = true;
         status.Text = "Analyzing…";
         proposals.Clear(); chosen.Clear(); RenderList();
+        var notes = new List<string>();
         try
         {
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             ContentInfo? info = main.LastAnalysis;
+            var ff = Exporter.FindFfmpeg();
+            if (ff == null) notes.Add("ffmpeg is missing — shot changes and loudness are skipped.");
+            if (!Whisper.Present) notes.Add("Whisper is not installed — speech hooks are skipped.");
             if (info == null || !info.HasSpeech)
             {
-                if (Whisper.Present)
+                if (Whisper.Present && ff != null)
                 {
                     status.Text = "Listening for speech (Whisper)…";
                     info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, new Progress<(double p, string what)>(x => status.Text = x.what), ct, models: true);
@@ -395,7 +454,6 @@ sealed class ShortsWindow : Window
                 }
                 else info = await Analyzer.AnalyzeAsync(ed, main.ProjectTitle, null, ct, models: false);
             }
-            var ff = Exporter.FindFfmpeg();
             List<(Clip, List<double>)>? scenes = null;
             if (ff != null)
             {
@@ -413,39 +471,53 @@ sealed class ShortsWindow : Window
                     }
                 }
             }
+            status.Text = "Finding loud moments…";
+            List<HookMoment> loud = new();
+            if (ff != null)
+            {
+                var srcs = Mixer.Sources(ed, Transitions.Compute(ed), new()).ToArray();
+                var master = Mixer.MasterOf(ed);
+                double duration = ed.End;
+                loud = await Task.Run(() => Hooks.FromLoudness(srcs, master, duration, ct), ct);
+            }
             double maxDur = maxLen.Value;
-            proposals = ShortsPlanner.Plan(ed, info, scenes, maxDur);
+            string prompt = promptBox.Text.Trim();
+            proposals = ShortsPlanner.Plan(ed, info, scenes, maxDur, loud, prompt);
             SaveLlmSettings();
             if (llmOn.IsChecked == true)
             {
                 var words = ShortsPlanner.WordsOf(info);
                 if (words.Count == 0)
-                    status.Text = "Language model skipped — transcribe speech first. Heuristic proposals kept.";
+                    notes.Add("Language model skipped — transcribe speech first. Heuristic proposals kept.");
                 else
                 {
                     status.Text = "Asking the language model for hook-to-payoff spans…";
                     try
                     {
                         var settings = CurrentLlm();
-                        string raw = await LlmClient.CompleteAsync(settings, ShortsScore.BuildPrompt(words, ed.End, maxDur), ct);
+                        string llmPrompt = ShortsScore.BuildPrompt(words, ed.End, maxDur);
+                        if (prompt.Length > 0) llmPrompt += "\nUser request: " + prompt;
+                        string raw = await LlmClient.CompleteAsync(settings, llmPrompt, ct);
                         var hints = ShortsScore.ParseLlmJson(raw);
                         proposals = ShortsPlanner.BlendLlm(proposals, hints, info, ed.End, maxDur);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        status.Text = "Language model failed — heuristic proposals kept. " + ex.Message;
+                        notes.Add("Language model failed — heuristic proposals kept. " + ex.Message);
                     }
                 }
             }
             chosen.Clear();
             foreach (var p in proposals) chosen.Add(p);
             RenderList();
-            status.Text = proposals.Count == 0
+            string done = proposals.Count == 0
                 ? "Nothing to propose — need at least 15 s of timeline and one strong signal."
                 : $"{proposals.Count} proposal{(proposals.Count == 1 ? "" : "s")}. Tick the ones to keep, then create sequences (review in the Project panel; open each to fine-tune pan with Auto reframe).";
+            status.Text = notes.Count == 0 ? done : done + " " + string.Join(" ", notes);
         }
-        catch (OperationCanceledException) { status.Text = "Analysis cancelled."; }
+        catch (OperationCanceledException) { if (IsLoaded) status.Text = "Analysis cancelled."; }
         catch (Exception ex) { status.Text = "Analysis failed: " + ex.Message; }
+        finally { busy = false; }
     }
 
     void Create()

@@ -62,14 +62,22 @@ public static class Hooks
 
     /// <summary>The loudest 3-second stretches of the mix (energy in speech often marks the moment). Snapshot the sources on the UI thread
     /// (<see cref="Mixer.Sources"/>), then run this on any thread.</summary>
-    public static List<HookMoment> FromLoudness(AudioOut.Src[] srcs, MasterMix master, double end)
+    public static List<HookMoment> FromLoudness(AudioOut.Src[] srcs, MasterMix master, double end, CancellationToken ct = default)
     {
-        foreach (var p in srcs.Select(s => s.Path).Distinct()) { var sw = System.Diagnostics.Stopwatch.StartNew(); while (!AudioCache.IsDone(p) && sw.ElapsedMilliseconds < 20000) Thread.Sleep(20); }
+        foreach (var p in srcs.Select(s => s.Path).Distinct())
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (!AudioCache.IsDone(p) && sw.ElapsedMilliseconds < 20000)
+            {
+                ct.ThrowIfCancellationRequested();
+                Thread.Sleep(20);
+            }
+        }
         var rms = new List<double>(); double acc = 0; int n = 0; const int Win = Mixer.Rate / 4;
         Mixer.Render(srcs, master, 0, end, (buf, k) =>
         {
             for (int i = 0; i < k; i++) { double v = (buf[i * 2] + buf[i * 2 + 1]) / 65536.0; acc += v * v; if (++n == Win) { rms.Add(Math.Sqrt(acc / n)); acc = 0; n = 0; } }
-        });
+        }, ct);
         var res = new List<HookMoment>();
         if (rms.Count < 16) return res;
         var used = new bool[rms.Count];
