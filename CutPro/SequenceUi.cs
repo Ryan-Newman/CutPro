@@ -165,7 +165,15 @@ public partial class MainWindow
     /// <summary>Timeline / keyframe toolbars share their row with the panel tabs: when narrow (side panels open, material-theme
     /// gaps), icon-only Select / Razor, a shorter zoom slider, then fewer easing buttons.</summary>
     void PanelCard_SizeChanged(object s, SizeChangedEventArgs e) => FitPanelTools();
+    bool fittingPanelTools;
     void FitPanelTools()
+    {
+        if (fittingPanelTools) return;
+        fittingPanelTools = true;
+        try { FitPanelToolsCore(); }
+        finally { fittingPanelTools = false; }
+    }
+    void FitPanelToolsCore()
     {
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
         double avail = PanelGrid.ActualWidth;                                  // (the bottom panel may be in its own window)

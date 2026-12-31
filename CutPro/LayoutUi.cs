@@ -26,7 +26,7 @@ public partial class MainWindow
     Border? layoutBar, layoutPage, layoutNav, layoutPicker;
     readonly DockPanel layoutTools = new() { LastChildFill = true };
     readonly ContentControl layoutPageBody = new();
-    bool layoutReady, layoutShotMode, sideBeforeLayout = true, inspBeforeLayout = true;
+    bool layoutReady, layoutShotMode, applyingChrome, sideBeforeLayout = true, inspBeforeLayout = true;
     double timelineBeforeLayout = 300;
 
     internal void InitLayout()
@@ -138,6 +138,14 @@ public partial class MainWindow
     }
 
     void ApplyLayoutChrome()
+    {
+        if (layoutBar == null || applyingChrome) return;
+        applyingChrome = true;
+        try { ApplyLayoutChromeCore(); }
+        finally { applyingChrome = false; }
+    }
+
+    void ApplyLayoutChromeCore()
     {
         if (layoutBar == null) return;
         shell.SetSize(ActualWidth, ActualHeight);
@@ -877,6 +885,8 @@ public partial class MainWindow
         UpdateLayout();
         ShotWindow(this, System.IO.Path.Combine(dir, "tutorial-layout-picker.png"));
         CloseLayoutPicker();
+        Close();
+        Application.Current?.Shutdown();
     }
 
     internal void LayoutShot(string path, DesktopLayoutKind kind, DesktopScreen screen, string theme)
