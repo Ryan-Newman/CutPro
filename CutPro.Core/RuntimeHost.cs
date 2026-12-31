@@ -4,6 +4,8 @@ namespace CutPro;
 public static class RuntimeHost
 {
     public static string OsLabel =>
+        OperatingSystem.IsAndroid() ? "Android" :
+        OperatingSystem.IsIOS() ? "iOS" :
         OperatingSystem.IsWindows() ? "Windows" :
         OperatingSystem.IsMacOS() ? "macOS" :
         OperatingSystem.IsLinux() ? "Linux" : "Other";
@@ -20,6 +22,6 @@ public static class RuntimeHost
         var tools = FfmpegLocator.Find();
         return $"{AppInfo.Name} {AppInfo.Version} · {OsLabel}/{Arch} · {Framework}"
             + $" · ffmpeg={(tools.Ffmpeg ?? "not found")}"
-            + $" · editor={(ShippingEditorAvailable ? "WPF CutPro.exe" : "scaffold only (Avalonia Desktop)")}";
+            + $" · editor={(ShippingEditorAvailable ? "WPF CutPro.exe" : OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? "V-Edit Mobile" : "scaffold only (Avalonia Desktop)")}";
     }
 }

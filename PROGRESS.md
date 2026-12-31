@@ -26,6 +26,9 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ## Status legend
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
+## Recent (2026-12-30)
+- ✅ Mobile MVP scaffold: `CutPro.Mobile` (.NET MAUI, Black & Gold) sharing `CutPro.Core/Mobile` timeline, 9:16 reframe, captions and export plan. Android Debug APK builds on Linux; iOS needs a Mac + Xcode. See `docs/mobile.md`. Shipping editor remains Windows WPF.
+
 ## Recent (2026-12-17)
 - ✅ macOS / Linux scaffolding (roadmap #14): `CutPro.Core` (`net9.0`) with Loudness, keyframe `Curve` stack, `AppPaths` / `FfmpegLocator`; Avalonia `CutPro.Desktop` shell; `CutPro.Core.Check` + CI matrix (ubuntu/macOS/windows). Shipping editor still Windows WPF. See `docs/cross-platform.md`.
 - ✅ Adjustment-layer polish (#9): motion / transforms as spatial window, object-mask gates (preview OpacityMask overlay, export maskedmerge), look effects + node comp via `Looks.ColourGraph` in `Adjust.Graph` (export); inspector Motion / Looks / Masks / Node Comp on adj layers; `--adjusttest` cases; chroma keys on adj still out

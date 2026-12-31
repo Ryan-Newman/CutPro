@@ -10,6 +10,7 @@
 | `CutPro.Core.Check` | headless self-test | Windows, macOS, Linux |
 | `CutPro.Desktop` | Avalonia 11 scaffold | Windows, macOS, Linux (UI shell only) |
 | `CutPro` | `net9.0-windows` + WPF | Windows (shipping editor) |
+| `CutPro.Mobile` | .NET MAUI `net9.0-android` / `net9.0-ios` | Android (Linux/macOS/Windows SDK); iOS (Mac + Xcode). See [`mobile.md`](mobile.md). |
 
 ### Extracted into Core (shared with WPF)
 
