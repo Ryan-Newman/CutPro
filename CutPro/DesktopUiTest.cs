@@ -252,6 +252,8 @@ static class DesktopUiTest
         check("tutorial asks for a layout first", main.LayoutPickerOpen);
         var picks = ShortsUiTest.Visuals<Border>(main).Where(b => (AutomationProperties.GetName(b) ?? "").StartsWith("Choose ")).ToList();
         check("layout picker shows Studio Pages, Guided Script and Clip First Desk", picks.Count >= 3);
+        var previews = ShortsUiTest.Visuals<FrameworkElement>(main).Where(e => (AutomationProperties.GetName(e) ?? "").EndsWith(" preview")).ToList();
+        check("layout picker shows a miniature preview of each layout", previews.Count >= 3);
         var guided = picks.FirstOrDefault(b => AutomationProperties.GetName(b) == "Choose Guided Script");
         check("Guided Script is offered as the recommended layout", guided != null);
         var cont = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Continue") && b.IsVisible);
@@ -292,7 +294,34 @@ static class DesktopUiTest
         main.ShowDesktopScreenForTest(DesktopScreen.Edit);
         ShortsUiTest.Pump(80);
         check("layout switch returns to Guided Script", main.DesktopLayout == DesktopLayoutKind.GuidedScript);
+        check("Guided Script Edit shows the transcript", main.TranscriptVisibleForTest);
+        check("Guided Script Edit keeps a thin timeline strip", main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest);
+        main.ExpandTimelineForTest(true);
+        ShortsUiTest.Pump(80);
+        check("Show full timeline expands the Guided Script timeline", main.TimelineExpandedForTest && main.Tl.ActualHeight > 80);
+        main.ExpandTimelineForTest(false);
+        main.ShowDesktopScreenForTest(DesktopScreen.AutoClip);
+        ShortsUiTest.Pump(80);
+        var empty = ShortsUiTest.Visuals<FrameworkElement>(main).FirstOrDefault(e => AutomationProperties.GetName(e) == "Auto Clip empty state");
+        var ranked = ShortsUiTest.Visuals<FrameworkElement>(main).FirstOrDefault(e => AutomationProperties.GetName(e) == "Ranked clip cards");
+        check("Auto Clip shows ranked cards or the empty state", empty is { IsVisible: true } || ranked is { IsVisible: true });
+        ThemeManager.Apply("Light Theme");
+        main.ShowDesktopScreenForTest(DesktopScreen.Home);
+        ShortsUiTest.Pump(80);
+        check("Light Theme status bar is not bright blue", !IsBrightBlue(main.StatusCard));
+        check("title bar shows the gold V mark", main.TitleMarkForTest is { IsVisible: true });
+        ThemeManager.Apply(ThemeManager.Default);
         Shot(main, "layout-guided-edit");
+    }
+
+    static bool IsBrightBlue(FrameworkElement el)
+    {
+        var brush = Application.Current?.Resources["B.StatusBar.Bg"] as SolidColorBrush
+            ?? (el as Border)?.Background as SolidColorBrush
+            ?? (el as Control)?.Background as SolidColorBrush;
+        if (brush == null) return false;
+        var color = brush.Color;
+        return color.B > 140 && color.B > color.R + 40 && color.B > color.G + 20;
     }
 
     static async Task CheckMediaRoundTrip(MainWindow main, Action<string, bool> check)

@@ -67,7 +67,7 @@ public static class ThemeManager
         ["Button.Bg"] = "#F3F3F3", ["Button.Fg"] = "#3B3B3B", ["Button.Border"] = "#D4D4D4",
         ["Popup.Bg"] = "#FFFFFF", ["Popup.Border"] = "#CECECE", ["Menu.Selected"] = "#005FB8", ["Menu.Selected.Fg"] = "#FFFFFF",
         ["Scroll.Thumb"] = "#66646464", ["Scroll.ThumbHover"] = "#B3646464", ["Slider.Track"] = "#D4D4D4", ["Slider.Thumb"] = "#FFFFFF",
-        ["StatusBar.Bg"] = "#005FB8", ["StatusBar.Fg"] = "#FFFFFF", ["StatusBar.Hover"] = "#26FFFFFF",
+        ["StatusBar.Bg"] = "#F7F0E2", ["StatusBar.Fg"] = "#1C170E", ["StatusBar.Hover"] = "#1A1C170E",
         ["Monitor.Bg"] = "#000000", ["Timecode"] = "#005FB8", ["Thumb.Bg"] = "#E5E5E5",
         ["Tl.Bg"] = "#FFFFFF", ["Tl.LaneV"] = "#F1F5FB", ["Tl.LaneA"] = "#F0F8F3", ["Tl.RowLine"] = "#E1E1E1", ["Tl.Ruler"] = "#F3F3F3",
         ["Tl.RulerText"] = "#6E6E6E", ["Tl.Tick"] = "#C4C4C4", ["Tl.Header"] = "#F8F8F8", ["Tl.HeaderText"] = "#3B3B3B",

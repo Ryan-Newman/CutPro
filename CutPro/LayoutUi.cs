@@ -173,7 +173,7 @@ public partial class MainWindow
 
         ApplyNav(p);
         ApplyMenuCompact();
-        ActivityCard.Visibility = DesktopLayout == DesktopLayoutKind.StudioPages ? Visibility.Visible : Visibility.Collapsed;
+        ActivityCard.Visibility = Visibility.Collapsed;
         FontFamily = new FontFamily(DesktopTokens.FontOf(DesktopLayout));
         if (LayoutScreen == DesktopScreen.Edit)
             Dispatcher.BeginInvoke(() => { FitColumns(); FitTransport(); }, System.Windows.Threading.DispatcherPriority.Loaded);
@@ -443,12 +443,20 @@ public partial class MainWindow
         FitColumns();
         if (DesktopLayout == DesktopLayoutKind.GuidedScript)
             SideCol.Width = new GridLength(Math.Max(420, ActualWidth * 0.46));
+        ApplyEditFidelity();
         FitTransport();
     }
 
     void RestoreEditorChrome(bool keepTimeline)
     {
-        if (!keepTimeline) PanelRow.Height = new GridLength(Math.Max(160, timelineBeforeLayout));
+        if (!keepTimeline)
+        {
+            PanelRow.MinHeight = 160;
+            PanelRow.Height = new GridLength(Math.Max(160, timelineBeforeLayout));
+        }
+        if (scenesBar != null) scenesBar.Visibility = Visibility.Collapsed;
+        if (EditorTools != null) EditorTools.Visibility = Visibility.Visible;
+        if (TlBar != null) TlBar.Visibility = Visibility.Visible;
         if (sideBeforeLayout) SetSideBar(true, animate: false);
         if (inspBeforeLayout) SetInspector(true, animate: false);
     }
@@ -478,6 +486,8 @@ public partial class MainWindow
         Set("Surf.Win", p.Bg); Set("Surf.Title", p.Chrome); Set("Surf.Side", p.Surface);
         Set("Surf.Editor", p.Bg); Set("Surf.Panel", p.Surface); Set("Surf.Insp", p.Surface);
         Set("Button.Bg", p.Raised); Set("Button.Fg", p.Text); Set("Button.Border", p.Border);
+        Set("StatusBar.Bg", p.Chrome); Set("StatusBar.Fg", p.Text); Set("TitleBar.Bg", p.Chrome);
+        Set("Surf.Status", p.Chrome); Set("StatusBar.Hover", ThemeManager.Current.Dark ? "#33FFFFFF" : "#1A1C170E");
         ApplyLayoutChrome();
     }
 
@@ -571,51 +581,7 @@ public partial class MainWindow
     UIElement BuildAutoClipPage()
     {
         var p = CurrentPalette();
-        var col = new StackPanel { Margin = new Thickness(DesktopTokens.PagePadOf(DesktopLayout)) };
-        if (DesktopLayout == DesktopLayoutKind.GuidedScript)
-        {
-            var sentence = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-            sentence.Children.Add(new TextBlock { Text = "Find ", FontSize = 15, Foreground = Brush(p.Text), VerticalAlignment = VerticalAlignment.Center });
-            sentence.Children.Add(Chip(p, "30–60 second", true));
-            sentence.Children.Add(new TextBlock { Text = " clips about ", FontSize = 15, Foreground = Brush(p.Text), VerticalAlignment = VerticalAlignment.Center });
-            sentence.Children.Add(Chip(p, "peace in hard times", true));
-            sentence.Children.Add(new TextBlock { Text = " with ", FontSize = 15, Foreground = Brush(p.Text), VerticalAlignment = VerticalAlignment.Center });
-            sentence.Children.Add(Chip(p, "Karaoke gold", true));
-            sentence.Children.Add(new TextBlock { Text = " captions", FontSize = 15, Foreground = Brush(p.Text), VerticalAlignment = VerticalAlignment.Center });
-            col.Children.Add(Pane(p, sentence));
-        }
-        else if (DesktopLayout == DesktopLayoutKind.ClipFirstDesk)
-        {
-            var chips = new WrapPanel();
-            foreach (var c in new[] { "30–60 s", "Sermon", "About: peace in hard times", "Karaoke gold", "Whole video" })
-                chips.Children.Add(Chip(p, c, c != "Whole video"));
-            col.Children.Add(Pane(p, chips));
-        }
-        else
-        {
-            col.Children.Add(TitleText(p, "Auto Clip setup", 15, display: false));
-            var chips = new WrapPanel { Margin = new Thickness(0, 8, 0, 8) };
-            foreach (var c in new[] { "Auto", "Under 30 s", "30–60 s", "60–90 s", "Sermon", "Karaoke gold" })
-                chips.Children.Add(Chip(p, c, c is "30–60 s" or "Sermon" or "Karaoke gold"));
-            col.Children.Add(chips);
-        }
-        col.Children.Add(DimText(p, ed.End < ShortsPlanner.MinDur ? "Add at least 15 seconds of video, then find clips." : "Find clips ranks moments from this sequence. The Highlight Reel gallery stays available.", 12));
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        row.Children.Add(LayoutBtn(p, "Find clips", true, () =>
-        {
-            if (ed.End < ShortsPlanner.MinDur - 0.1) { Import_Click(this, new RoutedEventArgs()); return; }
-            ShowAutoClip();
-            if (layoutPage != null) layoutPage.Visibility = Visibility.Collapsed;
-        }));
-        row.Children.Add(LayoutBtn(p, "Open Highlight Reel", false, () =>
-        {
-            if (ed.End < ShortsPlanner.MinDur - 0.1) { SetTask("Add at least 15 seconds of video to the timeline first.", 2500); return; }
-            ShowAutoClip();
-            if (layoutPage != null) layoutPage.Visibility = Visibility.Collapsed;
-        }));
-        col.Children.Add(row);
-        col.Children.Add(FeatureLinks(p));
-        return Scroll(p, col);
+        return BuildAutoClipGallery(p);
     }
 
     UIElement BuildCaptionsPage()
@@ -779,7 +745,7 @@ public partial class MainWindow
         var p = CurrentPalette();
         var card = new Border
         {
-            Width = 720, Padding = new Thickness(24), CornerRadius = new CornerRadius(14),
+            Width = 860, Padding = new Thickness(28), CornerRadius = new CornerRadius(16),
             Background = Brush(p.Surface), BorderBrush = Brush(p.Border), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
@@ -811,7 +777,7 @@ public partial class MainWindow
             if (kind == DesktopTokens.DefaultLayout)
                 body.Children.Add(new TextBlock { Text = "Recommended", Foreground = Brush(p.GoldText), FontSize = 11, FontWeight = FontWeights.SemiBold });
             body.Children.Add(new TextBlock { Text = DesktopTokens.LayoutPitch(kind), TextWrapping = TextWrapping.Wrap, Foreground = Brush(p.Text2), FontSize = 11.5 });
-            var border = new Border { Child = body, Margin = new Thickness(6), CornerRadius = new CornerRadius(12), Background = Brush(p.Raised), Cursor = Cursors.Hand, MinHeight = 180 };
+            var border = new Border { Child = body, Margin = new Thickness(6), CornerRadius = new CornerRadius(14), Background = Brush(p.Raised), Cursor = Cursors.Hand, MinHeight = 230 };
             AutomationProperties.SetName(border, "Choose " + DesktopTokens.LayoutName(kind));
             border.MouseLeftButtonUp += (_, _) => { chosen = pick; SetDesktopLayout(pick); Paint(); };
             cards.Add(border);
@@ -840,36 +806,6 @@ public partial class MainWindow
         if (layoutPicker == null) return;
         RootGrid.Children.Remove(layoutPicker);
         layoutPicker = null;
-    }
-
-    UIElement LayoutPreview(DesktopPalette p, DesktopLayoutKind kind)
-    {
-        var canvas = new Canvas { Height = 72, Background = Brush(DesktopTokens.PaletteOf(kind, ThemeManager.Current.Dark ? DesktopThemeMode.Dark : DesktopThemeMode.Light).Bg) };
-        var pal = DesktopTokens.PaletteOf(kind, ThemeManager.Current.Dark ? DesktopThemeMode.Dark : DesktopThemeMode.Light);
-        if (kind == DesktopLayoutKind.GuidedScript)
-        {
-            canvas.Children.Add(PreviewRect(8, 8, 90, 56, pal.Surface));
-            canvas.Children.Add(PreviewRect(104, 8, 50, 36, pal.Raised));
-            canvas.Children.Add(PreviewRect(104, 48, 50, 16, pal.Gold));
-        }
-        else if (kind == DesktopLayoutKind.StudioPages)
-        {
-            canvas.Children.Add(PreviewRect(8, 8, 146, 44, pal.Surface));
-            canvas.Children.Add(PreviewRect(8, 56, 146, 10, pal.Gold));
-        }
-        else
-        {
-            canvas.Children.Add(PreviewRect(8, 8, 28, 56, pal.Chrome));
-            canvas.Children.Add(PreviewRect(42, 8, 112, 56, pal.Surface));
-        }
-        return canvas;
-    }
-
-    static Rectangle PreviewRect(double x, double y, double w, double h, string hex)
-    {
-        var r = new Rectangle { Width = w, Height = h, Fill = Brush(hex), RadiusX = 3, RadiusY = 3 };
-        Canvas.SetLeft(r, x); Canvas.SetTop(r, y);
-        return r;
     }
 
     internal bool HandleLayoutKey(Key key, ModifierKeys mods)

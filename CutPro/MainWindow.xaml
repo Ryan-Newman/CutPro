@@ -28,17 +28,11 @@
             </Grid.ColumnDefinitions>
             <Border Grid.ColumnSpan="3" BorderBrush="{DynamicResource B.Divider}" BorderThickness="0,0,0,1"/>
             <StackPanel x:Name="MenuBar" Orientation="Horizontal" VerticalAlignment="Stretch">
-                <Image x:Name="TitleLogo" Width="20" Height="20" Margin="10,0,6,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock Text="V-Edit" FontFamily="pack://application:,,,/Assets/Fonts/VEditSans.ttf#V-Edit Display" FontSize="15"
-                           VerticalAlignment="Center" Margin="0,0,10,0">
-                    <TextBlock.Foreground>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#FFF8E1A0" Offset="0"/>
-                            <GradientStop Color="#FFE0B84A" Offset="0.45"/>
-                            <GradientStop Color="#FFC9A227" Offset="1"/>
-                        </LinearGradientBrush>
-                    </TextBlock.Foreground>
-                </TextBlock>
+                <Image x:Name="TitleLogo" Width="0" Height="0" Visibility="Collapsed"/>
+                <Border x:Name="TitleMark" Width="16" Height="16" CornerRadius="4" Margin="12,0,8,0" VerticalAlignment="Center" Background="{DynamicResource B.Accent}">
+                    <TextBlock Text="V" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource B.Accent.Fg}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="TitleDoc" Text="V-Edit" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource B.TitleBar.Fg}"/>
                 <Button Style="{StaticResource MenuBtn}" Content="File" Tag="File" Click="Menu_Click"/>
                 <Button Style="{StaticResource MenuBtn}" Content="Edit" Tag="Edit" Click="Menu_Click"/>
                 <Button Style="{StaticResource MenuBtn}" Content="View" Tag="View" Click="Menu_Click"/>
@@ -53,7 +47,7 @@
             <Button x:Name="CommandCenterBtn" Grid.Column="1" Style="{StaticResource CommandCenter}" Width="440" Height="24" Click="CommandCenter_Click" ToolTip="Command Palette (Ctrl+Shift+P)">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="12" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="CommandCenterText" Text="V-Edit — Untitled"/>
+                    <TextBlock x:Name="CommandCenterText" Text="Search or run a command"/>
                 </StackPanel>
             </Button>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
