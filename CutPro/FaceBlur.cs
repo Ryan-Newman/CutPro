@@ -28,6 +28,7 @@ public sealed class FaceDetector : IDisposable
 
     public FaceDetector()
     {
+        OnnxRuntimeHost.EnsureLoaded();
         s = new InferenceSession(ModelStore.PathOf(File));
         var im = s.InputMetadata.First();
         input = im.Key;

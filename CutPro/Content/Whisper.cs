@@ -34,6 +34,7 @@ public sealed class Whisper : IDisposable
 
     public Whisper()
     {
+        OnnxRuntimeHost.EnsureLoaded();
         var so = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, IntraOpNumThreads = Math.Max(1, Environment.ProcessorCount / 2) };
         enc = new InferenceSession(ModelStore.PathOf(Files[0].file), so);
         dec = new InferenceSession(ModelStore.PathOf(Files[1].file), so);

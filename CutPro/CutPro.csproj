@@ -33,4 +33,11 @@
     <Resource Include="Assets/Textures/*.jpg" />
     <Resource Include="Assets/Textures/Scenes/*.jpg" />
   </ItemGroup>
+  <!-- onnxruntime.dll needs the VC++ runtime. Copy it beside CutPro.exe so a PC without the redistributable can still run Auto Clip. -->
+  <Target Name="CopyOnnxNativeRuntime" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\publish\copy-vcredist.ps1&quot; -Destination &quot;$(OutDir.TrimEnd('\'))&quot;" />
+  </Target>
+  <Target Name="CopyOnnxNativeRuntimePublish" AfterTargets="Publish" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\publish\copy-vcredist.ps1&quot; -Destination &quot;$(PublishDir.TrimEnd('\'))&quot;" />
+  </Target>
 </Project>
