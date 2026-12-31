@@ -134,7 +134,7 @@ sealed class AutoClipTab : UserControl
         DockPanel.SetDock(head, Dock.Top);
         shell.Children.Add(head);
         toast.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
-        var toastBd = new Border { Child = toast, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 12), MaxWidth = 420 };
+        var toastBd = new Border { Child = toast, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 52, 16, 0), MaxWidth = 420 };
         toastBd.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
         toastBd.SetResourceReference(Border.BorderBrushProperty, "B.AutoClip.Border");
         toastBd.BorderThickness = new Thickness(1);
