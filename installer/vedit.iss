@@ -12,7 +12,7 @@
 ; website/release.json stays on the last uploaded installer until publish.
 ; GitHub Actions may override the compiled version with /DMyAppVersion=.
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.3"
+  #define MyAppVersion "1.0.4"
 #endif
 #define PublishDir "..\artifacts\publish\win-x64"
 
