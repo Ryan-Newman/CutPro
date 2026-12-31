@@ -233,6 +233,12 @@ public partial class MainWindow
 
         string? exported = await tab.ExportEditingAsync();
         check("Auto Clip UI: export one short writes a file", exported != null && File.Exists(exported));
+        if (exported != null && File.Exists(exported))
+        {
+            var probed = await MediaProbe.ProbeAsync(exported);
+            check("Auto Clip UI: exported short is 1080×1920 with sound",
+                  probed is { Width: 1080, Height: 1920, HasAudio: true, Duration: > 1 });
+        }
         ShortsUiTest.Shot(this, "05-exported");
 
         check("Auto Clip UI: close button is the hit target", ShortsUiTest.Hits(this, tab.CloseButton));
