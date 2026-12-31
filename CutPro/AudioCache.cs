@@ -15,7 +15,7 @@ public static class AudioCache
     class Entry { public MemoryMappedViewAccessor? View; public long Frames; public volatile bool Failed; }
     static readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string, string> derivedNames = new(StringComparer.OrdinalIgnoreCase);
-    internal static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CutPro", "AudioCache");
+    internal static string Dir => Path.Combine(AppPaths.Local, "AudioCache");
 
     static string MediaKey(string path)
     {

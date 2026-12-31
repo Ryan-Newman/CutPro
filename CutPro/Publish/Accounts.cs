@@ -45,7 +45,7 @@ public static class Accounts
         get
         {
             if (all != null) return all;
-            try { all = File.Exists(Store) ? JsonSerializer.Deserialize<Dictionary<string, Account>>(Dpapi.Unprotect(File.ReadAllBytes(Store))) : null; }
+            try { all = File.Exists(Store) ? JsonSerializer.Deserialize<Dictionary<string, Account>>(PlatformServices.Secrets.Unprotect(File.ReadAllBytes(Store))) : null; }
             catch { all = null; }
             return all ??= new();
         }
@@ -54,7 +54,7 @@ public static class Accounts
     public static void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
-        File.WriteAllBytes(Store, Dpapi.Protect(JsonSerializer.SerializeToUtf8Bytes(All)));
+        File.WriteAllBytes(Store, PlatformServices.Secrets.Protect(JsonSerializer.SerializeToUtf8Bytes(All)));
     }
     public static void Reload() => all = null;
     public static void Disconnect(string id)

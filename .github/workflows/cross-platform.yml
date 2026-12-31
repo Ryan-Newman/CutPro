@@ -28,10 +28,10 @@ jobs:
           dotnet build CutPro.Core/CutPro.Core.csproj -c Release
           dotnet build CutPro.Core.Check/CutPro.Core.Check.csproj -c Release
           dotnet build CutPro.Desktop/CutPro.Desktop.csproj -c Release
-      - name: Install ffmpeg
+      - name: Install ffmpeg and audio runtime
         if: runner.os != 'Windows'
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ffmpeg libpulse0 libportaudio2 && (sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2); fi
           if [ "$RUNNER_OS" = "macOS" ]; then brew install ffmpeg; ffmpeg -hide_banner -filters | grep -q drawtext || brew install ffmpeg-full; fi
       - name: Install ffmpeg (Windows)
         if: runner.os == 'Windows'
@@ -39,6 +39,8 @@ jobs:
         run: choco install ffmpeg --no-progress -y
       - name: Core self-test
         run: dotnet run -c Release --no-build --project CutPro.Core.Check -- --mobile-export
+      - name: Desktop headless self-test
+        run: dotnet run -c Release --no-build --project CutPro.Desktop -- --selftest
 
   mobile-android:
     name: Mobile Android

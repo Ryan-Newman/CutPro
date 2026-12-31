@@ -8,7 +8,7 @@
 |---|---|---|
 | `CutPro.Core` | `net9.0` | Windows, macOS, Linux |
 | `CutPro.Core.Check` | headless self-test | Windows, macOS, Linux |
-| `CutPro.Desktop` | Avalonia 11 scaffold | Windows, macOS, Linux (UI shell only) |
+| `CutPro.Desktop` | Avalonia 12 shell | Windows, macOS, Linux |
 | `CutPro` | `net9.0-windows` + WPF | Windows (shipping editor) |
 | `CutPro.Mobile` | .NET MAUI `net9.0-android` / `net9.0-ios` | Android (Linux/macOS/Windows SDK); iOS (Mac + Xcode). See [`mobile.md`](mobile.md). |
 
@@ -23,7 +23,9 @@
 
 ### Avalonia Desktop (`CutPro.Desktop`)
 
-A thin shell that shows brand, OS, ffmpeg discovery, and Core check results. It does **not** open projects, play timelines, or export. Use it to verify the cross-platform build; day-to-day editing stays on Windows WPF.
+Avalonia 12 desktop app. Phase 0 upgrades the old 11.3.24 scaffold, adds platform interfaces (audio, secrets, native libraries, window effects), and proves PortAudio playback. Later phases grow the editor UI. Day-to-day Windows editing stays on WPF until the Avalonia app reaches parity.
+
+Audio library: **PortAudioSharp2** (PortAudio). Chosen because it ships native binaries for Windows, macOS and Linux, uses a mixer callback like the current waveOut player, and exposes `Stream.Time` as the master clock. NAudio 3 still treats macOS playback as preview. OpenAL would need a separately installed runtime.
 
 ## Build matrix (CI)
 
@@ -43,7 +45,7 @@ Azure Static Web Apps CI for `website/` is unchanged.
 dotnet build CutPro.Core/CutPro.Core.csproj -c Release
 dotnet run -c Release --project CutPro.Core.Check
 
-# Avalonia scaffold
+# Avalonia 12 desktop
 dotnet run -c Release --project CutPro.Desktop
 # or headless checks without a window:
 dotnet run -c Release --project CutPro.Desktop -- --selftest
@@ -54,12 +56,21 @@ dotnet run -c Release --project CutPro
 
 Solution entry: `CutPro.sln` (Core, Check, Desktop, WPF).
 
-## Intentionally not in this PR
+## Phase 0 (Avalonia port)
 
-- Port of `MainWindow` / timeline / preview / export to Avalonia or MAUI
-- Non-Windows audio output (waveOut), GPU decode (D3D11 / DirectML), VST3 host UI
-- Moving `Models` / `Editor` / ffmpeg pipeline into Core (still WPF-coupled or Windows-leaning)
-- macOS / Linux installers or store packages
+- `CutPro.Desktop` is on Avalonia 12.2.2
+- Platform interfaces: `IAudioOutput` / `IAudioInput`, `ISecretStore`, `INativeLibrary`, `IWindowEffects`
+- Portable `PcmCache`, `CaptionIo`, `AutoClipPlan`
+- WPF saved logins go through `ISecretStore` (DPAPI on Windows, same `accounts.dat`)
+- WPF `AudioCache` reads `AppPaths.Local` (same folder on Windows)
+
+## Still ahead
+
+- Port of timeline / preview / export UI (Phases 2–3)
+- VideoToolbox decode and CoreML speech on Mac
+- Keychain for Mac logins; Mac VST3 bundles
+- Moving `Models` / `Editor` / `Exporter` into Core (WPF-coupled today)
+- macOS notarized `.app` and Velopack (Phase 4; needs Ryan's Developer ID)
 
 ## Next steps (when continuing the port)
 

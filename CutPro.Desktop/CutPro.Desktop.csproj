@@ -9,12 +9,13 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <Description>Avalonia cross-platform shell scaffold for V-Edit. Shipping editor remains Windows WPF (CutPro).</Description>
+    <Description>Avalonia 12 cross-platform shell for V-Edit. Shipping editor remains Windows WPF (CutPro) until parity.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.3.24" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CutPro.Core\CutPro.Core.csproj" />
