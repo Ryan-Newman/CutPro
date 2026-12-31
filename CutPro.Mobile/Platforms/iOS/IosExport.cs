@@ -171,7 +171,13 @@ public static partial class PlatformExport
         try
         {
             var loaded = await asset.LoadTracksWithMediaTypeAsync(type.GetConstant()!);
-            if (loaded != null) return loaded;
+            if (loaded != null)
+            {
+                var tracks = new AVAssetTrack[loaded.Count];
+                for (nuint i = 0; i < loaded.Count; i++)
+                    tracks[i] = loaded.GetItem<AVAssetTrack>(i)!;
+                return tracks;
+            }
         }
         catch (Exception)
         {
