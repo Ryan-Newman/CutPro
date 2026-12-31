@@ -91,6 +91,7 @@ public partial class MainWindow
     {
         if (TransportBar.ActualWidth < 40) return;
         DurText.Visibility = ProxyBtn.Visibility = Visibility.Visible;
+        TimeText.Visibility = Visibility.Visible;
         TransportPlay.HorizontalAlignment = HorizontalAlignment.Center;
         TimeText.FontSize = 18;
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
@@ -102,7 +103,11 @@ public partial class MainWindow
             ProxyBtn.Visibility = Visibility.Collapsed;
             TransportPlay.HorizontalAlignment = HorizontalAlignment.Right;
             TimeText.FontSize = 14;
+            TransportBar.UpdateLayout();
+            if (RowOverlap(TimeText, TransportPlay))
+                TimeText.Visibility = Visibility.Collapsed;
         }
+        else TimeText.Visibility = Visibility.Visible;
     }
 
     /// <summary>Keep the side bar, inspector, and center editor inside the window. Saved widths come back when the window grows.</summary>
@@ -207,6 +212,8 @@ public partial class MainWindow
         PanelToolsRow.Height = new GridLength(wrap ? 35 : 0);
         TlBar.HorizontalAlignment = wrap ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         KeyBar.HorizontalAlignment = wrap ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        TlBar.Margin = wrap ? new Thickness(8, 0, 8, 0) : new Thickness(0, 0, 10, 0);
+        KeyBar.Margin = wrap ? new Thickness(8, 0, 8, 0) : new Thickness(0, 0, 10, 0);
         if (wrap)
         {
             // The second row is only as wide as the timeline panel. Keep the tools inside it.

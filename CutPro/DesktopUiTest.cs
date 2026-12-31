@@ -149,7 +149,13 @@ static class DesktopUiTest
             check($"timeline tools stay inside the window at {size}", toolsLeft.X >= -1 && toolsRight.X <= main.ActualWidth + 1);
         }
         check($"Program tab does not overlap the monitor tools at {size}", !Overlaps(main.ProgramTab, main.EditorTools, main));
-        check($"timecode does not overlap the play controls at {size}", !Overlaps(main.TimeText, main.PlayBtn, main));
+        check($"timecode does not overlap the play controls at {size}", !main.TimeText.IsVisible || !Overlaps(main.TimeText, main.TransportPlay, main));
+        if (main.TlBar.IsVisible)
+        {
+            var panelLeft = main.PanelCard.TranslatePoint(new Point(0, 0), main);
+            var toolsLeft = main.TlBar.TranslatePoint(new Point(0, 0), main);
+            check($"timeline tools are not clipped on the left at {size}", toolsLeft.X >= panelLeft.X - 1);
+        }
         if (main.InspCard.IsVisible && main.Inspector.IsVisible)
         {
             var right = main.Inspector.TranslatePoint(new Point(main.Inspector.ActualWidth, 0), main);
