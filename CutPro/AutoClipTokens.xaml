@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- Direction A layout tokens. Colours stay on B.* / AutoClip.* so every theme can swap them. -->
+    <sys:Double x:Key="AutoClip.Space4">4</sys:Double>
+    <sys:Double x:Key="AutoClip.Space8">8</sys:Double>
+    <sys:Double x:Key="AutoClip.Space12">12</sys:Double>
+    <sys:Double x:Key="AutoClip.Space16">16</sys:Double>
+    <sys:Double x:Key="AutoClip.Space24">24</sys:Double>
+    <sys:Double x:Key="AutoClip.Space32">32</sys:Double>
+    <sys:Double x:Key="AutoClip.TitleSize">20</sys:Double>
+    <sys:Double x:Key="AutoClip.SectionSize">15</sys:Double>
+    <sys:Double x:Key="AutoClip.CardTitleSize">12.5</sys:Double>
+    <sys:Double x:Key="AutoClip.BodySize">12</sys:Double>
+    <sys:Double x:Key="AutoClip.MetaSize">10.5</sys:Double>
+    <sys:Double x:Key="AutoClip.RadiusBtn">6</sys:Double>
+    <sys:Double x:Key="AutoClip.RadiusCard">10</sys:Double>
+    <sys:Double x:Key="AutoClip.RadiusChip">999</sys:Double>
+    <sys:Double x:Key="AutoClip.CardPad">8</sys:Double>
+    <sys:Double x:Key="AutoClip.Gutter">12</sys:Double>
+    <sys:Double x:Key="AutoClip.FocusWidth">2</sys:Double>
+    <CornerRadius x:Key="AutoClip.BtnCorner">6</CornerRadius>
+    <CornerRadius x:Key="AutoClip.CardCorner">10</CornerRadius>
+    <CornerRadius x:Key="AutoClip.ChipCorner">999</CornerRadius>
+    <Thickness x:Key="AutoClip.CardPadding">8</Thickness>
+    <Thickness x:Key="AutoClip.FocusPad">2</Thickness>
+    <FontFamily x:Key="AutoClip.Font">Segoe UI Variable Text, Segoe UI</FontFamily>
+</ResourceDictionary>

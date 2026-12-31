@@ -9,7 +9,8 @@ namespace CutPro;
 public readonly record struct TimedWord(string Text, double Start, double End);
 
 /// <summary>Hook / Flow / Value reasons plus a 0–99 virality-style score for one Short span.</summary>
-public sealed record ViralScore(int Score, string Hook, string Flow, string Value, string Label)
+public sealed record ViralScore(int Score, string Hook, string Flow, string Value, string Label,
+    int HookPts = 0, int FlowPts = 0, int ValuePts = 0)
 {
     public string Reasons => $"Hook: {Hook}  ·  Flow: {Flow}  ·  Value: {Value}";
 }
@@ -182,7 +183,7 @@ public static class ShortsScore
         double lift = Math.Clamp(heuristicScore, 0, 5) * 3.2;
         int score = ClampInt((int)Math.Round(hookPts * 0.38 + flowPts * 0.28 + valuePts * 0.34 + lift), MinViral, MaxViral);
         string label = text.Length > 2 ? Shorten(text, 42) : "Short";
-        return new ViralScore(score, hookWhy, flowWhy, valueWhy, label);
+        return new ViralScore(score, hookWhy, flowWhy, valueWhy, label, hookPts, flowPts, valuePts);
     }
 
     /// <summary>Propose self-contained 15–90 s spans from the transcript (used when the LLM is off as extra candidates,
@@ -221,7 +222,7 @@ public static class ShortsScore
         if (llm == null)
         {
             int s = ClampInt((int)Math.Round(heuristic.Score * 0.82 + Math.Clamp(plannerScore, 0, 5) * 3.4), 0, 99);
-            return heuristic with { Score = s };
+            return heuristic with { Score = s, HookPts = heuristic.HookPts, FlowPts = heuristic.FlowPts, ValuePts = heuristic.ValuePts };
         }
         int blended = ClampInt((int)Math.Round(llm.Score * 0.55 + heuristic.Score * 0.30 + Math.Clamp(plannerScore, 0, 5) * 3.0), 0, 99);
         return new ViralScore(
@@ -229,7 +230,8 @@ public static class ShortsScore
             string.IsNullOrWhiteSpace(llm.Hook) ? heuristic.Hook : llm.Hook.Trim(),
             string.IsNullOrWhiteSpace(llm.Flow) ? heuristic.Flow : llm.Flow.Trim(),
             string.IsNullOrWhiteSpace(llm.Value) ? heuristic.Value : llm.Value.Trim(),
-            string.IsNullOrWhiteSpace(llm.Label) ? heuristic.Label : Shorten(llm.Label.Trim(), 42));
+            string.IsNullOrWhiteSpace(llm.Label) ? heuristic.Label : Shorten(llm.Label.Trim(), 42),
+            heuristic.HookPts, heuristic.FlowPts, heuristic.ValuePts);
     }
 
     /// <summary>Parse the LLM JSON payload. Accepts a raw array or an object with a clips / shorts field.
