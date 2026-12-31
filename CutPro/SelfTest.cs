@@ -13,6 +13,16 @@ public static class SelfTest
         void Check(string name, bool ok) { log.Add((ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; }
         static bool Near(double a, double b) => Math.Abs(a - b) < 1e-3;
         static bool NearT(double a, double b, double tol) => Math.Abs(a - b) < tol;
+        static string? FindRepoFile(params string[] parts)
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            for (int i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
+            {
+                var path = Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray());
+                if (File.Exists(path)) return path;
+            }
+            return null;
+        }
 
         Editor Fresh(out MediaItem m)
         {
@@ -529,6 +539,9 @@ public static class SelfTest
                 string nextShort = MainWindow.UniqueShortPath(shortsDir, "Short", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { freeShort });
                 Check("export all Shorts picks a free file name",
                       Path.GetFileName(freeShort) == "Short 2.mp4" && Path.GetFileName(nextShort) == "Short 3.mp4");
+                if (FindRepoFile("CutPro", "MediaUi.cs") is { } mediaUi)
+                    Check("Collect Files writes the project through the safe replace",
+                          File.ReadAllText(mediaUi).Contains("AutoSave.WriteSafe(projFile", StringComparison.Ordinal));
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
         }
