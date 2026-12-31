@@ -532,7 +532,8 @@ public partial class MainWindow
         if (!ready) return;
         var project = projectPath != null ? Path.GetFileNameWithoutExtension(projectPath) : "Untitled";
         StatusProjectText.Text = project;
-        CommandCenterText.Text = AppInfo.Name + " — " + project;
+        CommandCenterText.Text = "Search or run a command";
+        if (TitleDoc != null) TitleDoc.Text = project == "Untitled" ? AppInfo.Name : project + " — " + AppInfo.Name;
         ProgramTabSub.Text = "  " + ed.Seq.Name;
         if (IsLoaded) FitEditorTools();
         int sel = ed.Clips.Count(ed.IsSel);

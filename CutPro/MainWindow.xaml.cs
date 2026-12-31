@@ -46,7 +46,7 @@ public partial class MainWindow : Window
         InitSequence();
         InitNest();
         InitCaptions();
-        TitleLogo.Source = IconArt.Image(20);                 // vector logo (sharp at any DPI); the exe / taskbar use Assets/CutPro.ico
+        TitleLogo.Source = IconArt.Image(20);                 // kept for the window icon path; the title bar draws the gold V mark
         var online = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         online.Tick += (_, _) => { if (ed.Media.Count(m => m.RefreshOnline()) > 0) { binRef = null; ed.RaiseChanged(); } };
         online.Start();

@@ -257,6 +257,27 @@ public partial class MainWindow
             check("Auto Clip UI: Esc or close hides the tab", AutoClipHost.Visibility != Visibility.Visible);
         }
 
+        foreach (var size in new[] { (1280.0, 720.0), (853.0, 480.0) })
+        {
+            Width = Math.Min(size.Item1, SystemParameters.WorkArea.Width - 8);
+            Height = Math.Min(size.Item2, SystemParameters.WorkArea.Height - 8);
+            foreach (DesktopLayoutKind kind in Enum.GetValues<DesktopLayoutKind>())
+            {
+                SetDesktopLayout(kind, persist: false);
+                ShowDesktopScreenForTest(DesktopScreen.AutoClip);
+                OpenShorts();
+                ShortsUiTest.Pump(200);
+                UpdateLayout();
+                var close = autoClip?.CloseButton;
+                string label = $"{DesktopTokens.LayoutLetter(kind)} {size.Item1:0}×{size.Item2:0}";
+                check($"Auto Clip close stays hittable in {label}", close != null && ShortsUiTest.Hits(this, close));
+                if (close != null) ShortsUiTest.MouseClick(this, close);
+                ShortsUiTest.Wait(() => autoClip is not { IsOpen: true } && AutoClipHost.Visibility != Visibility.Visible, 2500);
+                check($"Auto Clip mouse click closes the tab in {label}", AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true });
+                HideAutoClip();
+            }
+        }
+
         var lonely = new Editor();
         var fake2 = new MediaItem { Path = "missing.mp4", Type = ClipKind.Video, Duration = 24, Width = 1280, Height = 720, HasAudio = false };
         lonely.Media.Add(fake2);

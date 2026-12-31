@@ -13,8 +13,10 @@ namespace CutPro;
 public partial class MainWindow
 {
     DockPanel TranscriptView = null!;
+    internal bool TranscriptVisibleForTest => TranscriptView is { IsVisible: true };
     WrapPanel trWrap = null!;
     ScrollViewer trScroll = null!;
+    StackPanel trTools = null!;
     TextBlock trStatus = null!;
     TextBox trFind = null!;
     ComboBox trLang = null!;
@@ -38,7 +40,7 @@ public partial class MainWindow
         head.Children.Add(title);
         DockPanel.SetDock(head, Dock.Top); TranscriptView.Children.Add(head);
 
-        var tools = new StackPanel { Margin = new Thickness(14, 0, 10, 6) };
+        var tools = trTools = new StackPanel { Margin = new Thickness(14, 0, 10, 6) };
         DockPanel.SetDock(tools, Dock.Top);
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -120,6 +122,7 @@ public partial class MainWindow
         FitBreaks();
         PaintTranscript();
         UpdateTranscriptStatus(pending);
+        if (DesktopLayout == DesktopLayoutKind.GuidedScript) StyleTranscriptAsScript();
     }
     void UpdateTranscriptStatus(int pending)
     {
@@ -152,8 +155,16 @@ public partial class MainWindow
             tb.Background = trSel.Contains(i) ? sel : Brushes.Transparent;
             tb.TextDecorations = i == trNow ? TextDecorations.Underline : null;
             if (i == trNow) tb.SetValue(TextBlock.ForegroundProperty, now); else tb.ClearValue(TextBlock.ForegroundProperty);
-            tb.Opacity = Transcript.IsFiller(trWords[i].W) ? 0.65 : 1;
+            bool filler = Transcript.IsFiller(trWords[i].W);
+            tb.Opacity = filler ? 0.7 : 1;
+            if (filler) tb.TextDecorations = TextDecorations.Strikethrough;
+            if (DesktopLayout == DesktopLayoutKind.GuidedScript)
+            {
+                tb.FontSize = 15;
+                if (trSel.Contains(i)) tb.Background = new SolidColorBrush(Color.FromArgb(51, 240, 208, 90));
+            }
         }
+        UpdateScriptPopover();
     }
 
     /// <summary>The word under the playhead is underlined (and kept in view while playing).</summary>
