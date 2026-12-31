@@ -36,7 +36,7 @@ public partial class MainWindow : Window
         Tl.OverlayChanged += () => Ph.InvalidateVisual();
         Tl.ScrubStarted += Pause;
         CompositionTarget.Rendering += OnRendering;
-        SizeChanged += (_, _) => UpdateScrollBar();
+        SizeChanged += (_, _) => { UpdateScrollBar(); FitColumns(); };
         suppressTheme = true; ThemeCombo.ItemsSource = Themes.All.Select(t => t.Name).ToList(); ThemeCombo.SelectedIndex = 0; suppressTheme = false;
         ready = true;
         InitShell();
@@ -305,6 +305,7 @@ public partial class MainWindow : Window
     {
         BuildInspectorCore();
         if (Loc.Current != "en") Loc.Apply(Inspector);                   // (fixed labels in the interface language)
+        FitInspectorChrome();
     }
     void BuildInspectorCore()
     {

@@ -83,8 +83,8 @@ public partial class MainWindow
     {
         var info = Anim.Of(p);
         var ui = new PropUi { C = c, P = p };
-        var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-        foreach (var w in new[] { 22.0, 86, -1, 48, 54, 26 }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+        var g = new Grid { Margin = new Thickness(0, 2, 0, 2), Tag = "prop-row" };
+        foreach (var w in new[] { 22.0, 72, -1, 44, 54, 26 }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
         UIElement At(UIElement e, int col) { Grid.SetColumn(e, col); g.Children.Add(e); return e; }
 
         ui.Watch = new Button { Content = "", Style = (Style)FindResource("Icon"), Padding = new Thickness(0), FontSize = 13,
