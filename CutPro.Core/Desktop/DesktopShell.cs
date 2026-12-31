@@ -1,6 +1,6 @@
 namespace CutPro;
 
-/// <summary>One navigation target. Labels and shortcuts are data so WPF and a later Avalonia shell can share them.</summary>
+/// <summary>One navigation target. Labels and shortcuts are data so WPF and Avalonia can share them.</summary>
 public sealed record DesktopNavItem(string Id, string Label, DesktopScreen? Screen, string Shortcut);
 
 public sealed record DesktopHomeCard(string Title, string Detail, DesktopScreen Target, bool Recommended);
@@ -17,6 +17,8 @@ public sealed class DesktopShell
     public DesktopScreen Screen { get; private set; } = DesktopScreen.Home;
     public bool Compact { get; private set; }
     public bool LayoutChosen { get; private set; }
+    public DesktopThemeMode Mode { get; private set; } = DesktopThemeMode.Dark;
+    public string ThemeName { get; private set; } = "Black & Gold";
 
     public event Action? Changed;
 
@@ -40,6 +42,22 @@ public sealed class DesktopShell
         Screen = screen;
         Changed?.Invoke();
     }
+
+    public void SetMode(DesktopThemeMode mode)
+    {
+        Mode = mode;
+        Changed?.Invoke();
+    }
+
+    public void SetTheme(string name)
+    {
+        ThemeName = name;
+        if (name.Contains("Light", StringComparison.OrdinalIgnoreCase)) Mode = DesktopThemeMode.Light;
+        else if (name.Contains("Dark", StringComparison.OrdinalIgnoreCase) || name.Contains("Black", StringComparison.OrdinalIgnoreCase))
+            Mode = DesktopThemeMode.Dark;
+        Changed?.Invoke();
+    }
+
 
     public void SetSize(double width, double height)
     {
@@ -121,6 +139,7 @@ public sealed class DesktopShell
         _ => "Import, Script, Clips, Captions, Share. The transcript is the editing surface. Ctrl+1 through Ctrl+5 jump steps, Ctrl+Enter goes Next.",
     };
 
+
     public static int SelfCheck(Action<string, bool, string> check)
     {
         int fail = 0;
@@ -145,6 +164,8 @@ public sealed class DesktopShell
         shell.SetSize(1280, 720);
         One("1280×720 is not compact", !shell.Compact);
         One("tutorial copy follows the chosen layout", TutorialTitle(DesktopLayoutKind.GuidedScript) == "Meet Guided Script");
+        shell.SetTheme("Black & Gold");
+        One("Black & Gold stays the dark default", shell.ThemeName == "Black & Gold" && shell.Mode == DesktopThemeMode.Dark);
         One("export destinations include Shorts", ExportDestinations.Any(d => d.Selected && d.Title.Contains("Shorts")));
         return fail;
     }
