@@ -6,7 +6,8 @@ public static partial class PlatformExport
 {
     public static async Task ExportAsync(MobileProject project, string outputPath, IProgress<double>? progress)
     {
-        if (FfmpegLocator.Find().Ffmpeg != null)
+        // Phones never spawn ffmpeg: Process.Start is blocked on iOS and unreliable / disallowed for store builds.
+        if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS() && FfmpegLocator.Find().Ffmpeg != null)
         {
             await MobileFfmpeg.ExportAsync(project, outputPath, progress);
             return;

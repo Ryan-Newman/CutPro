@@ -363,9 +363,12 @@ public sealed class WhisperEngine : IDisposable
         melFilters = fb;
     }
 
-    /// <summary>16 kHz mono PCM of a media file or of the timeline's mixed sound (via ffmpeg).</summary>
+    /// <summary>16 kHz mono PCM of a media file or of the timeline's mixed sound (via ffmpeg). Desktop only.</summary>
     public static float[] Pcm16k(string ff, string file, double maxSeconds = 0)
     {
+#if ANDROID || IOS
+        throw new PlatformNotSupportedException("Use PlatformMedia.TimelinePcm16kAsync on a phone; ffmpeg cannot be started.");
+#else
         var psi = new ProcessStartInfo(ff) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         var args = new List<string> { "-v", "error", "-i", file, "-vn" };
         if (maxSeconds > 0) args.AddRange(new[] { "-t", maxSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture) });
@@ -377,5 +380,6 @@ public sealed class WhisperEngine : IDisposable
         var b = ms.ToArray(); var r = new float[b.Length / 4];
         Buffer.BlockCopy(b, 0, r, 0, r.Length * 4);
         return r;
+#endif
     }
 }

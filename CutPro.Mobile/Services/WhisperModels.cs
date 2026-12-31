@@ -13,6 +13,24 @@ public static class WhisperModels
 
     public static string Dir => Path.Combine(FileSystem.AppDataDirectory, "CutPro", "Models", "whisper-base");
     public static bool Present => Files.All(f => File.Exists(Path.Combine(Dir, f.file)));
+    public const string RuntimeMissingMessage =
+        "Whisper needs the ONNX Runtime native library, which is missing from this build. Type captions instead, or rebuild with Microsoft.ML.OnnxRuntime 1.24.4 so the iOS xcframework is linked.";
+
+    public static bool RuntimeAvailable
+    {
+        get
+        {
+            try
+            {
+                _ = Microsoft.ML.OnnxRuntime.OrtEnv.Instance();
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     public static async Task EnsureAsync(IProgress<double>? progress)
     {

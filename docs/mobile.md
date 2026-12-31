@@ -33,8 +33,8 @@ So the mobile MVP uses **platform media APIs**:
 |---|---|---|
 | Probe / thumbnail | `MediaMetadataRetriever` | `AVAsset` + `AVAssetImageGenerator` |
 | Preview | Thumbnail of the frame under the playhead | Same (Mac build) |
-| Decode PCM for Whisper | `MediaExtractor` + `MediaCodec` → 16 kHz mono | Stubbed until a Mac/`AVAssetReader` pass |
-| Export | Jetpack **Media3 Transformer** (trim, concat, transcode H.264/AAC) | **AVMutableComposition** + `AVAssetExportSession` |
+| Decode PCM for Whisper | `MediaExtractor` + `MediaCodec` → 16 kHz mono | `AVAssetReader` → 16 kHz mono |
+| Export | Jetpack **Media3 Transformer** (trim, concat, transcode H.264/AAC) | **AVMutableComposition** + loaded tracks + `AVAssetExportSession` |
 | Save / share | MediaStore `Movies/V-Edit` + MAUI share sheet | Photos library + share sheet |
 
 `CutPro.Core` still contains `MobileExportPlan` / `MobileFfmpeg`: an ffmpeg filter graph used by Core tests on a machine that already has ffmpeg (this Linux agent exported a 1080×1920 Short that way). The phone apps do **not** ship ffmpeg.
@@ -64,8 +64,7 @@ If ffmpeg is on PATH (developer machine), `PlatformExport` will use it so titles
 ## What is stubbed or partial
 
 - Live video playback (preview is the current thumbnail, not a scrubbable player)
-- iOS pixel-accurate auto-reframe and Whisper PCM decode (need a Mac to finish and test)
-- Burning titles/captions and mixing music on the **platform** exporters (the Core ffmpeg plan does this; Media3/AVFoundation currently concat/trim)
+- Burning titles/captions on the **platform** exporters (the Core ffmpeg plan does this; Media3 currently concat/trim; iOS composition applies 9:16/16:9 crop and can mix music)
 - Multi-track, effects, Lumetri, masks, publishing uploads
 - Store signing identities (placeholders only)
 
@@ -122,19 +121,25 @@ iOS cannot be compiled on Linux or Windows. On a Mac:
 3. In Xcode, sign in with the Apple ID that has the paid Apple Developer Program.
 4. Register bundle ID `app.vedit.mobile` (or change `<ApplicationId>` first) under Certificates, Identifiers & Profiles.
 5. Create an Apple Development certificate and a development provisioning profile for that bundle ID (Xcode automatic signing is fine).
-6. Build:
+6. Build. Xcode 27.x is newer than the Xcode version .NET 9 / maui-ios 9.0.120 was validated against, so pass `-p:ValidateXcodeVersion=false` until the workload catches up:
 
 ```bash
-dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -c Debug
+dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -c Debug \
+  -p:ValidateXcodeVersion=false
 ```
 
-7. Run on a simulator or a plugged-in iPhone from Visual Studio, VS Code, or:
+7. Boot the iPhone 15 Pro simulator (iOS 17.5) and run:
 
 ```bash
-dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -t:Run -p:_DeviceName=:v2:udid=<UDID>
+xcrun simctl list devices available
+dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -t:Run -c Debug \
+  -p:ValidateXcodeVersion=false \
+  -p:_DeviceName=:v2:udid=<SIMULATOR_UDID>
 ```
 
-`Platforms/iOS/Info.plist` already asks for photo library read/write. Finish `AVAssetReader` PCM and Core Animation title burn-in on the Mac before shipping captions/titles on iOS export.
+Re-test export: import two camera-roll clips, trim each, tap Export, then Share. The MP4 should write and the share sheet should open. Captions → Generate with Whisper needs the model download and the ONNX Runtime xcframework linked by `Microsoft.ML.OnnxRuntime` 1.24.4.
+
+`Platforms/iOS/Info.plist` already asks for photo library read/write. Title/caption burn-in on the AVFoundation exporter is still a follow-up; the on-screen title overlay is a single label.
 
 ## Android signing and Play Store
 

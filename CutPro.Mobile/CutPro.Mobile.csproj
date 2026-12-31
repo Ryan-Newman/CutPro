@@ -16,7 +16,7 @@
 		<!-- Register this ID in Apple Developer and Google Play before store submission. -->
 		<ApplicationId>app.vedit.mobile</ApplicationId>
 
-		<!-- Mobile preview version. Do not lockstep with desktop AppInfo.Version (1.0.2). -->
+		<!-- Mobile preview version. Do not lockstep with desktop AppInfo.Version. -->
 		<ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
 		<ApplicationVersion>1</ApplicationVersion>
 
@@ -35,7 +35,8 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.9" />
-		<PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.1" />
+		<!-- 1.24.4 ships net9.0-ios18.0 targets and the iOS xcframework. 1.22.1 only published net8.0-ios targets, so net9.0-ios apps missed the native library. -->
+		<PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.4" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -46,6 +47,18 @@
 		<PackageReference Include="Xamarin.AndroidX.Media3.Transformer" Version="1.5.1.1" />
 		<PackageReference Include="Xamarin.AndroidX.Media3.Common" Version="1.5.1.1" />
 		<PackageReference Include="Xamarin.AndroidX.Media3.Effect" Version="1.5.1.1" />
+	</ItemGroup>
+
+	<!-- Fallback: if NuGet does not apply the net9.0-ios18.0 NativeReference to a net9.0-ios app, link the xcframework ourselves. -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<NativeReference Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime\1.24.4\runtimes\ios\native\onnxruntime.xcframework.zip" Condition="Exists('$(NuGetPackageRoot)microsoft.ml.onnxruntime\1.24.4\runtimes\ios\native\onnxruntime.xcframework.zip')">
+			<Kind>Static</Kind>
+			<IsCxx>True</IsCxx>
+			<SmartLink>True</SmartLink>
+			<ForceLoad>True</ForceLoad>
+			<LinkerFlags>-lc++</LinkerFlags>
+			<WeakFrameworks>CoreML</WeakFrameworks>
+		</NativeReference>
 	</ItemGroup>
 
 </Project>

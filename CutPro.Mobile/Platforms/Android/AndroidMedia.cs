@@ -6,7 +6,10 @@ namespace CutPro.Mobile;
 
 public static partial class PlatformMedia
 {
-    private static partial MobileMedia? ProbeNative(string path, string thumbDir)
+    private static partial Task<MobileMedia?> ProbeNativeAsync(string path, string thumbDir) =>
+        Task.FromResult(ProbeNative(path, thumbDir));
+
+    static MobileMedia? ProbeNative(string path, string thumbDir)
     {
         try
         {

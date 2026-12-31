@@ -73,7 +73,11 @@ public sealed class EditorSession
     {
         if (Project.Clips.Count == 0) throw new InvalidOperationException("Import a clip first.");
         await WhisperModels.EnsureAsync(progress);
+        if (!WhisperModels.RuntimeAvailable)
+            throw new InvalidOperationException(WhisperModels.RuntimeMissingMessage);
         var pcm = await PlatformMedia.TimelinePcm16kAsync(Project);
+        if (pcm.Length < 1600)
+            throw new InvalidOperationException("Could not decode speech audio from the timeline on this device.");
         using var whisper = new WhisperEngine(WhisperModels.Dir);
         var result = whisper.TranscribeTimed(pcm, null, progress, CancellationToken.None);
         Project.Captions = MobileCaptions.FromSegments(result.Segments.Select(s => (s.Start, s.End, s.Text)));
@@ -96,6 +100,8 @@ public sealed class EditorSession
 #endif
         try
         {
+            // iOS and Android cannot spawn ffmpeg. Demo colour clips are a desktop/CI convenience only.
+            if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) return;
             var tools = FfmpegLocator.Find();
             if (tools.Ffmpeg == null) return;
             string a = Path.Combine(MediaDir, "demo-a.mp4");
@@ -104,7 +110,8 @@ public sealed class EditorSession
             if (!File.Exists(b)) await SynthAsync(tools.Ffmpeg, b, "0x6a4a12", 3);
             await ImportAsync(a);
             await ImportAsync(b);
-            MobileTimeline.AddTitle(Project, "V-Edit", 0.2, 2.2);
+            if (Project.Titles.Count == 0)
+                MobileTimeline.AddTitle(Project, "V-Edit", 0.2, 2.2);
             Save();
         }
         catch
@@ -127,11 +134,16 @@ public sealed class EditorSession
 
     static async Task SynthAsync(string ffmpeg, string path, string color, double seconds)
     {
+#if ANDROID || IOS
+        await Task.CompletedTask;
+        throw new PlatformNotSupportedException("ffmpeg cannot be started on this device.");
+#else
         var psi = new System.Diagnostics.ProcessStartInfo(ffmpeg) { RedirectStandardError = true, UseShellExecute = false };
         foreach (var a in new[] { "-y", "-v", "error", "-f", "lavfi", "-i", $"color=c={color}:s=1280x720:d={seconds}:r=30", "-f", "lavfi", "-i", $"sine=f=440:d={seconds}", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path })
             psi.ArgumentList.Add(a);
         using var p = System.Diagnostics.Process.Start(psi)!;
         await p.WaitForExitAsync();
+#endif
     }
 }
 

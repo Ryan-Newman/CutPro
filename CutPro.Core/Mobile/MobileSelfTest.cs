@@ -73,6 +73,19 @@ public static class MobileSelfTest
         Check("theme accent", MobileTheme.Accent == "#C9A227");
         Check("android paths compile", AppPaths.ProductFolder == "CutPro");
 
+        // Trimmed multi-clip export plan: ranges must stay inside each source and concat every clip.
+        var trimmed = new MobileProject { Vertical = false };
+        var ta = new MobileMedia { Name = "a.mp4", Path = "/tmp/a.mp4", Kind = MobileMediaKind.Video, Duration = 10, Width = 1920, Height = 1080, HasAudio = true };
+        var tb = new MobileMedia { Name = "b.mp4", Path = "/tmp/b.mp4", Kind = MobileMediaKind.Video, Duration = 8, Width = 1280, Height = 720, HasAudio = true };
+        var ca = MobileTimeline.AddClip(trimmed, ta);
+        var cb = MobileTimeline.AddClip(trimmed, tb);
+        Check("trim first clip", MobileTimeline.Trim(trimmed, ca.Id, 1.0, 3.5));
+        Check("trim second clip", MobileTimeline.Trim(trimmed, cb.Id, 0.5, 2.5));
+        Check("trimmed duration", Math.Abs(trimmed.Duration - 4.5) < 1e-6, $"d={trimmed.Duration}");
+        var trimmedPlan = MobileExportPlan.Build(trimmed, "/tmp/vedit-trimmed.mp4", MobileFfmpeg.FindFont());
+        Check("trimmed plan seeks first clip", trimmedPlan.Arguments.Contains("-ss") && trimmedPlan.Arguments.Contains("1"));
+        Check("trimmed plan concats two", trimmedPlan.FilterGraph.Contains("concat=n=2"));
+
         log.WriteLine(fail == 0 ? "MOBILE ALL PASSED" : $"{fail} MOBILE FAILED");
         return fail == 0 ? 0 : 1;
     }

@@ -7,6 +7,7 @@ public partial class MainPage : ContentPage
     readonly EditorSession session = new();
     string? selectedId;
     bool sliding;
+    bool started;
     string? lastExport;
 
     public MainPage()
@@ -15,6 +16,8 @@ public partial class MainPage : ContentPage
         session.LoadOrNew();
         Loaded += async (_, _) =>
         {
+            if (started) return;
+            started = true;
             await session.EnsureDemoAsync();
             Refresh();
         };
@@ -85,7 +88,7 @@ public partial class MainPage : ContentPage
 
     void UpdateOverlays()
     {
-        var title = session.Project.Titles.LastOrDefault(t => session.Time >= t.Start && session.Time < t.Start + t.Duration);
+        var title = session.Project.Titles.FirstOrDefault(t => session.Time >= t.Start && session.Time < t.Start + t.Duration);
         TitleOverlay.Text = title?.Text ?? "";
         CaptionOverlay.Text = MobileCaptions.At(session.Project.Captions, session.Time)?.Text ?? "";
     }

@@ -1,71 +1,223 @@
 using AVFoundation;
+using CoreGraphics;
 using CoreMedia;
 using CutPro;
 using Foundation;
-using Photos;
 
 namespace CutPro.Mobile;
 
-/// <summary>iOS export via AVMutableComposition. Titles/captions burn-in is a follow-up using Core Animation layers.</summary>
+/// <summary>
+/// iOS export via AVMutableComposition. AVFoundation error -11838 (Operation Not Supported For Asset)
+/// happens when tracks are read before the AVURLAsset has loaded them, or when a composition has no
+/// usable video segments. This path loads tracks asynchronously, inserts only loaded ranges, and
+/// attaches a video composition whose instruction covers the full composition duration.
+/// </summary>
 public static partial class PlatformExport
 {
-    private static partial Task ExportNativeAsync(MobileProject project, string outputPath, IProgress<double>? progress)
+    private static partial async Task ExportNativeAsync(MobileProject project, string outputPath, IProgress<double>? progress)
     {
-        var tcs = new TaskCompletionSource();
-        try
+        if (project.Clips.Count == 0)
+            throw new InvalidOperationException("Timeline is empty.");
+
+        var composition = new AVMutableComposition();
+        var videoTrack = composition.AddMutableTrack(AVMediaTypes.Video.GetConstant()!, 0)
+            ?? throw new InvalidOperationException("Could not create a composition video track.");
+        var audioTrack = composition.AddMutableTrack(AVMediaTypes.Audio.GetConstant()!, 1);
+
+        var cursor = CMTime.Zero;
+        CGSize render = new(project.OutWidth, project.OutHeight);
+        var layer = AVMutableVideoCompositionLayerInstruction.FromAssetTrack(videoTrack);
+        bool anyVideo = false;
+
+        foreach (var clip in project.Clips)
         {
-            var composition = new AVMutableComposition();
-            var videoTrack = composition.AddMutableTrack(AVMediaTypes.Video.GetConstant()!, 0);
-            var audioTrack = composition.AddMutableTrack(AVMediaTypes.Audio.GetConstant()!, 0);
-            var cursor = CMTime.Zero;
-            foreach (var clip in project.Clips)
+            var media = project.MediaOf(clip) ?? throw new InvalidOperationException("Missing media");
+            if (!File.Exists(media.Path))
+                throw new InvalidOperationException("Media file is missing: " + media.Name);
+
+            var asset = await LoadAssetAsync(media.Path);
+            var videoTracks = await LoadTracksAsync(asset, AVMediaTypes.Video);
+            var audioTracks = await LoadTracksAsync(asset, AVMediaTypes.Audio);
+            var assetDuration = await LoadDurationAsync(asset);
+
+            double start = Math.Max(0, clip.SourceIn);
+            double end = clip.SourceOut;
+            if (assetDuration.Seconds > 0)
+                end = Math.Min(end, assetDuration.Seconds);
+            if (end - start < 0.05)
+                throw new InvalidOperationException($"Clip {media.Name} has an empty trim range.");
+
+            var range = new CMTimeRange
             {
-                var media = project.MediaOf(clip) ?? throw new InvalidOperationException("Missing media");
-                var asset = AVAsset.FromUrl(NSUrl.FromFilename(media.Path));
-                var range = new CMTimeRange
-                {
-                    Start = CMTime.FromSeconds(clip.SourceIn, 600),
-                    Duration = CMTime.FromSeconds(clip.Duration, 600),
-                };
-                var v = asset.TracksWithMediaType(AVMediaTypes.Video.GetConstant()!).FirstOrDefault();
-                if (v != null && videoTrack != null) videoTrack.InsertTimeRange(range, v, cursor, out _);
-                var a = asset.TracksWithMediaType(AVMediaTypes.Audio.GetConstant()!).FirstOrDefault();
-                if (a != null && audioTrack != null) audioTrack.InsertTimeRange(range, a, cursor, out _);
-                cursor = CMTime.Add(cursor, range.Duration);
-            }
-            if (File.Exists(outputPath)) File.Delete(outputPath);
-            var exporter = new AVAssetExportSession(composition, AVAssetExportSession.PresetHighestQuality)
-            {
-                OutputUrl = NSUrl.FromFilename(outputPath),
-                OutputFileType = AVFileTypes.Mpeg4.GetConstant()!,
-                ShouldOptimizeForNetworkUse = true,
+                Start = CMTime.FromSeconds(start, 600),
+                Duration = CMTime.FromSeconds(end - start, 600),
             };
-            progress?.Report(0.1);
-            exporter.ExportAsynchronously(() =>
+
+            if (videoTracks.Length > 0)
             {
-                if (exporter.Status == AVAssetExportSessionStatus.Completed)
-                {
-                    progress?.Report(1);
-                    tcs.TrySetResult();
-                }
-                else tcs.TrySetException(new InvalidOperationException(exporter.Error?.LocalizedDescription ?? "iOS export failed"));
-            });
+                if (!videoTrack.InsertTimeRange(range, videoTracks[0], cursor, out var vErr) || vErr != null)
+                    throw new InvalidOperationException(vErr?.LocalizedDescription ?? "Could not insert video into the composition.");
+                anyVideo = true;
+                if (layer != null)
+                    layer.SetTransform(CoverTransform(videoTracks[0], render, clip.Pan), cursor);
+            }
+            else if (media.Kind != MobileMediaKind.Image)
+            {
+                throw new InvalidOperationException($"{media.Name} has no video track AVFoundation can read.");
+            }
+
+            if (audioTracks.Length > 0 && audioTrack != null)
+            {
+                if (!audioTrack.InsertTimeRange(range, audioTracks[0], cursor, out var aErr) || aErr != null)
+                    throw new InvalidOperationException(aErr?.LocalizedDescription ?? "Could not insert audio into the composition.");
+            }
+
+            cursor = CMTime.Add(cursor, range.Duration);
         }
-        catch (Exception ex) { tcs.TrySetException(ex); }
-        return tcs.Task;
+
+        if (!anyVideo || composition.Duration.Seconds <= 0)
+            throw new InvalidOperationException("The composition has no video to export.");
+
+        if (project.Music != null && project.MediaOf(project.Music.MediaId) is { } music && File.Exists(music.Path))
+        {
+            var musicAsset = await LoadAssetAsync(music.Path);
+            var musicTracks = await LoadTracksAsync(musicAsset, AVMediaTypes.Audio);
+            if (musicTracks.Length > 0)
+            {
+                var musicComp = composition.AddMutableTrack(AVMediaTypes.Audio.GetConstant()!, 2);
+                if (musicComp != null)
+                {
+                    var musicDur = await LoadDurationAsync(musicAsset);
+                    double take = Math.Min(composition.Duration.Seconds, Math.Max(0.05, musicDur.Seconds));
+                    var musicRange = new CMTimeRange { Start = CMTime.Zero, Duration = CMTime.FromSeconds(take, 600) };
+                    musicComp.InsertTimeRange(musicRange, musicTracks[0], CMTime.Zero, out _);
+                }
+            }
+        }
+
+        if (File.Exists(outputPath)) File.Delete(outputPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+
+        var instruction = new AVMutableVideoCompositionInstruction
+        {
+            TimeRange = new CMTimeRange { Start = CMTime.Zero, Duration = composition.Duration },
+        };
+        if (layer != null)
+            instruction.LayerInstructions = new AVVideoCompositionLayerInstruction[] { layer };
+
+        var videoComposition = new AVMutableVideoComposition
+        {
+            RenderSize = render,
+            FrameDuration = new CMTime(1, (int)Math.Max(1, Math.Round(project.Fps))),
+            Instructions = new AVVideoCompositionInstruction[] { instruction },
+        };
+
+        progress?.Report(0.1);
+        var preset = AVAssetExportSession.Preset1280x720;
+        if (project.Vertical) preset = AVAssetExportSession.PresetHighestQuality;
+        using var exporter = new AVAssetExportSession(composition, preset)
+            ?? throw new InvalidOperationException("Could not create an export session for this composition.");
+        exporter.OutputUrl = NSUrl.FromFilename(outputPath);
+        exporter.OutputFileType = AVFileTypes.Mpeg4.GetConstant()!;
+        exporter.ShouldOptimizeForNetworkUse = true;
+        exporter.VideoComposition = videoComposition;
+
+        await ExportSessionAsync(exporter);
+        if (exporter.Status != AVAssetExportSessionStatus.Completed)
+        {
+            var err = exporter.Error;
+            string detail = err == null ? exporter.Status.ToString() : $"{err.LocalizedDescription} ({err.Code})";
+            throw new InvalidOperationException("iOS export failed: " + detail);
+        }
+        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length < 32)
+            throw new InvalidOperationException("iOS export produced no file.");
+        progress?.Report(1);
     }
 
-    private static partial Task SaveToLibraryNativeAsync(string path)
+    private static partial async Task SaveToLibraryNativeAsync(string path)
     {
+        if (!File.Exists(path))
+            throw new InvalidOperationException("Export the video before saving it to Photos.");
+
+        var status = await Photos.PHPhotoLibrary.RequestAuthorizationAsync();
+        if (status != Photos.PHAuthorizationStatus.Authorized && status != Photos.PHAuthorizationStatus.Limited)
+            throw new InvalidOperationException("Photos access is required to save the export. You can still use Share.");
+
         var tcs = new TaskCompletionSource();
-        PHPhotoLibrary.SharedPhotoLibrary.PerformChanges(() =>
+        Photos.PHPhotoLibrary.SharedPhotoLibrary.PerformChanges(() =>
         {
-            PHAssetChangeRequest.FromVideo(NSUrl.FromFilename(path));
+            Photos.PHAssetChangeRequest.FromVideo(NSUrl.FromFilename(path));
         }, (ok, err) =>
         {
             if (ok) tcs.TrySetResult();
             else tcs.TrySetException(new InvalidOperationException(err?.LocalizedDescription ?? "Could not save to Photos"));
         });
+        await tcs.Task;
+    }
+
+    internal static async Task<AVUrlAsset> LoadAssetAsync(string path)
+    {
+        var url = NSUrl.FromFilename(path);
+        var asset = new AVUrlAsset(url, new NSDictionary(AVUrlAsset.PreferPreciseDurationAndTimingKey, NSNumber.FromBoolean(true)));
+        await LoadKeysAsync(asset, "tracks", "duration", "playable");
+        return asset;
+    }
+
+    internal static async Task<AVAssetTrack[]> LoadTracksAsync(AVAsset asset, AVMediaTypes type)
+    {
+        await LoadKeysAsync(asset, "tracks");
+        return asset.TracksWithMediaType(type.GetConstant()!) ?? Array.Empty<AVAssetTrack>();
+    }
+
+    static async Task<CMTime> LoadDurationAsync(AVAsset asset)
+    {
+        await LoadKeysAsync(asset, "duration");
+        return asset.Duration;
+    }
+
+    static Task LoadKeysAsync(AVAsset asset, params string[] keys)
+    {
+        var tcs = new TaskCompletionSource();
+        asset.LoadValuesAsynchronously(keys, () =>
+        {
+            foreach (var key in keys)
+            {
+                var status = asset.StatusOfValue(key, out var error);
+                if (status == AVKeyValueStatus.Failed)
+                {
+                    tcs.TrySetException(new InvalidOperationException(error?.LocalizedDescription ?? "Could not load " + key));
+                    return;
+                }
+            }
+            tcs.TrySetResult();
+        });
         return tcs.Task;
+    }
+
+    static Task ExportSessionAsync(AVAssetExportSession exporter)
+    {
+        var tcs = new TaskCompletionSource();
+        exporter.ExportAsynchronously(() => tcs.TrySetResult());
+        return tcs.Task;
+    }
+
+    static CGAffineTransform CoverTransform(AVAssetTrack track, CGSize render, double pan)
+    {
+        var size = track.NaturalSize;
+        var preferred = track.PreferredTransform;
+        var transformed = CGRect.Empty;
+        transformed.Size = size;
+        transformed = preferred.TransformRect(transformed);
+        double srcW = Math.Abs(transformed.Width);
+        double srcH = Math.Abs(transformed.Height);
+        if (srcW < 2 || srcH < 2) { srcW = Math.Max(2, size.Width); srcH = Math.Max(2, size.Height); }
+        double scale = Math.Max(render.Width / srcW, render.Height / srcH);
+        double scaledW = srcW * scale, scaledH = srcH * scale;
+        double maxX = Math.Max(0, scaledW - render.Width);
+        double x = -maxX * (0.5 + pan / 200.0);
+        double y = -(scaledH - render.Height) / 2.0;
+        var t = CGAffineTransform.MakeScale((nfloat)scale, (nfloat)scale);
+        t = CGAffineTransform.Translate(t, (nfloat)x, (nfloat)y);
+        return CGAffineTransform.Multiply(preferred, t);
     }
 }
