@@ -346,7 +346,7 @@ public partial class MainWindow
             Grid.SetColumn(studioSourceHost, 0);
             Grid.SetRow(studioSourceHost, 0);
             if (!host.Children.Contains(studioSourceHost)) host.Children.Add(studioSourceHost);
-            if (SourceView.Parent is Panel parent && parent != studioSourceHost)
+            if (!ReferenceEquals(SourceView.Parent, studioSourceHost) && SourceView.Parent is Panel parent)
             {
                 sourceHome ??= parent;
                 parent.Children.Remove(SourceView);
