@@ -117,7 +117,7 @@ This Linux Cloud Agent built the Debug APK. It has **no KVM**, so an emulator ca
 iOS cannot be compiled on Linux or Windows. On a Mac:
 
 1. Install Xcode from the Mac App Store and open it once to accept the license.
-2. Install the .NET 9 SDK and `dotnet workload install maui` (includes iOS).
+2. Install the .NET 9 SDK and the iOS workload: `dotnet workload install maui-ios`. A Mac that only has the iOS workload can build this project. On macOS, `CutPro.Mobile` defaults to `net9.0-ios` so restore does not require the Android workload (`NETSDK1147`). To build Android on that Mac, install `maui-android` and pass `-p:CutProMobileTargets=net9.0-android`. Do not pass `-p:TargetFrameworks=net9.0-ios`; that property is global and breaks `CutPro.Core`, which targets `net9.0`.
 3. In Xcode, sign in with the Apple ID that has the paid Apple Developer Program.
 4. Register bundle ID `app.vedit.mobile` (or change `<ApplicationId>` first) under Certificates, Identifiers & Profiles.
 5. Create an Apple Development certificate and a development provisioning profile for that bundle ID (Xcode automatic signing is fine).
@@ -136,6 +136,23 @@ dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -t:Run -c Debug \
   -p:ValidateXcodeVersion=false \
   -p:_DeviceName=:v2:udid=<SIMULATOR_UDID>
 ```
+
+8. Physical device (iPhone). Sign with your Apple Development certificate, then install:
+
+```bash
+dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -c Debug -r ios-arm64 \
+  -p:ValidateXcodeVersion=false \
+  -p:CodesignKey="Apple Development: <name>" \
+  -p:CodesignProvision="iOS Team Provisioning Profile: *"
+
+xcrun devicectl list devices
+xcrun devicectl device install app --device <DEVICE_UDID> \
+  CutPro.Mobile/bin/Debug/net9.0-ios/ios-arm64/CutPro.Mobile.app
+```
+
+iOS 27 requires the UIKit scene lifecycle for apps built with the iOS 27 SDK. `Platforms/iOS/Info.plist` declares `UIApplicationSceneManifest`, and `Platforms/iOS/SceneDelegate.cs` is the MAUI scene delegate. Without those, launch ends in `___UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption` (signal 5).
+
+The home-screen icon and splash use the same H6b V-Edit mark as the desktop `CutPro.ico` and `website/assets/logo-h6b.png`, on the Black & Gold `#0A0A0A` field. The iOS icon is opaque (no alpha).
 
 Re-test export: import two camera-roll clips, trim each, tap Export, then Share. The MP4 should write and the share sheet should open. Captions → Generate with Whisper needs the model download and the ONNX Runtime xcframework linked by `Microsoft.ML.OnnxRuntime` 1.24.4.
 

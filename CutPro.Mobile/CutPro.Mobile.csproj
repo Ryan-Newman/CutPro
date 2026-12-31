@@ -1,9 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<!-- Linux CI / this Cloud Agent can build Android. iOS is added on macOS. -->
-		<TargetFrameworks>net9.0-android</TargetFrameworks>
-		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">net9.0-android;net9.0-ios</TargetFrameworks>
+		<!-- Linux/Windows build Android. A Mac with only the iOS workload must not
+		     also list net9.0-android, or restore fails with NETSDK1147.
+		     Override with -p:CutProMobileTargets=net9.0-android (or both TFMs).
+		     Do not pass -p:TargetFrameworks=...; that also rewrites CutPro.Core. -->
+		<CutProMobileTargets Condition="'$(CutProMobileTargets)' == '' and !$([MSBuild]::IsOSPlatform('osx'))">net9.0-android</CutProMobileTargets>
+		<CutProMobileTargets Condition="'$(CutProMobileTargets)' == '' and $([MSBuild]::IsOSPlatform('osx'))">net9.0-ios</CutProMobileTargets>
+		<TargetFrameworks>$(CutProMobileTargets)</TargetFrameworks>
 
 		<OutputType>Exe</OutputType>
 		<RootNamespace>CutPro.Mobile</RootNamespace>
@@ -25,8 +29,15 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0A0A0A" />
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0A0A0A" BaseSize="128,128" />
+		<!-- H6b mark from website/assets/logo-h6b.png (same art as CutPro.ico).
+		     iOS uses the full opaque mark. Android adaptive background is solid #0A0A0A;
+		     the foreground is the same mark inset to the adaptive safe zone.
+		     Conditional items must come before any unconditional MauiIcon. -->
+		<MauiIcon Include="Resources\AppIcon\appicon.png" Color="#0A0A0A"
+		          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'" />
+		<MauiIcon Include="Resources\AppIcon\Android\appicon.png" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#0A0A0A"
+		          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
+		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0A0A0A" BaseSize="1024,1024" />
 		<MauiImage Include="Resources\Images\*" />
 		<MauiFont Include="Resources\Fonts\*" />
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
@@ -60,5 +71,13 @@
 			<WeakFrameworks>CoreML</WeakFrameworks>
 		</NativeReference>
 	</ItemGroup>
+
+	<!-- Resizetizer writes RGBA PNGs even when every pixel is opaque. App Store rejects an icon that still has an alpha channel. -->
+	<Target Name="StripIosAppIconAlpha"
+	        AfterTargets="ResizetizeImages"
+	        BeforeTargets="Build"
+	        Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<Exec Command="python3 &quot;$(MSBuildProjectDirectory)/build/StripPngAlpha.py&quot; &quot;$([MSBuild]::EnsureTrailingSlash('$(IntermediateOutputPath)'))resizetizer/r/Assets.xcassets/appicon.appiconset&quot; &quot;$([MSBuild]::EnsureTrailingSlash('$(IntermediateOutputPath)'))actool/cloned-assets/Assets.xcassets/appicon.appiconset&quot;" />
+	</Target>
 
 </Project>
