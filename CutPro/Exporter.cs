@@ -1441,12 +1441,55 @@ public static class Exporter
         return (args, string.Join(";\n", chains), temps);
     }
 
-    /// <summary>Runs ffmpeg. Reports progress 0..1. Returns null on success, otherwise an error text.</summary>
+    /// <summary>Sibling path ffmpeg writes first. The extension stays last so the muxer is unchanged.</summary>
+    public static string PartialPath(string output)
+    {
+        var full = Path.GetFullPath(output);
+        var dir = Path.GetDirectoryName(full) ?? "";
+        return Path.Combine(dir, Path.GetFileNameWithoutExtension(full) + ".vedit-partial" + Path.GetExtension(full));
+    }
+
+    /// <summary>Runs ffmpeg. Reports progress 0..1. Returns null on success, otherwise an error text.
+    /// A single output file is written beside the destination and replaced only after a successful render, so a failed or cancelled export leaves the previous file.</summary>
     /// <param name="nests">nested clips' pictures (null: rendered here first — <see cref="Nest.PrepareExport"/>, which also renders their sound)</param>
     public static async Task<string?> RunAsync(string ffmpeg, Editor ed, string output, IProgress<double> progress, CancellationToken ct,
                                                IReadOnlyDictionary<string, string>? titles = null, IReadOnlyDictionary<string, string>? masks = null,
                                                ExportSettings? opts = null, IProgress<string>? status = null,
                                                IReadOnlyDictionary<string, Nest.Picture>? nests = null)
+    {
+        bool sequence = opts?.ImageSequence == true;
+        string dest = Path.GetFullPath(output);
+        string work = sequence ? output : PartialPath(dest);
+        if (!sequence) try { if (File.Exists(work)) File.Delete(work); } catch { }
+        string? err;
+        try { err = await RunCoreAsync(ffmpeg, ed, work, progress, ct, titles, masks, opts, status, nests); }
+        catch (OperationCanceledException) { err = "Cancelled"; }
+        catch (Exception ex) { err = ex.Message; }
+        if (err != null)
+        {
+            if (!sequence) try { if (File.Exists(work)) File.Delete(work); } catch { }
+            return err;
+        }
+        if (!sequence)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Move(work, dest, true);
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(work)) File.Delete(work); } catch { }
+                return ex.Message;
+            }
+        }
+        return null;
+    }
+
+    static async Task<string?> RunCoreAsync(string ffmpeg, Editor ed, string output, IProgress<double> progress, CancellationToken ct,
+                                               IReadOnlyDictionary<string, string>? titles, IReadOnlyDictionary<string, string>? masks,
+                                               ExportSettings? opts, IProgress<string>? status,
+                                               IReadOnlyDictionary<string, Nest.Picture>? nests)
     {
         // smart rendering: copies of unchanged stretches, the rest encoded part by part (it calls back here for those, and for a normal export)
         if (opts != null && SmartRender.Applies(opts))
