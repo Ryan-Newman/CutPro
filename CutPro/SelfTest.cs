@@ -558,6 +558,23 @@ public static class SelfTest
                   File.ReadAllText(transcriptUi).Contains("MissingToolsMessage()", StringComparison.Ordinal)
                   && File.ReadAllText(captionsUi).Contains("MissingToolsMessage()", StringComparison.Ordinal));
         }
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "vedit-export-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var dest = Path.Combine(dir, "keep.mp4");
+            try
+            {
+                File.WriteAllText(dest, "previous export");
+                var edFail = Fresh(out _);
+                var err = Exporter.RunAsync(Path.Combine(dir, "missing-ffmpeg.exe"), edFail, dest, new Progress<double>(), CancellationToken.None)
+                    .GetAwaiter().GetResult();
+                Check("a failed export leaves the previous file and no partial",
+                      err != null && File.ReadAllText(dest) == "previous export" && !File.Exists(Exporter.PartialPath(dest)));
+                Check("export partial path keeps the container extension",
+                      Path.GetExtension(Exporter.PartialPath(dest)) == ".mp4" && Exporter.PartialPath(dest).Contains(".vedit-partial", StringComparison.Ordinal));
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
         Check("installed version is a dotted release", UpdateCheck.TryParseVersion(AppInfo.Version, out _));
         Check("release URL is the live site metadata", AppInfo.ReleaseUrl == AppInfo.Website.TrimEnd('/') + "/release.json" && AppInfo.Website == "https://v-edit.app");
         Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));

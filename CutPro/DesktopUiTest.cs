@@ -242,7 +242,7 @@ static class DesktopUiTest
         var skip = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Skip"));
         check("tutorial overlay shows Skip", skip is { IsVisible: true });
         if (skip != null) ShortsUiTest.Invoke(skip);
-        ShortsUiTest.Pump(200);
+        ShortsUiTest.Wait(() => ShortsUiTest.Visuals<Button>(main).All(b => !Equals(b.Content, "Skip") || !b.IsVisible), 2000);
         check("tutorial Skip dismisses the overlay", ShortsUiTest.Visuals<Button>(main).All(b => !Equals(b.Content, "Skip") || !b.IsVisible));
     }
 
