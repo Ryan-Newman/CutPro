@@ -69,7 +69,19 @@ jobs:
         run: |
           $exe = Get-ChildItem "CutPro/bin/Release" -Recurse -Filter CutPro.exe | Select-Object -First 1
           if (-not $exe) { throw "CutPro.exe was not built." }
+          $shots = Join-Path $env:RUNNER_TEMP "autoclip-shots"
+          New-Item -ItemType Directory -Force -Path $shots | Out-Null
+          $env:CUTPRO_AUTOCLIP_SHOTS = $shots
+          $env:CUTPRO_THEME = "Black & Gold"
           $out = Join-Path $env:RUNNER_TEMP "selftest.txt"
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--selftest", $out) -PassThru -Wait
           if (Test-Path $out) { Get-Content $out | Where-Object { $_ -notmatch '^PASS' } }
           if ($p.ExitCode -ne 0) { throw "selftest failed with exit $($p.ExitCode)" }
+          Get-ChildItem $shots -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+      - name: Upload Auto Clip screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autoclip-black-gold
+          path: ${{ runner.temp }}/autoclip-shots
+          if-no-files-found: warn

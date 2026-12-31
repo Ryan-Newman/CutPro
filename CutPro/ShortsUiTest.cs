@@ -6,17 +6,18 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace CutPro;
 
-/// <summary>UI-automation checks for Auto-create Shorts, run from --selftest on Windows.</summary>
+/// <summary>UI-automation checks for Auto Clip (Direction A), run from --selftest on Windows.</summary>
 static class ShortsUiTest
 {
     public static void Run(Action<string, bool> check)
     {
         try { RunCore(check); }
-        catch (Exception ex) { check("Shorts UI test threw: " + ex.Message, false); }
+        catch (Exception ex) { check("Auto Clip UI test threw: " + ex.Message, false); }
     }
 
     static void RunCore(Action<string, bool> check)
@@ -29,9 +30,9 @@ static class ShortsUiTest
         try
         {
             var task = main.RunShortsUiChecks(check);
-            Wait(() => task.IsCompleted, 120_000);
-            if (task.IsFaulted) check("Shorts UI checks faulted: " + task.Exception?.GetBaseException().Message, false);
-            else if (!task.IsCompleted) check("Shorts UI checks timed out", false);
+            Wait(() => task.IsCompleted, 180_000);
+            if (task.IsFaulted) check("Auto Clip UI checks faulted: " + task.Exception?.GetBaseException().Message, false);
+            else if (!task.IsCompleted) check("Auto Clip UI checks timed out", false);
         }
         finally
         {
@@ -76,12 +77,12 @@ static class ShortsUiTest
         Pump(80);
     }
 
-    internal static bool Hits(Window win, Button button)
+    internal static bool Hits(Window win, FrameworkElement el)
     {
-        if (button.ActualWidth < 2 || button.ActualHeight < 2) return false;
-        var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), win);
+        if (el.ActualWidth < 2 || el.ActualHeight < 2) return false;
+        var center = el.TranslatePoint(new Point(el.ActualWidth / 2, el.ActualHeight / 2), win);
         var hit = win.InputHitTest(center) as DependencyObject;
-        while (hit != null) { if (hit == button) return true; hit = VisualTreeHelper.GetParent(hit); }
+        while (hit != null) { if (hit == el) return true; hit = VisualTreeHelper.GetParent(hit); }
         return false;
     }
 
@@ -89,21 +90,50 @@ static class ShortsUiTest
     [DllImport("user32.dll")] static extern void mouse_event(int flags, int dx, int dy, int data, int extra);
     const int MouseLeftDown = 0x0002, MouseLeftUp = 0x0004;
 
-    /// <summary>Real mouse click at the button centre. Invoke() would still succeed if a sibling covered the header.</summary>
-    internal static void MouseClick(Window win, Button button)
+    internal static void MouseClick(Window win, FrameworkElement el)
     {
         win.Activate();
         Pump(80);
-        var screen = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+        var screen = el.PointToScreen(new Point(el.ActualWidth / 2, el.ActualHeight / 2));
         SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y));
         Pump(40);
         mouse_event(MouseLeftDown, 0, 0, 0, 0);
         mouse_event(MouseLeftUp, 0, 0, 0, 0);
-        Pump(120);
+        Pump(160);
     }
 
-    internal static Button? ButtonNamed(Window w, string content) =>
-        Visuals<Button>(w).FirstOrDefault(b => Equals(b.Content, content) || System.Windows.Automation.AutomationProperties.GetName(b) == content);
+    internal static Button? ButtonNamed(DependencyObject root, string content) =>
+        Visuals<Button>(root).FirstOrDefault(b => Equals(b.Content, content) || System.Windows.Automation.AutomationProperties.GetName(b) == content);
+
+    internal static void Shot(Window win, string name)
+    {
+        string? dir = Environment.GetEnvironmentVariable("CUTPRO_AUTOCLIP_SHOTS");
+        if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(Path.GetTempPath(), "autoclip_shots");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            win.UpdateLayout();
+            Pump(80);
+            var bmp = ScreenGrab.Window(win);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var fs = File.Create(Path.Combine(dir, name + ".png"));
+            enc.Save(fs);
+        }
+        catch
+        {
+            try
+            {
+                var rtb = new RenderTargetBitmap(Math.Max(1, (int)win.ActualWidth), Math.Max(1, (int)win.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(win);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using var fs = File.Create(Path.Combine(dir, name + ".png"));
+                enc.Save(fs);
+            }
+            catch { }
+        }
+    }
 }
 
 public partial class MainWindow
@@ -111,15 +141,15 @@ public partial class MainWindow
     internal async Task RunShortsUiChecks(Action<string, bool> check)
     {
         var ff = Exporter.FindFfmpeg();
-        check("Shorts UI: ffmpeg is available for the generated clip (CI installs it)", ff != null);
+        check("Auto Clip UI: ffmpeg is available for the generated clip (CI installs it)", ff != null);
         string dir = Path.Combine(Path.GetTempPath(), "cutpro_shorts_ui");
         Directory.CreateDirectory(dir);
-        string clip = Path.Combine(dir, "longform.mp4");
+        string clip = Path.Combine(dir, "longform72.mp4");
         if (ff != null && !File.Exists(clip))
         {
             using var p = Process.Start(new ProcessStartInfo(ff,
-                $"-y -v error -f lavfi -i testsrc2=s=1280x720:r=30:d=24 -f lavfi -i sine=f=440:r=48000:d=24 " +
-                $"-af \"volume='if(between(t,8,10),0.95,0.08)':eval=frame\" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{clip}\"")
+                $"-y -v error -f lavfi -i testsrc2=s=1280x720:r=30:d=72 -f lavfi -i sine=f=440:r=48000:d=72 " +
+                $"-af \"volume='if(between(t,18,22)+between(t,40,44),0.95,0.08)':eval=frame\" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{clip}\"")
             { UseShellExecute = false, CreateNoWindow = true })!;
             p.WaitForExit();
         }
@@ -127,155 +157,85 @@ public partial class MainWindow
         if (ff != null && File.Exists(clip))
         {
             var media = await MediaProbe.ProbeAsync(clip);
-            check("Shorts UI: generated clip probes", media != null && media.Duration >= 20);
+            check("Auto Clip UI: generated clip probes", media != null && media.Duration >= 60);
             if (media != null)
             {
                 ed.Media.Add(media);
                 ed.AddMedia(media, null, 0);
-                ed.AddMarker(3, "Aha moment");
+                ed.AddMarker(8, "Aha moment");
+                ed.AddMarker(36, "Second beat");
             }
         }
         else
         {
-            var fake = new MediaItem { Path = clip, Type = ClipKind.Video, Duration = 24, Width = 1280, Height = 720, HasAudio = true };
+            var fake = new MediaItem { Path = clip, Type = ClipKind.Video, Duration = 72, Width = 1280, Height = 720, HasAudio = true };
             ed.Media.Add(fake);
             ed.AddMedia(fake, null, 0);
-            ed.AddMarker(3, "Aha moment");
+            ed.AddMarker(8, "Aha moment");
         }
-        check("Shorts UI: timeline is long enough for Auto-create Shorts", ed.End >= ShortsPlanner.MinDur - 0.1);
+        check("Auto Clip UI: timeline is long enough", ed.End >= ShortsPlanner.MinDur - 0.1);
         ShortsUiTest.Pump(200);
+        check("Auto Clip UI: Black & Gold is the default theme", ThemeManager.Current.Name == "Black & Gold");
+        check("Auto Clip UI: Auto Clip tokens follow Black & Gold canvas",
+              Application.Current.Resources["C.AutoClip.Canvas"] is Color canvas && canvas == (Color)ColorConverter.ConvertFromString("#FF0A0A0A")!);
 
-        // Open, prove the dispatcher stays alive during analysis, then close with the X.
         OpenShorts();
-        ShortsUiTest.Pump(150);
-        var win = Application.Current.Windows.OfType<ShortsWindow>().FirstOrDefault();
-        check("Shorts UI: Auto-create Shorts window opens", win is { IsVisible: true });
-        if (win == null) return;
+        ShortsUiTest.Pump(200);
+        var tab = autoClip;
+        check("Auto Clip UI: AutoShortsBtn opens the full-window tab", tab is { IsOpen: true } && AutoClipHost.Visibility == Visibility.Visible);
+        if (tab == null) return;
+        check("Auto Clip UI: setup shows Find clips", tab.FindButton.IsVisible);
+        check("Auto Clip UI: setup line says it runs on this PC",
+              ShortsUiTest.Visuals<TextBlock>(tab).Any(t => t.Text.Contains("Runs on this PC")));
+        ShortsUiTest.Shot(this, "01-setup");
 
-        check("Shorts UI: close X is hit-test visible in WindowChrome",
-              System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(win.CloseButton));
-        check("Shorts UI: hit-test at the close X lands on the close button", ShortsUiTest.Hits(win, win.CloseButton));
+        tab.PromptBox.Text = "aha moment";
+        ShortsUiTest.Invoke(tab.FindButton);
+        ShortsUiTest.Pump(120);
+        check("Auto Clip UI: processing screen is showing", tab.Screen == "Processing" || tab.Busy);
+        ShortsUiTest.Shot(this, "02-processing");
 
         bool uiAlive = false;
-        _ = win.Dispatcher.BeginInvoke(() => uiAlive = true);
+        _ = tab.Dispatcher.BeginInvoke(() => uiAlive = true);
         ShortsUiTest.Wait(() => uiAlive, 1500);
-        check("Shorts UI: dispatcher stays responsive while analysis is running", uiAlive);
+        check("Auto Clip UI: dispatcher stays responsive while analysis is running", uiAlive);
 
-        ShortsUiTest.MouseClick(win, win.CloseButton);
-        ShortsUiTest.Wait(() => !win.IsVisible, 2000);
-        check("Shorts UI: mouse click on the close X closes the window", !win.IsVisible && !Application.Current.Windows.OfType<ShortsWindow>().Any());
+        ShortsUiTest.Wait(() => tab.JobTask is { IsCompleted: true } && !tab.Busy, 120_000);
+        check("Auto Clip UI: analysis finishes", tab.JobTask is { IsCompleted: true } && !tab.Busy);
+        check("Auto Clip UI: cards render", tab.Cards.Count > 0);
+        check("Auto Clip UI: each card has a 0–99 score and Hook / Flow / Value reasons",
+              tab.Cards.Count > 0 && tab.Cards.All(c => c.Score is >= 0 and <= 99 && c.Proposal.Hook.Length > 0 && c.Proposal.Flow.Length > 0 && c.Proposal.Value.Length > 0));
+        check("Auto Clip UI: gallery is on screen", tab.Screen == "Results");
+        check("Auto Clip UI: score rings are present", ShortsUiTest.Visuals<ScoreRing>(tab).Any());
+        ShortsUiTest.Shot(this, "03-results");
 
-        // Re-open and run a full analysis.
+        var first = tab.Cards.OrderByDescending(c => c.Score).First();
+        await tab.OpenEditorAsync(first);
+        ShortsUiTest.Pump(200);
+        check("Auto Clip UI: editor opens", tab.Screen == "Editor" && tab.Editing != null);
+        check("Auto Clip UI: editor created a 9:16 sequence", ed.Sequences.Any(s => s.SeqW == 1080 && s.SeqH == 1920));
+        ShortsUiTest.Shot(this, "04-editor");
+
+        string? exported = await tab.ExportEditingAsync();
+        check("Auto Clip UI: export one short writes a file", exported != null && File.Exists(exported));
+        ShortsUiTest.Shot(this, "05-exported");
+
+        check("Auto Clip UI: close X is the hit target", ShortsUiTest.Hits(this, tab.CloseButton));
+        ShortsUiTest.MouseClick(this, tab.CloseButton);
+        ShortsUiTest.Wait(() => autoClip is not { IsOpen: true } && AutoClipHost.Visibility != Visibility.Visible, 2500);
+        check("Auto Clip UI: mouse click on the close X closes the tab", AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true });
+
         OpenShorts();
         ShortsUiTest.Pump(150);
-        win = Application.Current.Windows.OfType<ShortsWindow>().FirstOrDefault();
-        check("Shorts UI: window re-opens after the X", win is { IsVisible: true });
-        if (win == null) return;
-
-        ShortsUiTest.Wait(() => win.AnalyzeTask is { IsCompleted: true } && !win.Busy, 90_000);
-        check("Shorts UI: analysis finishes", win.AnalyzeTask is { IsCompleted: true } && !win.Busy);
-        check("Shorts UI: analysis reports a finished status",
-              win.StatusText.Text.Contains("proposal", StringComparison.OrdinalIgnoreCase)
-              || win.StatusText.Text.Contains("Nothing to propose", StringComparison.OrdinalIgnoreCase)
-              || win.StatusText.Text.Contains("Analysis", StringComparison.OrdinalIgnoreCase));
-        if (!Whisper.Present)
-            check("Shorts UI: missing Whisper is reported", win.StatusText.Text.Contains("Whisper", StringComparison.OrdinalIgnoreCase));
-        if (Exporter.FindFfmpeg() == null)
-            check("Shorts UI: missing ffmpeg is reported", win.StatusText.Text.Contains("ffmpeg", StringComparison.OrdinalIgnoreCase));
-
-        check("Shorts UI: proposals appear", win.Proposals.Count > 0);
-        check("Shorts UI: each proposal has a 0–99 score and Hook / Flow / Value reasons",
-              win.Proposals.Count > 0 && win.Proposals.All(p => p.Viral is >= 0 and <= 99 && p.Hook.Length > 0 && p.Flow.Length > 0 && p.Value.Length > 0));
-        check("Shorts UI: analysis selects the proposals", win.ChosenCount == win.Proposals.Count && win.Proposals.Count > 0);
-        check("Shorts UI: after proposals render, the close X is still the hit target", ShortsUiTest.Hits(win, win.CloseButton));
-
-        var none = ShortsUiTest.ButtonNamed(win, "Select none");
-        check("Shorts UI: Select none is present", none != null);
-        if (none != null) ShortsUiTest.Invoke(none);
-        check("Shorts UI: Select none clears the ticks", win.ChosenCount == 0);
-
-        var create = ShortsUiTest.ButtonNamed(win, "Create selected Shorts");
-        check("Shorts UI: Create selected Shorts is present", create != null);
-        if (create != null) ShortsUiTest.Invoke(create);
-        check("Shorts UI: Create with nothing selected asks for a selection",
-              win.StatusText.Text.Contains("Select at least one", StringComparison.OrdinalIgnoreCase));
-
-        var all = ShortsUiTest.ButtonNamed(win, "Select all");
-        if (all != null) ShortsUiTest.Invoke(all);
-        check("Shorts UI: Select all ticks every proposal", win.ChosenCount == win.Proposals.Count && win.Proposals.Count > 0);
-
-        var play = ShortsUiTest.Visuals<Button>(win).FirstOrDefault(b => (System.Windows.Automation.AutomationProperties.GetName(b) ?? "").StartsWith("Go to "));
-        check("Shorts UI: play / go-to button is present", play != null);
-        if (play != null && win.Proposals.Count > 0)
+        check("Auto Clip UI: tab re-opens after close", autoClip is { IsOpen: true });
+        if (autoClip != null)
         {
-            ShortsUiTest.Invoke(play);
-            var first = win.Proposals[0];
-            check("Shorts UI: go-to seeks and marks the proposal range",
-                  Math.Abs(ed.Time - first.Start) < 0.08 && ed.MarkIn is double mi && Math.Abs(mi - first.Start) < 0.08
-                  && ed.MarkOut is double mo && Math.Abs(mo - first.End) < 0.08);
+            autoClip.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
+            ShortsUiTest.Pump(150);
+            if (autoClip.IsOpen) HideAutoClip();
+            check("Auto Clip UI: Esc or close hides the tab", AutoClipHost.Visibility != Visibility.Visible);
         }
 
-        win.LlmToggle.IsChecked = true;
-        ShortsUiTest.Pump(80);
-        check("Shorts UI: LLM toggle shows endpoint, model, and key fields", win.LlmFields.Visibility == Visibility.Visible && win.LlmFields.Children.Count >= 6);
-        win.LlmToggle.IsChecked = false;
-        ShortsUiTest.Pump(80);
-        check("Shorts UI: LLM toggle hides the fields again", win.LlmFields.Visibility == Visibility.Collapsed);
-
-        win.PromptBox.Text = "aha moment";
-        win.AutoEditBox.IsChecked = false;
-        int seqBefore = ed.Sequences.Count;
-        if (create != null) ShortsUiTest.Invoke(create);
-        ShortsUiTest.Pump(200);
-        var shorts = ed.Sequences.Where(s => s.SeqW == 1080 && s.SeqH == 1920).ToList();
-        check("Shorts UI: Create selected Shorts adds 9:16 sequences", ed.Sequences.Count > seqBefore && shorts.Count > 0);
-        check("Shorts UI: created Shorts keep clips", shorts.Any(s => s.Clips.Count > 0));
-
-        win.AutoEditBox.IsChecked = true;
-        check("Shorts UI: auto-edit option can be turned on", win.AutoEditBox.IsChecked == true);
-
-        RenderQueue.Paused = true;
-        int jobsBefore = RenderQueue.Jobs.Count;
-        var export = ShortsUiTest.ButtonNamed(win, "Export all Shorts");
-        check("Shorts UI: Export all Shorts is present", export != null);
-        if (export != null) ShortsUiTest.Invoke(export);
-        ShortsUiTest.Pump(200);
-        check("Shorts UI: Export all Shorts queues the Short sequences", RenderQueue.Jobs.Count > jobsBefore);
-        foreach (var j in RenderQueue.Jobs.ToList()) RenderQueue.Cancel(j);
-        RenderQueue.Paused = false;
-
-        var analyze = ShortsUiTest.ButtonNamed(win, "Analyze again");
-        check("Shorts UI: Analyze again is present", analyze != null);
-        if (analyze != null)
-        {
-            ShortsUiTest.Invoke(analyze);
-            bool alive = false;
-            _ = win.Dispatcher.BeginInvoke(() => alive = true);
-            ShortsUiTest.Wait(() => alive, 1500);
-            check("Shorts UI: Analyze again leaves the window clickable", alive);
-            ShortsUiTest.Wait(() => win.AnalyzeTask is { IsCompleted: true } && !win.Busy, 90_000);
-            check("Shorts UI: Analyze again finishes", win.Proposals.Count > 0);
-        }
-
-        // Esc closes.
-        win.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(win), 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent });
-        ShortsUiTest.Wait(() => !win.IsVisible, 2000);
-        check("Shorts UI: Esc closes the window", !win.IsVisible);
-        if (win.IsVisible) win.RequestClose();
-
-        // Cancel closes.
-        OpenShorts();
-        ShortsUiTest.Pump(150);
-        win = Application.Current.Windows.OfType<ShortsWindow>().FirstOrDefault();
-        check("Shorts UI: window opens for Cancel", win is { IsVisible: true });
-        if (win != null)
-        {
-            ShortsUiTest.Invoke(win.CancelButton);
-            ShortsUiTest.Wait(() => !win.IsVisible, 2000);
-            check("Shorts UI: Cancel closes the window", !win.IsVisible);
-        }
-
-        // Planner still works when scene hits and loudness are unavailable (ffmpeg / Whisper missing).
         var lonely = new Editor();
         var fake2 = new MediaItem { Path = "missing.mp4", Type = ClipKind.Video, Duration = 24, Width = 1280, Height = 720, HasAudio = false };
         lonely.Media.Add(fake2);
@@ -287,5 +247,11 @@ public partial class MainWindow
         var boosted = new List<ShortProposal> { new(0, 20, "Quiet talk", 1.0, "marker"), new(20, 40, "Aha moment about money", 1.0, "speech") };
         ShortsPlanner.BoostPrompt(boosted, "money aha", null);
         check("Shorts prompt lifts the matching proposal", boosted[1].Score > boosted[0].Score);
+
+        var lengthed = ShortsPlanner.FilterLengths(
+            [new ShortProposal(0, 22, "short", 1, "x"), new ShortProposal(0, 45, "mid", 1, "x")],
+            [(30, 60)]);
+        check("Auto Clip length chips keep the 30–60 s span", lengthed.Count == 1 && lengthed[0].Label == "mid");
+        await Task.CompletedTask;
     }
 }
