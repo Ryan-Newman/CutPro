@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
@@ -75,6 +76,32 @@ static class ShortsUiTest
         Pump(80);
     }
 
+    internal static bool Hits(Window win, Button button)
+    {
+        if (button.ActualWidth < 2 || button.ActualHeight < 2) return false;
+        var center = button.TranslatePoint(new Point(button.ActualWidth / 2, button.ActualHeight / 2), win);
+        var hit = win.InputHitTest(center) as DependencyObject;
+        while (hit != null) { if (hit == button) return true; hit = VisualTreeHelper.GetParent(hit); }
+        return false;
+    }
+
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(int flags, int dx, int dy, int data, int extra);
+    const int MouseLeftDown = 0x0002, MouseLeftUp = 0x0004;
+
+    /// <summary>Real mouse click at the button centre. Invoke() would still succeed if a sibling covered the header.</summary>
+    internal static void MouseClick(Window win, Button button)
+    {
+        win.Activate();
+        Pump(80);
+        var screen = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+        SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y));
+        Pump(40);
+        mouse_event(MouseLeftDown, 0, 0, 0, 0);
+        mouse_event(MouseLeftUp, 0, 0, 0, 0);
+        Pump(120);
+    }
+
     internal static Button? ButtonNamed(Window w, string content) =>
         Visuals<Button>(w).FirstOrDefault(b => Equals(b.Content, content) || System.Windows.Automation.AutomationProperties.GetName(b) == content);
 }
@@ -127,20 +154,16 @@ public partial class MainWindow
 
         check("Shorts UI: close X is hit-test visible in WindowChrome",
               System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(win.CloseButton));
-        var closeCenter = win.CloseButton.TranslatePoint(new Point(win.CloseButton.ActualWidth / 2, win.CloseButton.ActualHeight / 2), win);
-        var hit = win.InputHitTest(closeCenter) as DependencyObject;
-        bool hitClose = false;
-        while (hit != null) { if (hit == win.CloseButton) { hitClose = true; break; } hit = VisualTreeHelper.GetParent(hit); }
-        check("Shorts UI: hit-test at the close X lands on the close button", hitClose);
+        check("Shorts UI: hit-test at the close X lands on the close button", ShortsUiTest.Hits(win, win.CloseButton));
 
         bool uiAlive = false;
         _ = win.Dispatcher.BeginInvoke(() => uiAlive = true);
         ShortsUiTest.Wait(() => uiAlive, 1500);
         check("Shorts UI: dispatcher stays responsive while analysis is running", uiAlive);
 
-        ShortsUiTest.Invoke(win.CloseButton);
+        ShortsUiTest.MouseClick(win, win.CloseButton);
         ShortsUiTest.Wait(() => !win.IsVisible, 2000);
-        check("Shorts UI: close X closes the window", !win.IsVisible && !Application.Current.Windows.OfType<ShortsWindow>().Any());
+        check("Shorts UI: mouse click on the close X closes the window", !win.IsVisible && !Application.Current.Windows.OfType<ShortsWindow>().Any());
 
         // Re-open and run a full analysis.
         OpenShorts();
@@ -164,6 +187,7 @@ public partial class MainWindow
         check("Shorts UI: each proposal has a 0–99 score and Hook / Flow / Value reasons",
               win.Proposals.Count > 0 && win.Proposals.All(p => p.Viral is >= 0 and <= 99 && p.Hook.Length > 0 && p.Flow.Length > 0 && p.Value.Length > 0));
         check("Shorts UI: analysis selects the proposals", win.ChosenCount == win.Proposals.Count && win.Proposals.Count > 0);
+        check("Shorts UI: after proposals render, the close X is still the hit target", ShortsUiTest.Hits(win, win.CloseButton));
 
         var none = ShortsUiTest.ButtonNamed(win, "Select none");
         check("Shorts UI: Select none is present", none != null);

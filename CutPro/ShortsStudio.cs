@@ -282,7 +282,7 @@ sealed class ShortsWindow : Window
         KeyDown += (_, e) => { if (e.Key == Key.Escape) { RequestClose(); e.Handled = true; } };
         Closing += (_, _) => analyzeCts?.Cancel();
 
-        var grid = new Grid { Margin = new Thickness(16, 0, 16, 16) };
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 16), ClipToBounds = true };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
         grid.RowDefinitions.Add(new RowDefinition());
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -295,7 +295,7 @@ sealed class ShortsWindow : Window
         DockPanel.SetDock(closeBtn, Dock.Right);
         head.Children.Add(closeBtn);
         head.Children.Add(Th(new TextBlock { Text = "Auto-create Shorts", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.Fg"));
-        Grid.SetRow(head, 0); grid.Children.Add(head);
+        Grid.SetRow(head, 0); Panel.SetZIndex(head, 1); grid.Children.Add(head);
 
         var body = new DockPanel();
         var intro = new TextBlock
