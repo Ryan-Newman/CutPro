@@ -406,8 +406,8 @@ public partial class MainWindow
         {
             ShowSideView("Transcript", animate: false);
             SetInspector(false, animate: false);
-            PanelRow.MinHeight = LayoutCompact ? 56 : 72;
-            PanelRow.Height = new GridLength(LayoutCompact ? 72 : 84);
+            PanelRow.MinHeight = LayoutCompact ? 88 : 120;
+            PanelRow.Height = new GridLength(LayoutCompact ? 100 : 140);
             if (LayoutCompact) SetSideBar(true, animate: false);
         }
         else if (DesktopLayout == DesktopLayoutKind.StudioPages)

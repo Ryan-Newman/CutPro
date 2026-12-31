@@ -133,7 +133,7 @@ public partial class MainWindow
 
     void FitColumnsCore(Grid body)
     {
-        double activity = ActivityCard.ActualWidth > 1 ? ActivityCard.ActualWidth : 48;
+        double activity = ActivityCard.Visibility == Visibility.Visible ? (ActivityCard.ActualWidth > 1 ? ActivityCard.ActualWidth : 48) : 0;
         double side = sideVisible ? Math.Max(160, S.SideBarWidth) : 0;
         double insp = inspVisible ? Math.Max(180, S.InspectorWidth) : 0;
         const double centerMin = 280;

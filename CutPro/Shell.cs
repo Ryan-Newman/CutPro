@@ -375,6 +375,7 @@ public partial class MainWindow
     {
         inspVisible = show; S.InspectorVisible = show;
         AnimateLength(InspCol, show ? Math.Max(240, S.InspectorWidth) : 0, animate);
+        InspCard.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         InspSash.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         AppSettings.Save();
     }
