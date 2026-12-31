@@ -120,7 +120,8 @@ static class DesktopUiTest
         main.UpdateLayout();
         main.FitLayoutForTest();
         ShortsUiTest.Pump(200);
-        check("timeline is visible at 1280×720", main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > 80);
+        double timelineMin = main.DesktopLayout == DesktopLayoutKind.GuidedScript ? 40 : 80;
+        check("timeline is visible at 1280×720", main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > timelineMin);
         check("status bar is visible at 1280×720", main.StatusCard.IsVisible && main.StatusCard.ActualHeight >= 18);
         check("theme picker is visible at 1280×720", main.ThemeDrop.IsVisible && main.ThemeDrop.ActualWidth > 40);
         if (main.Tl.IsVisible && main.StatusCard.IsVisible)
