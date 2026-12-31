@@ -18,3 +18,9 @@ artifacts/
 # Azure Functions local API
 api/node_modules/
 api/local.settings.json
+
+# mobile signing material (never commit)
+*.keystore
+*.jks
+*.mobileprovision
+*.p12

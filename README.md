@@ -26,6 +26,8 @@ A Premiere Pro–style video editor for Windows, built with WPF and .NET 9. Prev
 
 Portable pieces (`CutPro.Core`, Avalonia `CutPro.Desktop` scaffold) also build on macOS and Linux — see [`docs/cross-platform.md`](docs/cross-platform.md). The full timeline / preview / export UI is still Windows-only.
 
+A first mobile MVP (`CutPro.Mobile`, .NET MAUI, Android + iOS) shares Core — see [`docs/mobile.md`](docs/mobile.md). Android builds on Linux; iOS needs a Mac and Xcode.
+
 The AI models (MobileSAM, Whisper base, CLIP B/32) are not in the repository. CutPro offers to download them the first time a feature needs one.
 
 ## Build and run
@@ -44,6 +46,12 @@ Avalonia scaffold shell:
 
 ```bash
 dotnet run -c Release --project CutPro.Desktop
+```
+
+Android mobile debug build (Linux or macOS, MAUI Android workload + Android SDK):
+
+```bash
+dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-android -c Debug
 ```
 
 Tests (build, self test, export, formats; `-play` adds the playback measurements):

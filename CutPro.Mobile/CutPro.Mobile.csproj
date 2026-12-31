@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- Linux CI / this Cloud Agent can build Android. iOS is added on macOS. -->
+		<TargetFrameworks>net9.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">net9.0-android;net9.0-ios</TargetFrameworks>
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>CutPro.Mobile</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<ApplicationTitle>V-Edit</ApplicationTitle>
+		<!-- Register this ID in Apple Developer and Google Play before store submission. -->
+		<ApplicationId>app.vedit.mobile</ApplicationId>
+
+		<!-- Mobile preview version. Do not lockstep with desktop AppInfo.Version. -->
+		<ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0A0A0A" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0A0A0A" BaseSize="128,128" />
+		<MauiImage Include="Resources\Images\*" />
+		<MauiFont Include="Resources\Fonts\*" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="9.0.120" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.9" />
+		<!-- 1.24.4 ships net9.0-ios18.0 targets and the iOS xcframework. 1.22.1 only published net8.0-ios targets, so net9.0-ios apps missed the native library. -->
+		<PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.4" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\CutPro.Core\CutPro.Core.csproj" />
+	</ItemGroup>
+
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<PackageReference Include="Xamarin.AndroidX.Media3.Transformer" Version="1.5.1.1" />
+		<PackageReference Include="Xamarin.AndroidX.Media3.Common" Version="1.5.1.1" />
+		<PackageReference Include="Xamarin.AndroidX.Media3.Effect" Version="1.5.1.1" />
+	</ItemGroup>
+
+	<!-- Fallback: if NuGet does not apply the net9.0-ios18.0 NativeReference to a net9.0-ios app, link the xcframework ourselves. -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<NativeReference Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime\1.24.4\runtimes\ios\native\onnxruntime.xcframework.zip" Condition="Exists('$(NuGetPackageRoot)microsoft.ml.onnxruntime\1.24.4\runtimes\ios\native\onnxruntime.xcframework.zip')">
+			<Kind>Static</Kind>
+			<IsCxx>True</IsCxx>
+			<SmartLink>True</SmartLink>
+			<ForceLoad>True</ForceLoad>
+			<LinkerFlags>-lc++</LinkerFlags>
+			<WeakFrameworks>CoreML</WeakFrameworks>
+		</NativeReference>
+	</ItemGroup>
+
+</Project>

@@ -58,6 +58,9 @@ public static class CoreSelfTest
         SpeechCleanup.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         PostCalendar.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
+        int mobile = MobileSelfTest.Run(log);
+        fail += mobile;
+
         log.WriteLine(fail == 0 ? "ALL PASSED" : $"{fail} FAILED");
         return fail == 0 ? 0 : 1;
     }

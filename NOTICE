@@ -32,6 +32,18 @@ https://www.gnu.org/licenses/gpl-3.0.html
 If you redistribute a build that includes ffmpeg.exe, include the full GPL
 license text and corresponding source offer as required by that license.
 
+The mobile apps (`CutPro.Mobile`) do not bundle ffmpeg. Android export uses
+Jetpack Media3 (Apache-2.0); iOS export uses AVFoundation. See docs/mobile.md.
+
+.NET MAUI / AndroidX / Media3
+-----------------------------
+Microsoft MAUI and AndroidX bindings: MIT.
+Jetpack Media3 Transformer: Apache-2.0.
+
+ONNX Runtime on mobile
+----------------------
+Microsoft.ML.OnnxRuntime (MIT) is used for optional on-device Whisper captions.
+
 Optional models (downloaded on consent to %LOCALAPPDATA%\CutPro\Models)
 ------------------------------------------------------------------------
 - Whisper (OpenAI / community ONNX ports) — MIT / Apache-2.0 depending on port

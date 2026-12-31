@@ -22,13 +22,75 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "9.0.x"
+          global-json-file: global.json
       - name: Build Core, Check, Desktop
         run: |
           dotnet build CutPro.Core/CutPro.Core.csproj -c Release
           dotnet build CutPro.Core.Check/CutPro.Core.Check.csproj -c Release
           dotnet build CutPro.Desktop/CutPro.Desktop.csproj -c Release
+      - name: Install ffmpeg
+        if: runner.os != 'Windows'
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ffmpeg; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then brew install ffmpeg; ffmpeg -hide_banner -filters | grep -q drawtext || brew install ffmpeg-full; fi
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install ffmpeg --no-progress -y
       - name: Core self-test
-        run: dotnet run -c Release --no-build --project CutPro.Core.Check
+        run: dotnet run -c Release --no-build --project CutPro.Core.Check -- --mobile-export
+
+  mobile-android:
+    name: Mobile Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+          global-json-file: global.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+      - name: Install Android SDK
+        run: |
+          dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-android \
+            -t:InstallAndroidDependencies \
+            -p:AndroidSdkDirectory="$HOME/android-sdk" \
+            -p:AcceptAndroidSDKLicenses=True
+      - name: Build Android debug
+        run: |
+          dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-android -c Debug \
+            -p:AndroidSdkDirectory="$HOME/android-sdk"
+      - name: Core mobile export (Android host tools)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-android
+
+  mobile-ios:
+    name: Mobile iOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+          global-json-file: global.json
+      - name: Install MAUI workload
+        run: dotnet workload install maui
+      - name: Build iOS simulator
+        run: |
+          dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-ios -c Debug \
+            -p:ValidateXcodeVersion=false \
+            -p:RuntimeIdentifier=iossimulator-arm64
+      - name: Core mobile export (macOS ffmpeg)
+        run: |
+          brew install ffmpeg
+          ffmpeg -hide_banner -filters | grep -q drawtext || brew install ffmpeg-full
+          dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-ios
 
   wpf:
     name: WPF CutPro (windows)
@@ -38,6 +100,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "9.0.x"
+          global-json-file: global.json
       - name: Version lockstep
         shell: pwsh
         run: |
