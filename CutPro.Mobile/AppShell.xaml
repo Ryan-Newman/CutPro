@@ -5,12 +5,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:CutPro.Mobile"
     Title="V-Edit"
-    Shell.NavBarIsVisible="False"
-    BackgroundColor="#0A0A0A">
+    Shell.NavBarIsVisible="False">
 
     <ShellContent
-        Title="Editor"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
+        Title="V-Edit"
+        ContentTemplate="{DataTemplate local:RootPage}"
+        Route="RootPage" />
 
 </Shell>

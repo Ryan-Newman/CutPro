@@ -58,6 +58,8 @@
 		<PackageReference Include="Xamarin.AndroidX.Media3.Transformer" Version="1.5.1.1" />
 		<PackageReference Include="Xamarin.AndroidX.Media3.Common" Version="1.5.1.1" />
 		<PackageReference Include="Xamarin.AndroidX.Media3.Effect" Version="1.5.1.1" />
+		<PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.5.1.1" />
+		<PackageReference Include="Xamarin.AndroidX.Media3.UI" Version="1.5.1.1" />
 	</ItemGroup>
 
 	<!-- Fallback: if NuGet does not apply the net9.0-ios18.0 NativeReference to a net9.0-ios app, link the xcframework ourselves. -->

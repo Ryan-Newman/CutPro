@@ -69,6 +69,12 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-android
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vedit-android-apk
+          path: CutPro.Mobile/bin/Debug/net9.0-android/*Signed.apk
+          if-no-files-found: warn
 
   mobile-ios:
     name: Mobile iOS
@@ -91,6 +97,17 @@ jobs:
           brew install ffmpeg
           ffmpeg -hide_banner -filters | grep -q drawtext || brew install ffmpeg-full
           dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-ios
+      - name: Capture iOS simulator screenshots
+        run: |
+          chmod +x CutPro.Mobile/build/CaptureIosShots.sh
+          CutPro.Mobile/build/CaptureIosShots.sh "$RUNNER_TEMP/ios-shots"
+      - name: Upload iOS screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vedit-ios-shots
+          path: ${{ runner.temp }}/ios-shots
+          if-no-files-found: warn
 
   wpf:
     name: WPF CutPro (windows)

@@ -73,6 +73,21 @@ public static class MobileSelfTest
         Check("theme accent", MobileTheme.Accent == "#C9A227");
         Check("android paths compile", AppPaths.ProductFolder == "CutPro");
 
+        fail += DesignTokens.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += LayoutStore.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += MobileAutoClip.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += MobileTranscript.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += MobileSnap.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += AppViewModel.SelfCheck((n, ok, d) => Check(n, ok, d));
+
+        var undo = new MobileUndo();
+        var up = new MobileProject { Name = "u" };
+        MobileTimeline.AddClip(up, new MobileMedia { Duration = 5, Kind = MobileMediaKind.Video });
+        undo.Capture(up);
+        up.Name = "changed";
+        Check("undo restores name", undo.Undo(up) && up.Name == "u");
+        Check("redo reapplies", undo.Redo(up) && up.Name == "changed");
+
         // Trimmed multi-clip export plan: ranges must stay inside each source and concat every clip.
         var trimmed = new MobileProject { Vertical = false };
         var ta = new MobileMedia { Name = "a.mp4", Path = "/tmp/a.mp4", Kind = MobileMediaKind.Video, Duration = 10, Width = 1920, Height = 1080, HasAudio = true };

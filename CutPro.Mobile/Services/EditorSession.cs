@@ -4,13 +4,15 @@ namespace CutPro.Mobile;
 
 public sealed class EditorSession
 {
-    public MobileProject Project { get; private set; } = new();
+    public MobileProject Project { get; set; } = new();
+    public List<MobileProject> Library { get; } = new();
     public double Time { get; set; }
 
     string Root => Path.Combine(FileSystem.AppDataDirectory, "CutPro");
     string MediaDir => Path.Combine(Root, "media");
     string ThumbDir => Path.Combine(Root, "thumbs");
     string ProjectPath => Path.Combine(Root, "mobile.vedit.json");
+    string LibraryDir => Path.Combine(Root, "projects");
     public string ExportDir => Path.Combine(Root, "export");
 
     public void LoadOrNew()
@@ -19,10 +21,31 @@ public sealed class EditorSession
         Directory.CreateDirectory(MediaDir);
         Directory.CreateDirectory(ThumbDir);
         Directory.CreateDirectory(ExportDir);
+        Directory.CreateDirectory(LibraryDir);
         Project = MobileProject.Load(ProjectPath);
     }
 
-    public void Save() => Project.Save(ProjectPath);
+    public void LoadLibrary()
+    {
+        LoadOrNew();
+        Library.Clear();
+        foreach (var file in Directory.GetFiles(LibraryDir, "*.json"))
+        {
+            try { Library.Add(MobileProject.Load(file)); } catch { }
+        }
+        if (Library.Count == 0 && Project.Clips.Count > 0) Library.Add(Project);
+        if (Library.Count > 0) Project = Library[0];
+    }
+
+    public void Save()
+    {
+        Project.Save(ProjectPath);
+        Directory.CreateDirectory(LibraryDir);
+        string id = string.Join("_", Project.Name.Split(Path.GetInvalidFileNameChars()));
+        if (string.IsNullOrWhiteSpace(id)) id = "untitled";
+        Project.Save(Path.Combine(LibraryDir, id + ".json"));
+        if (!Library.Contains(Project)) Library.Insert(0, Project);
+    }
 
     public async Task ImportAsync(string sourcePath)
     {
@@ -66,6 +89,22 @@ public sealed class EditorSession
         }
         Project.Vertical = true;
         Project.AutoReframe = true;
+        // Face-aware path: treat the subject column as a face centre so FaceFollow can smooth it.
+        var samples = new List<IReadOnlyList<FaceBox>>();
+        var fallback = new List<double>();
+        foreach (var clip in Project.Clips)
+        {
+            double cx = subjects.TryGetValue(clip.Id, out var s) ? s : 0.5;
+            fallback.Add(cx);
+            samples.Add(new[] { new FaceBox(Math.Clamp(cx - 0.08, 0, 1), 0.25, 0.16, 0.22, 0.8) });
+        }
+        var path = FaceFollow.Path(samples, fallback);
+        int i = 0;
+        foreach (var clip in Project.Clips)
+        {
+            if (i < path.Length) subjects[clip.Id] = path[i];
+            i++;
+        }
         MobileReframe.Apply(Project, subjects);
     }
 
@@ -80,7 +119,8 @@ public sealed class EditorSession
             throw new InvalidOperationException("Could not decode speech audio from the timeline on this device.");
         using var whisper = new WhisperEngine(WhisperModels.Dir);
         var result = whisper.TranscribeTimed(pcm, null, progress, CancellationToken.None);
-        Project.Captions = MobileCaptions.FromSegments(result.Segments.Select(s => (s.Start, s.End, s.Text)));
+        var segs = result.Segments.Select(s => (s.Start, s.End, s.Text)).ToList();
+        MobileAutoClip.ApplyWords(Project, segs);
     }
 
     public async Task<string> ExportAsync(IProgress<double>? progress)

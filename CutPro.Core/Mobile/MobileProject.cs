@@ -50,6 +50,37 @@ public sealed class MobileCaption
     public string Text { get; set; } = "";
 }
 
+/// <summary>One timed word on the mobile timeline (seconds).</summary>
+public sealed class MobileWord
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Text { get; set; } = "";
+    public double Start { get; set; }
+    public double End { get; set; }
+    public bool Struck { get; set; }
+}
+
+/// <summary>A scored Auto Clip result (Hook / Flow / Value).</summary>
+public sealed class MobileShort
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Title { get; set; } = "";
+    public double Start { get; set; }
+    public double End { get; set; }
+    public int Score { get; set; }
+    public int Hook { get; set; }
+    public int Flow { get; set; }
+    public int Value { get; set; }
+    public string HookWhy { get; set; } = "";
+    public string FlowWhy { get; set; } = "";
+    public string ValueWhy { get; set; } = "";
+    public string Reason { get; set; } = "";
+    public bool Liked { get; set; }
+    public bool Skipped { get; set; }
+    public string? ThumbnailPath { get; set; }
+    public double Duration => Math.Max(0, End - Start);
+}
+
 public sealed class MobileMusic
 {
     public string MediaId { get; set; } = "";
@@ -71,6 +102,15 @@ public sealed class MobileProject
     public List<MobileTitle> Titles { get; set; } = new();
     public List<MobileCaption> Captions { get; set; } = new();
     public MobileMusic? Music { get; set; }
+    public string CaptionPreset { get; set; } = "karaoke-gold";
+    public string CaptionHighlight { get; set; } = "#FFD25A";
+    public bool BurnCaptions { get; set; } = true;
+    public List<MobileWord> Words { get; set; } = new();
+    public List<MobileShort> Shorts { get; set; } = new();
+    public List<string> StruckWordIds { get; set; } = new();
+    public string Template { get; set; } = "";
+    public DateTime EditedUtc { get; set; } = DateTime.UtcNow;
+    public string? CoverThumb { get; set; }
 
     public MobileMedia? MediaOf(string id) => Media.FirstOrDefault(m => m.Id == id);
     public MobileMedia? MediaOf(MobileClip c) => MediaOf(c.MediaId);
