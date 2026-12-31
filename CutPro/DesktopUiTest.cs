@@ -295,7 +295,7 @@ static class DesktopUiTest
         ShortsUiTest.Pump(80);
         check("layout switch returns to Guided Script", main.DesktopLayout == DesktopLayoutKind.GuidedScript);
         check("Guided Script Edit shows the transcript", main.TranscriptVisibleForTest);
-        check("Guided Script Edit keeps a thin timeline strip", main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest);
+        check("Guided Script Edit keeps a thin timeline strip", main.Tl.IsVisible && main.Tl.ActualHeight > 40 && main.Tl.ActualHeight < 90 && !main.TimelineExpandedForTest);
         main.ExpandTimelineForTest(true);
         ShortsUiTest.Pump(80);
         check("Show full timeline expands the Guided Script timeline", main.TimelineExpandedForTest && main.Tl.ActualHeight > 80);

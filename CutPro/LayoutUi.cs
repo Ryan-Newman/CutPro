@@ -488,6 +488,14 @@ public partial class MainWindow
         Set("Button.Bg", p.Raised); Set("Button.Fg", p.Text); Set("Button.Border", p.Border);
         Set("StatusBar.Bg", p.Chrome); Set("StatusBar.Fg", p.Text); Set("TitleBar.Bg", p.Chrome);
         Set("Surf.Status", p.Chrome); Set("StatusBar.Hover", ThemeManager.Current.Dark ? "#33FFFFFF" : "#1A1C170E");
+        bool light = mode == DesktopThemeMode.Light;
+        Set("Tl.Bg", light ? p.Surface : "#080808");
+        Set("Tl.LaneV", light ? p.Raised : "#101820");
+        Set("Tl.LaneA", light ? "#E7F2EA" : "#101810");
+        Set("Tl.Ruler", light ? p.Chrome : "#101010");
+        Set("Tl.Header", light ? p.Surface : "#0A0A0A");
+        Set("Tl.RulerText", p.Text2); Set("Tl.HeaderText", p.Text);
+        Set("Panel.Bg", p.Surface); Set("SideBar.Bg", p.Surface); Set("Editor.Bg", p.Bg);
         ApplyLayoutChrome();
     }
 

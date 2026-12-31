@@ -11,6 +11,7 @@ namespace CutPro;
 public partial class MainWindow
 {
     bool timelineExpanded;
+    bool guidedTimelineOpen;
     Border? scenesBar;
     Button? fullTimelineBtn;
     Border? scriptPopover;
@@ -54,9 +55,12 @@ public partial class MainWindow
         SetInspector(false, animate: false);
         SideCol.Width = new GridLength(Math.Max(420, ActualWidth * 0.52));
         StyleTranscriptAsScript();
+        if (trTools != null) trTools.Visibility = layoutShotMode ? Visibility.Collapsed : Visibility.Visible;
+        ShowStudioSource(false);
         EnsureScenesBar();
         scenesBar!.Visibility = LayoutCompact ? Visibility.Collapsed : Visibility.Visible;
-        SetTimelineExpanded(timelineExpanded);
+        PlaceScenesBelowPreview();
+        SetTimelineExpanded(guidedTimelineOpen);
         ShowScriptSampleIfNeeded();
         UpdateScriptPopover();
     }
@@ -69,10 +73,15 @@ public partial class MainWindow
         ShowSideView("Project", animate: false);
         SetInspector(!LayoutCompact, animate: false);
         if (scenesBar != null) scenesBar.Visibility = Visibility.Collapsed;
+        if (trTools != null) trTools.Visibility = Visibility.Visible;
+        guidedTimelineOpen = false;
         timelineExpanded = true;
         PanelRow.MinHeight = LayoutCompact ? 100 : 160;
         PanelRow.Height = new GridLength(LayoutCompact ? 140 : 250);
         TlBar.Visibility = Visibility.Visible;
+        TabKeys.Visibility = Visibility.Visible;
+        if (fullTimelineBtn != null) fullTimelineBtn.Visibility = Visibility.Collapsed;
+        ShowStudioSource(!LayoutCompact);
         if (ProgramTabSub != null) ProgramTabSub.Text = "  " + (string.IsNullOrWhiteSpace(StatusProjectText.Text) ? "Sequence" : StatusProjectText.Text);
     }
 
@@ -84,10 +93,15 @@ public partial class MainWindow
         ShowSideView("Project", animate: false);
         SetInspector(!LayoutCompact, animate: false);
         if (scenesBar != null) scenesBar.Visibility = Visibility.Collapsed;
+        if (trTools != null) trTools.Visibility = Visibility.Visible;
+        guidedTimelineOpen = false;
         timelineExpanded = true;
         PanelRow.MinHeight = LayoutCompact ? 100 : 160;
         PanelRow.Height = new GridLength(LayoutCompact ? 150 : 236);
         TlBar.Visibility = Visibility.Visible;
+        TabKeys.Visibility = Visibility.Visible;
+        if (fullTimelineBtn != null) fullTimelineBtn.Visibility = Visibility.Collapsed;
+        ShowStudioSource(false);
         if (binIconTemplate != null && BinList != null)
         {
             BinList.ItemTemplate = binIconTemplate;
@@ -99,6 +113,10 @@ public partial class MainWindow
     {
         if (scriptPopover != null) scriptPopover.Visibility = Visibility.Collapsed;
         if (scriptSample != null) scriptSample.Visibility = Visibility.Collapsed;
+        if (trTools != null) trTools.Visibility = Visibility.Visible;
+        if (fullTimelineBtn != null) fullTimelineBtn.Visibility = Visibility.Collapsed;
+        ShowStudioSource(false);
+        guidedTimelineOpen = false;
     }
 
     void StyleTranscriptAsScript()
@@ -207,21 +225,32 @@ public partial class MainWindow
             if (scriptSample != null) scriptSample.Visibility = Visibility.Collapsed;
             return;
         }
-        if (scriptSample == null)
+        var p = CurrentPalette();
+        if (scriptSample != null)
         {
-            var p = CurrentPalette();
-            var doc = new StackPanel { Margin = new Thickness(22, 14, 16, 16) };
-            doc.Children.Add(new TextBlock { Text = "PASTOR JAMES", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush(p.Text2), Margin = new Thickness(0, 0, 0, 12) });
-            AddSampleLine(doc, p, "12:31", "When the storm doesn't stop, um, you start to wonder if He's even in the boat.", filler: "um");
-            AddSampleLine(doc, p, "12:44", "But Mark tells us Jesus was right there, asleep on a cushion.");
-            AddSampleLine(doc, p, "12:52", "Peace isn't the absence of wind. Peace is the presence of the One who speaks to it.", selected: true);
-            AddSampleLine(doc, p, "13:05", "He got up, rebuked the wind, uh, and said to the waves, \"Quiet! Be still!\"", filler: "uh");
-            scriptSample = new Border { Child = doc, Background = Brush(p.Surface) };
-            AutomationProperties.SetName(scriptSample, "Sample script");
-            Panel.SetZIndex(scriptSample, 4);
-            TranscriptView.Children.Add(scriptSample);
+            TranscriptView.Children.Remove(scriptSample);
+            scriptSample = null;
         }
+        var doc = new StackPanel { Margin = new Thickness(22, 14, 16, 16) };
+        doc.Children.Add(new TextBlock { Text = "PASTOR JAMES", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush(p.Text2), Margin = new Thickness(0, 0, 0, 12) });
+        AddSampleLine(doc, p, "12:31", "When the storm doesn't stop, um, you start to wonder if He's even in the boat.", filler: "um");
+        AddSampleLine(doc, p, "12:44", "But Mark tells us Jesus was right there, asleep on a cushion.");
+        AddSampleLine(doc, p, "12:52", "Peace isn't the absence of wind. Peace is the presence of the One who speaks to it.", selected: true);
+        AddSampleLine(doc, p, "13:05", "He got up, rebuked the wind, uh, and said to the waves, \"Quiet! Be still!\"", filler: "uh");
+        scriptSample = new Border
+        {
+            Child = doc, Background = Brush(p.Surface),
+            HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        AutomationProperties.SetName(scriptSample, "Sample script");
+        Panel.SetZIndex(scriptSample, 4);
+        TranscriptView.Children.Add(scriptSample);
         scriptSample.Visibility = Visibility.Visible;
+        if (scriptPopover != null)
+        {
+            scriptPopover.Margin = new Thickness(110, 168, 0, 0);
+            Panel.SetZIndex(scriptPopover, 8);
+        }
     }
 
     void AddSampleLine(StackPanel doc, DesktopPalette p, string time, string text, string? filler = null, bool selected = false)
@@ -275,25 +304,100 @@ public partial class MainWindow
         scenesBar = new Border
         {
             Height = 72, Background = Brush(p.Surface), BorderBrush = Brush(p.Border), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14), Margin = new Thickness(8, 0, 8, 8), Child = col,
-            VerticalAlignment = VerticalAlignment.Bottom,
+            CornerRadius = new CornerRadius(14), Margin = new Thickness(8, 0, 8, 4), Child = col,
         };
         AutomationProperties.SetName(scenesBar, "Scenes");
+        if (EditorGrid.RowDefinitions.Count == 3)
+            EditorGrid.RowDefinitions.Insert(2, new RowDefinition { Height = new GridLength(0) });
         EditorGrid.Children.Add(scenesBar);
-        Grid.SetRow(scenesBar, 1);
+        Grid.SetRow(scenesBar, 2);
+        Grid.SetRow(TransportBar, 3);
         Panel.SetZIndex(scenesBar, 3);
+    }
+
+    Border? studioSourceHost;
+    Panel? sourceHome;
+
+    void ShowStudioSource(bool show)
+    {
+        if (EditorCard.Parent is not Grid host) return;
+        if (show)
+        {
+            if (studioSourceHost == null)
+            {
+                studioSourceHost = new Border
+                {
+                    Background = Brush(CurrentPalette().Surface),
+                    BorderBrush = Brush(CurrentPalette().Border),
+                    BorderThickness = new Thickness(0, 0, 1, 0),
+                    Margin = new Thickness(0, 0, 1, 0),
+                };
+                AutomationProperties.SetName(studioSourceHost, "Source monitor");
+            }
+            if (host.ColumnDefinitions.Count == 0)
+            {
+                host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Grid.SetColumnSpan(PanelCard, 2);
+                Grid.SetColumnSpan(PanelSash, 2);
+            }
+            host.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(EditorCard, 1);
+            Grid.SetColumn(studioSourceHost, 0);
+            Grid.SetRow(studioSourceHost, 0);
+            if (!host.Children.Contains(studioSourceHost)) host.Children.Add(studioSourceHost);
+            if (SourceView.Parent is Panel parent && parent != studioSourceHost)
+            {
+                sourceHome ??= parent;
+                parent.Children.Remove(SourceView);
+                studioSourceHost.Child = SourceView;
+            }
+            SourceView.Visibility = Visibility.Visible;
+            studioSourceHost.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            if (studioSourceHost != null)
+            {
+                studioSourceHost.Visibility = Visibility.Collapsed;
+                studioSourceHost.Child = null;
+            }
+            if (sourceHome != null && SourceView.Parent != sourceHome)
+            {
+                if (SourceView.Parent is Panel parent) parent.Children.Remove(SourceView);
+                else if (SourceView.Parent is Border border) border.Child = null;
+                sourceHome.Children.Add(SourceView);
+                SourceView.Visibility = Visibility.Collapsed;
+            }
+            if (host.ColumnDefinitions.Count > 1)
+            {
+                host.ColumnDefinitions[0].Width = new GridLength(0);
+                Grid.SetColumn(EditorCard, 1);
+            }
+        }
+    }
+
+    void PlaceScenesBelowPreview()
+    {
+        if (scenesBar == null || EditorGrid.RowDefinitions.Count < 4) return;
+        bool show = DesktopLayout == DesktopLayoutKind.GuidedScript && LayoutScreen == DesktopScreen.Edit && !LayoutCompact;
+        EditorGrid.RowDefinitions[2].Height = new GridLength(show ? 76 : 0);
+        scenesBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetRow(TransportBar, 3);
     }
 
     void SetTimelineExpanded(bool expanded)
     {
+        guidedTimelineOpen = expanded;
         timelineExpanded = expanded;
         if (DesktopLayout != DesktopLayoutKind.GuidedScript || LayoutScreen != DesktopScreen.Edit) return;
-        PanelRow.MinHeight = expanded ? 160 : 72;
-        PanelRow.Height = new GridLength(expanded ? Math.Max(180, timelineBeforeLayout) : 84);
+        PanelRow.MinHeight = expanded ? 160 : 96;
+        PanelRow.Height = new GridLength(expanded ? Math.Max(180, timelineBeforeLayout) : 108);
         TlBar.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         TabKeys.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         EnsureFullTimelineButton();
-        fullTimelineBtn!.Content = expanded ? "Hide full timeline" : "Show full timeline";
+        fullTimelineBtn!.Visibility = Visibility.Visible;
+        fullTimelineBtn.Content = expanded ? "Hide full timeline" : "Show full timeline";
         AutomationProperties.SetName(fullTimelineBtn, expanded ? "Hide full timeline" : "Show full timeline");
     }
 

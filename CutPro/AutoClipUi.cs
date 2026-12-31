@@ -1048,6 +1048,8 @@ public partial class MainWindow
     {
         autoClip ??= new AutoClipTab(this, ed);
         if (AutoClipHost.Child != autoClip) AutoClipHost.Child = autoClip;
+        Panel.SetZIndex(AutoClipHost, 40);
+        if (layoutPage != null) layoutPage.Visibility = Visibility.Collapsed;
         AutoClipHost.Visibility = Visibility.Visible;
         autoClip.Open();
     }

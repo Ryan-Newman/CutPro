@@ -16,6 +16,7 @@ public partial class MainWindow
     internal bool TranscriptVisibleForTest => TranscriptView is { IsVisible: true };
     WrapPanel trWrap = null!;
     ScrollViewer trScroll = null!;
+    StackPanel trTools = null!;
     TextBlock trStatus = null!;
     TextBox trFind = null!;
     ComboBox trLang = null!;
@@ -39,7 +40,7 @@ public partial class MainWindow
         head.Children.Add(title);
         DockPanel.SetDock(head, Dock.Top); TranscriptView.Children.Add(head);
 
-        var tools = new StackPanel { Margin = new Thickness(14, 0, 10, 6) };
+        var tools = trTools = new StackPanel { Margin = new Thickness(14, 0, 10, 6) };
         DockPanel.SetDock(tools, Dock.Top);
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
