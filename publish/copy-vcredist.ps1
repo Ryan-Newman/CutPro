@@ -52,29 +52,67 @@ function Expand-VcRedist([string]$cacheDir) {
     if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $extract | Out-Null
 
-    $extracted = $false
-    foreach ($args in @(
-        @("/extract:$extract", "/quiet"),
-        @("/layout", $extract)
-    )) {
-        $p = Start-Process -FilePath $redist -ArgumentList $args -Wait -PassThru
-        if ($p.ExitCode -eq 0) { $extracted = $true; break }
+    # The bootstrapper stores the CRT files in cabinets appended to the exe.
+    # /extract and 7-Zip of the exe itself do not unpack those cabinets.
+    Expand-AppendedCabinets $redist $extract
+
+    $found = @{}
+    foreach ($name in $required) {
+        $hit = Get-ChildItem -Path $extract -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq $name -or $_.Name -eq ($name + "_amd64") } |
+            Select-Object -First 1
+        if (-not $hit) { throw "vc_redist.x64.exe did not contain $name." }
+        $found[$name] = $hit.FullName
     }
 
-    $found = Get-ChildItem -Path $extract -Recurse -Filter "msvcp140_1.dll" -ErrorAction SilentlyContinue |
-        Where-Object { Test-RuntimeFolder $_.DirectoryName } |
-        Select-Object -First 1
-    if ($found) {
-        New-Item -ItemType Directory -Force -Path $crt | Out-Null
-        foreach ($name in $required) {
-            Copy-Item (Join-Path $found.DirectoryName $name) (Join-Path $crt $name) -Force
+    New-Item -ItemType Directory -Force -Path $crt | Out-Null
+    foreach ($name in $required) {
+        Copy-Item $found[$name] (Join-Path $crt $name) -Force
+    }
+    return $crt
+}
+
+function Expand-OneCabinet([string]$cabinet, [string]$destination) {
+    New-Item -ItemType Directory -Force -Path $destination | Out-Null
+    $expand = Join-Path $env:SystemRoot "System32\expand.exe"
+    & $expand $cabinet "-F:*" $destination | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "expand.exe failed for $cabinet with exit $LASTEXITCODE" }
+}
+
+function Expand-AppendedCabinets([string]$redist, [string]$destination) {
+    $bytes = [System.IO.File]::ReadAllBytes($redist)
+    $cabIndex = 0
+    for ($i = 0; $i -le $bytes.Length - 4; $i++) {
+        if ($bytes[$i] -eq 0x4D -and $bytes[$i + 1] -eq 0x53 -and $bytes[$i + 2] -eq 0x43 -and $bytes[$i + 3] -eq 0x46) {
+            if ($i + 12 -gt $bytes.Length) { break }
+            $cabSize = [BitConverter]::ToUInt32($bytes, $i + 8)
+            if ($cabSize -lt 36 -or ($i + $cabSize) -gt $bytes.Length) { continue }
+            $cabPath = Join-Path $destination ("attached-$cabIndex.cab")
+            $cabBytes = New-Object byte[] $cabSize
+            [Array]::Copy($bytes, $i, $cabBytes, 0, $cabSize)
+            [System.IO.File]::WriteAllBytes($cabPath, $cabBytes)
+            $cabOut = Join-Path $destination ("cab-$cabIndex")
+            try { Expand-OneCabinet $cabPath $cabOut } catch { Write-Host "Skipped cabinet at offset $i : $($_.Exception.Message)" }
+            $cabIndex++
+            $i += 3
         }
-        return $crt
     }
 
-    # The bootstrapper is a WiX bundle. Windows can expand an attached cabinet with expand.exe
-    # only after the payload is unpacked; if that did not happen, fail with the exit state.
-    throw "Could not extract the Visual C++ runtime DLLs from vc_redist.x64.exe (extracted=$extracted)."
+    # Nested cabinets, including extensionless payloads such as a12.
+    $pending = @(Get-ChildItem -Path $destination -Recurse -File -ErrorAction SilentlyContinue)
+    $seen = @{}
+    while ($pending.Count -gt 0) {
+        $file = $pending[0]
+        $pending = @($pending | Select-Object -Skip 1)
+        if ($seen.ContainsKey($file.FullName)) { continue }
+        $seen[$file.FullName] = $true
+        if ($file.Length -lt 4) { continue }
+        $head = [System.IO.File]::ReadAllBytes($file.FullName)[0..3]
+        if (-not ($head[0] -eq 0x4D -and $head[1] -eq 0x53 -and $head[2] -eq 0x43 -and $head[3] -eq 0x46)) { continue }
+        $nestedOut = Join-Path $file.DirectoryName ($file.BaseName + "-out")
+        try { Expand-OneCabinet $file.FullName $nestedOut } catch { continue }
+        $pending += @(Get-ChildItem -Path $nestedOut -Recurse -File -ErrorAction SilentlyContinue)
+    }
 }
 
 function Find-RuntimeSource {
