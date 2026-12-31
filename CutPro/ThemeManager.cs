@@ -186,6 +186,7 @@ public static class ThemeManager
         ["Surf.Panel"] = "tex:platinum", ["Surf.Insp"] = "tex:copper", ["Surf.Status"] = "tex:gold",
         ["Card.Edge"] = "v:#D9FFFFFF>#33FFFFFF>#26000000>#73000000", ["Card.Sheen"] = "v:#33FFFFFF>#00FFFFFF>#00000000>#29000000",
         ["Popup.Bg"] = "#F2262A30", ["Popup.Border"] = "#66D9B860", ["StatusBar.Bg"] = "#C4A04A", ["StatusBar.Fg"] = "#1F1A10", ["Fg.Dim"] = "#D8CEC0", ["ActivityBar.Fg"] = "#D8CEC0",
+        ["Accent.Fg"] = "#1A1408", ["Menu.Selected.Fg"] = "#1A1408",
         ["Tl.LaneV"] = "#1F2B4A7A", ["Tl.LaneA"] = "#1F2B7A4A", ["Tl.RowLine"] = "#26000000", ["Tl.Ruler"] = "#1A000000", ["Tl.Header"] = "#14000000",
         ["Glass.Tint"] = "#D9202328", ["Glass.Footer"] = "#33000000", ["Glass.Edge"] = "v:#B3F2D27A>#33000000", ["Glass.Sheen"] = "v:#26FFFFFF>#00FFFFFF", ["Scrim"] = "#66000000",
     });
@@ -217,7 +218,7 @@ public static class ThemeManager
         ["Button.Bg"] = "#1F1C12", ["Button.Fg"] = "#E8E2D4", ["Button.Border"] = "#4A4028",
         ["Popup.Bg"] = "#12100C", ["Popup.Border"] = "#5C4E28", ["Menu.Selected"] = "#C9A227", ["Menu.Selected.Fg"] = "#1A1408",
         ["Scroll.Thumb"] = "#66C9A227", ["Scroll.ThumbHover"] = "#B3F0D05A", ["Slider.Track"] = "#3A3420", ["Slider.Thumb"] = "#F0D05A",
-        ["StatusBar.Bg"] = "v:#C9A227>#8A6A10", ["StatusBar.Fg"] = "#1A1408", ["StatusBar.Hover"] = "#331A1408",
+        ["StatusBar.Bg"] = "v:#C9A227>#B8921F", ["StatusBar.Fg"] = "#1A1408", ["StatusBar.Hover"] = "#331A1408",
         ["Monitor.Bg"] = "#000000", ["Timecode"] = "#F0D05A", ["Thumb.Bg"] = "#0C0C0C",
         ["Tl.Bg"] = "#080808", ["Tl.LaneV"] = "#101820", ["Tl.LaneA"] = "#101810", ["Tl.RowLine"] = "#050505", ["Tl.Ruler"] = "#101010",
         ["Tl.RulerText"] = "#A89F88", ["Tl.Tick"] = "#403820", ["Tl.Header"] = "#0A0A0A", ["Tl.HeaderText"] = "#E8E2D4",
