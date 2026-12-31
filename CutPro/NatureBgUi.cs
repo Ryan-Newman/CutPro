@@ -37,7 +37,8 @@ sealed class NatureBgWindow : Window
     public NatureBgWindow()
     {
         Title = "Nature backgrounds";
-        Width = 960; Height = 640; MinWidth = 720; MinHeight = 480;
+        Width = 960; Height = 640; MinWidth = 560; MinHeight = 400;
+        WindowFit.Attach(this);
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanResizeWithGrip;
         SetResourceReference(BackgroundProperty, "B.Popup.Bg");
         SetResourceReference(ForegroundProperty, "B.Fg");

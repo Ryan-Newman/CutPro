@@ -232,7 +232,8 @@ sealed class HookWindow : Window
     {
         this.main = main; this.ed = ed;
         status.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-        Title = "Intro & Hook"; Width = 1000; Height = 700; MinWidth = 820; MinHeight = 520;
+        Title = "Intro & Hook"; Width = 1000; Height = 700; MinWidth = 640; MinHeight = 420;
+        WindowFit.Attach(this);
         ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; UseLayoutRounding = true;
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 44, GlassFrameThickness = new Thickness(-1),

@@ -189,7 +189,7 @@ sealed class AutoClipTab : UserControl
         }
         right.Children.Add(genreChips);
         right.Children.Add(Cap("Look"));
-        foreach (var p in ViralCaptions.Presets.Take(3))
+        foreach (var p in ViralCaptions.Presets)
         {
             var preset = p;
             lookChips.Children.Add(Chip(preset.Name, () => captionPreset == preset.Id, v => { if (v) { captionPreset = preset.Id; RefreshChips(lookChips); } }, lookChips));
