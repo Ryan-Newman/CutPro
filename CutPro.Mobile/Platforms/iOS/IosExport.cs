@@ -113,8 +113,8 @@ public static partial class PlatformExport
         };
 
         progress?.Report(0.1);
-        var preset = AVAssetExportSession.Preset1280x720;
-        if (project.Vertical) preset = AVAssetExportSession.PresetHighestQuality;
+        var preset = AVAssetExportSessionPreset.Preset1280x720.GetConstant()!;
+        if (project.Vertical) preset = AVAssetExportSessionPreset.HighestQuality.GetConstant()!;
         using var exporter = new AVAssetExportSession(composition, preset)
             ?? throw new InvalidOperationException("Could not create an export session for this composition.");
         exporter.OutputUrl = NSUrl.FromFilename(outputPath);
@@ -139,7 +139,9 @@ public static partial class PlatformExport
         if (!File.Exists(path))
             throw new InvalidOperationException("Export the video before saving it to Photos.");
 
-        var status = await Photos.PHPhotoLibrary.RequestAuthorizationAsync();
+        var auth = new TaskCompletionSource<Photos.PHAuthorizationStatus>();
+        Photos.PHPhotoLibrary.RequestAuthorization(Photos.PHAccessLevel.AddOnly, s => auth.TrySetResult(s));
+        var status = await auth.Task;
         if (status != Photos.PHAuthorizationStatus.Authorized && status != Photos.PHAuthorizationStatus.Limited)
             throw new InvalidOperationException("Photos access is required to save the export. You can still use Share.");
 
@@ -166,7 +168,18 @@ public static partial class PlatformExport
     internal static async Task<AVAssetTrack[]> LoadTracksAsync(AVAsset asset, AVMediaTypes type)
     {
         await LoadKeysAsync(asset, "tracks");
+        try
+        {
+            var loaded = await asset.LoadTracksWithMediaTypeAsync(type.GetConstant()!);
+            if (loaded != null) return loaded;
+        }
+        catch (Exception)
+        {
+            // Older bindings: fall back after the tracks key is loaded.
+        }
+#pragma warning disable CA1422
         return asset.TracksWithMediaType(type.GetConstant()!) ?? Array.Empty<AVAssetTrack>();
+#pragma warning restore CA1422
     }
 
     static async Task<CMTime> LoadDurationAsync(AVAsset asset)

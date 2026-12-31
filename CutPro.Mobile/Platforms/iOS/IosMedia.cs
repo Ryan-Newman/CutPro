@@ -117,16 +117,16 @@ public static partial class PlatformMedia
         if (reader == null)
             throw new InvalidOperationException(readerError?.LocalizedDescription ?? "Could not open the audio reader.");
 
-        var settings = new AVAudioSettings
+        var settings = new AudioToolbox.AudioSettings
         {
             Format = AudioToolbox.AudioFormatType.LinearPCM,
             SampleRate = 16000,
             NumberChannels = 1,
-            BitsPerChannel = 16,
-            LinearPcmFloat = false,
-            LinearPcmBigEndian = false,
-            LinearPcmNonInterleaved = false,
         };
+        settings.LinearPcmBitDepth = 16;
+        settings.LinearPcmFloat = false;
+        settings.LinearPcmBigEndian = false;
+        settings.LinearPcmNonInterleaved = false;
         var output = new AVAssetReaderTrackOutput(tracks[0], settings.Dictionary);
         reader.AddOutput(output);
         reader.TimeRange = new CMTimeRange
@@ -146,7 +146,7 @@ public static partial class PlatformMedia
             if (block == null) continue;
             nuint lengthAtOffset, totalLength;
             IntPtr ptr;
-            var status = block.GetDataPointer(0, out lengthAtOffset, out totalLength, out ptr);
+            var status = block.GetDataPointer(0, out lengthAtOffset, out totalLength, ref ptr);
             if (status != 0 || ptr == IntPtr.Zero) continue;
             int len = (int)totalLength;
             if (len < 2) continue;
