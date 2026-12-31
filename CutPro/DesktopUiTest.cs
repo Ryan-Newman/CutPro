@@ -109,6 +109,7 @@ static class DesktopUiTest
         main.Width = Math.Min(1280, SystemParameters.WorkArea.Width - 8);
         main.Height = Math.Min(720, SystemParameters.WorkArea.Height - 8);
         main.UpdateLayout();
+        main.FitLayoutForTest();
         ShortsUiTest.Pump(200);
         check("timeline is visible at 1280×720", main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > 80);
         check("status bar is visible at 1280×720", main.StatusCard.IsVisible && main.StatusCard.ActualHeight >= 18);
@@ -126,6 +127,7 @@ static class DesktopUiTest
         main.Width = Math.Min(853, SystemParameters.WorkArea.Width - 8);
         main.Height = Math.Min(480, SystemParameters.WorkArea.Height - 8);
         main.UpdateLayout();
+        main.FitLayoutForTest();
         ShortsUiTest.Pump(200);
         check("timeline stays visible at 853×480", main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40);
         CheckNoOverlap(main, check, "853×480");
@@ -382,4 +384,5 @@ public partial class MainWindow
     internal AutoClipTab? AutoClipForTest => autoClip;
     internal bool SettingsVisibleForTest => SettingsView.Visibility == Visibility.Visible;
     internal void ShowSideViewForTest(string view) => ShowSideView(view, animate: false);
+    internal void FitLayoutForTest() { FitColumns(); UpdateLayout(); FitColumns(); }
 }

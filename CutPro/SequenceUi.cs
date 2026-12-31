@@ -38,25 +38,41 @@ public partial class MainWindow
 
     /// <summary>The monitor's tool strip shares the row with the Program tab: when they'd overlap, drop the labels ("Format",
     /// "Objects", "Select object" keeps its ✦ icon and tooltip) and the sequence name.</summary>
+    bool fittingLayout;
     void EditorGrid_SizeChanged(object? s, SizeChangedEventArgs? e) { FitEditorTools(); FitTransport(); McLayout(); }
     void FitEditorTools()
     {
+        if (fittingTools) return;
+        fittingTools = true;
+        try { FitEditorToolsCore(); }
+        finally { fittingTools = false; }
+    }
+
+    bool fittingTools;
+    void FitEditorToolsCore()
+    {
         var trackBtns = EditorTools.Children.OfType<Button>().Where(b => b.Tag is string t && t is "-1" or "1" or "0").ToList();
-        void Compact(bool labels, bool tracks)
+        var drawTools = new UIElement[] { ToolAI, ToolEllipse, ToolRect, ToolFree };
+        void Show(bool labels, bool tracks, bool draw)
         {
             var v = labels ? Visibility.Collapsed : Visibility.Visible;
             FmtLabel.Visibility = ObjLabel.Visibility = AiLabel.Visibility = ProgramTabSub.Visibility = v;
             foreach (var b in trackBtns) b.Visibility = tracks ? Visibility.Collapsed : Visibility.Visible;
+            foreach (var el in drawTools) el.Visibility = draw ? Visibility.Collapsed : Visibility.Visible;
         }
-        Compact(false, false);
-        var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
-        bool Overlaps()
-        {
-            EditorTools.Measure(inf); ProgramTab.Measure(inf);
-            return EditorTools.DesiredSize.Width + EditorTools.Margin.Right + ProgramTab.DesiredSize.Width + 12 > EditorGrid.ActualWidth;
-        }
-        if (Overlaps()) Compact(true, false);
-        if (Overlaps()) Compact(true, true);
+        Show(false, false, false);
+        EditorGrid.UpdateLayout();
+        if (RowOverlap(ProgramTab, EditorTools)) { Show(true, false, false); EditorGrid.UpdateLayout(); }
+        if (RowOverlap(ProgramTab, EditorTools)) { Show(true, true, false); EditorGrid.UpdateLayout(); }
+        if (RowOverlap(ProgramTab, EditorTools)) { Show(true, true, true); EditorGrid.UpdateLayout(); }
+    }
+
+    bool RowOverlap(FrameworkElement left, FrameworkElement right)
+    {
+        if (!left.IsVisible || !right.IsVisible || left.ActualWidth < 1 || right.ActualWidth < 1) return false;
+        var a = left.TranslatePoint(new Point(left.ActualWidth, 0), this);
+        var b = right.TranslatePoint(new Point(0, 0), this);
+        return a.X + 4 > b.X;
     }
 
     /// <summary>Play controls sit between the timecode and the duration / proxies cluster. Hide the secondary cluster when the row is too narrow.</summary>
@@ -81,18 +97,25 @@ public partial class MainWindow
     /// <summary>Keep the side bar, inspector, and center editor inside the window. Saved widths come back when the window grows.</summary>
     void FitColumns()
     {
-        if (!IsLoaded || SideCol.Parent is not Grid body || body.ActualWidth < 200) return;
+        if (fittingLayout || !IsLoaded || SideCol.Parent is not Grid body || body.ActualWidth < 200) return;
+        fittingLayout = true;
+        try { FitColumnsCore(body); }
+        finally { fittingLayout = false; }
+    }
+
+    void FitColumnsCore(Grid body)
+    {
         double activity = ActivityCard.ActualWidth > 1 ? ActivityCard.ActualWidth : 48;
         double side = sideVisible ? Math.Max(160, S.SideBarWidth) : 0;
-        double insp = inspVisible ? Math.Max(200, S.InspectorWidth) : 0;
+        double insp = inspVisible ? Math.Max(180, S.InspectorWidth) : 0;
         const double centerMin = 280;
-        double room = body.ActualWidth - activity;
+        double room = Math.Max(200, Math.Min(body.ActualWidth, ActualWidth) - activity);
         if (side + insp + centerMin > room)
         {
             double overflow = side + insp + centerMin - room;
-            double takeInsp = Math.Min(overflow, Math.Max(0, insp - (inspVisible ? 200 : 0)));
+            double takeInsp = Math.Min(overflow, Math.Max(0, insp - (inspVisible ? 168 : 0)));
             insp -= takeInsp; overflow -= takeInsp;
-            double takeSide = Math.Min(overflow, Math.Max(0, side - (sideVisible ? 160 : 0)));
+            double takeSide = Math.Min(overflow, Math.Max(0, side - (sideVisible ? 148 : 0)));
             side -= takeSide;
         }
         if (sideVisible && Math.Abs(SideCol.Width.Value - side) > 0.5) SideCol.Width = new GridLength(side);
@@ -131,11 +154,13 @@ public partial class MainWindow
         var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
         double avail = PanelGrid.ActualWidth;                                  // (the bottom panel may be in its own window)
         bool Fits(FrameworkElement bar) { bar.Measure(inf); PanelTabs.Measure(inf); return PanelTabs.DesiredSize.Width + PanelTabs.Margin.Left + bar.DesiredSize.Width + bar.Margin.Right + 12 <= avail; }
-        SelectLabel.Visibility = RazorLabel.Visibility = Visibility.Visible; ZoomSlider.Width = 140;
+        SelectLabel.Visibility = RazorLabel.Visibility = TrimLabel.Visibility = Visibility.Visible; ZoomSlider.Width = 140;
+        SnapChk.Visibility = Visibility.Visible;
         if (TimeSnapCombo != null) { TimeSnapCombo.Visibility = Visibility.Visible; TimeSnapCombo.Width = 64; }
         // (longer words in other languages: then Lift / Extract go too — they stay in the Edit menu and on ; and ')
         var spare = TlBar.Children.OfType<Button>().Where(b => b.Content is string s && Loc.English(s) is "Lift" or "Extract").ToList();
         foreach (var b in spare) b.Visibility = Visibility.Visible;
+        TabKeysText.Text = "KEYFRAMES";
         if (!Fits(TlBar)) { SelectLabel.Visibility = RazorLabel.Visibility = Visibility.Collapsed; ZoomSlider.Width = 80; }
         if (!Fits(TlBar) && TimeSnapCombo != null) TimeSnapCombo.Width = 52;
         if (!Fits(TlBar)) { ZoomSlider.Width = 50; foreach (var b in spare) b.Visibility = Visibility.Collapsed; }
@@ -149,6 +174,21 @@ public partial class MainWindow
         var edits = TlBar.Children.OfType<Button>().Where(b => b.Content is string s && Loc.English(s) is "Add Edit" or "Ripple Delete").ToList();
         foreach (var b in edits) b.Visibility = Visibility.Visible;
         if (!Fits(TlBar)) foreach (var b in edits) b.Visibility = Visibility.Collapsed;
+        PanelGrid.UpdateLayout();
+        if (RowOverlap(PanelTabs, TlBar))
+        {
+            TabKeysText.Text = "KEYS";
+            SelectLabel.Visibility = RazorLabel.Visibility = TrimLabel.Visibility = Visibility.Collapsed;
+            ZoomSlider.Visibility = Visibility.Collapsed;
+            if (TimeSnapCombo != null) TimeSnapCombo.Visibility = Visibility.Collapsed;
+            foreach (var b in spare.Concat(marks).Concat(edits)) b.Visibility = Visibility.Collapsed;
+            PanelGrid.UpdateLayout();
+        }
+        if (RowOverlap(PanelTabs, TlBar))
+        {
+            SnapChk.Visibility = Visibility.Collapsed;
+            PanelGrid.UpdateLayout();
+        }
         var optional = KeyBar.Children.OfType<Button>().Where(b => (b.Tag as string) is "Ease In" or "Ease Out" or "Auto Bezier").ToList();
         foreach (var b in optional) b.Visibility = Visibility.Visible;
         if (!Fits(KeyBar)) foreach (var b in optional) b.Visibility = Visibility.Collapsed;
