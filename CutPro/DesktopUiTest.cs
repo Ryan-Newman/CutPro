@@ -42,6 +42,13 @@ static class DesktopUiTest
 
             Section(check, "themes", () => CheckThemes(check));
             Section(check, "layouts", () => CheckDesktopLayouts(main, check));
+            Section(check, "home import", () =>
+            {
+                var homeImport = CheckHomeImportFlow(main, check);
+                ShortsUiTest.Wait(() => homeImport.IsCompleted, 120_000);
+                if (homeImport.IsFaulted) check("home import checks faulted: " + homeImport.Exception?.GetBaseException(), false);
+                else if (!homeImport.IsCompleted) check("home import checks timed out", false);
+            });
             Section(check, "layout", () => { main.ShowDesktopScreenForTest(DesktopScreen.Edit); CheckLayout(main, check); });
             Section(check, "windows", () => CheckWindowsClose(main, check));
             Section(check, "autoclip looks", () => CheckAutoClipLooks(main, check));
@@ -117,11 +124,15 @@ static class DesktopUiTest
     {
         main.Width = Math.Min(1280, SystemParameters.WorkArea.Width - 8);
         main.Height = Math.Min(720, SystemParameters.WorkArea.Height - 8);
+        main.ShowDesktopScreenForTest(DesktopScreen.Edit);
         main.UpdateLayout();
         main.FitLayoutForTest();
-        ShortsUiTest.Pump(200);
+        ShortsUiTest.Pump(300);
         double timelineMin = main.DesktopLayout == DesktopLayoutKind.GuidedScript ? 40 : 80;
-        check("timeline is visible at 1280×720", main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > timelineMin);
+        check(main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > timelineMin
+            ? "timeline is visible at 1280×720"
+            : $"timeline is visible at 1280×720 (visible {main.Tl.IsVisible}, {main.Tl.ActualWidth:0}×{main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, tools row {main.PanelToolsRow.Height.Value:0}, tools {main.TlBar.Visibility}, layout {main.DesktopLayout})",
+            main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > timelineMin);
         check("status bar is visible at 1280×720", main.StatusCard.IsVisible && main.StatusCard.ActualHeight >= 18);
         check("theme picker is visible at 1280×720", main.ThemeDrop.IsVisible && main.ThemeDrop.ActualWidth > 40);
         if (main.Tl.IsVisible && main.StatusCard.IsVisible)
@@ -136,10 +147,14 @@ static class DesktopUiTest
         // 1280×720 at 150% DPI is a logical work area of about 853×480.
         main.Width = Math.Min(853, SystemParameters.WorkArea.Width - 8);
         main.Height = Math.Min(480, SystemParameters.WorkArea.Height - 8);
+        main.ShowDesktopScreenForTest(DesktopScreen.Edit);
         main.UpdateLayout();
         main.FitLayoutForTest();
-        ShortsUiTest.Pump(200);
-        check("timeline stays visible at 853×480", main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40);
+        ShortsUiTest.Pump(300);
+        check(main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40
+            ? "timeline stays visible at 853×480"
+            : $"timeline stays visible at 853×480 (visible {main.Tl.IsVisible}, {main.Tl.ActualWidth:0}×{main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, tools row {main.PanelToolsRow.Height.Value:0}, tools {main.TlBar.Visibility}, layout {main.DesktopLayout})",
+            main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40);
         CheckNoOverlap(main, check, "853×480");
         Shot(main, "layout-853x480");
 
@@ -322,6 +337,82 @@ static class DesktopUiTest
         if (brush == null) return false;
         var color = brush.Color;
         return color.B > 140 && color.B > color.R + 40 && color.B > color.G + 20;
+    }
+
+    static async Task CheckHomeImportFlow(MainWindow main, Action<string, bool> check)
+    {
+        var ff = Exporter.FindFfmpeg();
+        check("ffmpeg is available for the Home import check", ff != null);
+        if (ff == null) return;
+        string dir = Path.Combine(Path.GetTempPath(), "vedit home import " + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        string clip = Path.Combine(dir, "sunday sermon.mp4");
+        using (var p = Process.Start(new ProcessStartInfo(ff,
+                   $"-y -v error -f lavfi -i testsrc=size=1280x720:rate=30:duration=16 -f lavfi -i sine=frequency=440:duration=16 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{clip}\"")
+               { UseShellExecute = false, CreateNoWindow = true })!)
+            p.WaitForExit();
+        check("Home import clip exists", File.Exists(clip));
+        if (!File.Exists(clip)) return;
+
+        foreach (DesktopLayoutKind kind in Enum.GetValues<DesktopLayoutKind>())
+        {
+            var ed = main.EditorForTest;
+            ed.Media.Clear();
+            ed.Clips.Clear();
+            main.SetDesktopLayout(kind, persist: false);
+            main.ShowDesktopScreenForTest(DesktopScreen.Home);
+            ShortsUiTest.Pump(80);
+            var import = main.ImportHomeMediaForTest(clip);
+            ShortsUiTest.Wait(() => import.IsCompleted, 30_000);
+            check($"{DesktopTokens.LayoutLetter(kind)} Home import finishes", import.IsCompletedSuccessfully);
+            check($"{DesktopTokens.LayoutLetter(kind)} imported clip is in the project", ed.Media.Any(m => string.Equals(m.Path, clip, StringComparison.OrdinalIgnoreCase)));
+            check($"{DesktopTokens.LayoutLetter(kind)} imported clip is on the timeline", ed.Clips.Any(c => c.Kind == ClipKind.Video) && ed.End >= 15);
+
+            main.ShowDesktopScreenForTest(DesktopScreen.Edit);
+            ShortsUiTest.Pump(120);
+            check($"{DesktopTokens.LayoutLetter(kind)} Edit the full sermon keeps the clip on the timeline", ed.Clips.Any(c => c.Kind == ClipKind.Video));
+            check($"{DesktopTokens.LayoutLetter(kind)} Edit shows the program monitor", main.Pv.IsVisible && main.Pv.ActualWidth > 40);
+            if (kind == DesktopLayoutKind.GuidedScript)
+                check("Guided Script Edit shows the transcript for the imported sermon", main.TranscriptVisibleForTest);
+            else
+                check($"{DesktopTokens.LayoutLetter(kind)} Edit shows the imported clip in the media panel", main.BinList.Items.Count > 0);
+
+            main.ShowDesktopScreenForTest(DesktopScreen.Home);
+            ShortsUiTest.Pump(60);
+            main.ShowDesktopScreenForTest(DesktopScreen.AutoClip);
+            ShortsUiTest.Pump(120);
+            check($"{DesktopTokens.LayoutLetter(kind)} Auto Clip sees the imported sermon", ed.End >= ShortsPlanner.MinDur - 0.1 && (main.AutoClipForTest is { IsOpen: true } || main.LayoutPageForTest is { IsVisible: true }));
+
+            main.ShowDesktopScreenForTest(DesktopScreen.Captions);
+            ShortsUiTest.Pump(80);
+            check($"{DesktopTokens.LayoutLetter(kind)} Captions opens with the imported sermon", main.LayoutScreen == DesktopScreen.Captions && ed.Clips.Any(c => c.Kind == ClipKind.Video));
+
+            main.ShowDesktopScreenForTest(DesktopScreen.Export);
+            ShortsUiTest.Pump(80);
+            check($"{DesktopTokens.LayoutLetter(kind)} Export opens with the imported sermon", main.LayoutScreen == DesktopScreen.Export && ed.Clips.Any(c => c.Kind == ClipKind.Video));
+
+            if (kind == DesktopLayoutKind.GuidedScript)
+            {
+                main.ShowDesktopScreenForTest(DesktopScreen.Edit);
+                ShortsUiTest.Pump(60);
+                var back = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Back") && b.IsVisible);
+                if (back != null) ShortsUiTest.Invoke(back);
+                ShortsUiTest.Pump(80);
+                check("Guided Script Back returns to Import", main.LayoutScreen == DesktopScreen.Home);
+                var next = ShortsUiTest.Visuals<Button>(main).FirstOrDefault(b => Equals(b.Content, "Next") && b.IsVisible);
+                if (next != null) ShortsUiTest.Invoke(next);
+                ShortsUiTest.Pump(80);
+                check("Guided Script Next opens Edit with the sermon still on the timeline", main.LayoutScreen == DesktopScreen.Edit && ed.Clips.Any(c => c.Kind == ClipKind.Video));
+            }
+        }
+        main.SetDesktopLayout(DesktopLayoutKind.GuidedScript, persist: false);
+        main.ShowDesktopScreenForTest(DesktopScreen.Edit);
+        ShortsUiTest.Pump(80);
+        check(main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest
+            ? "Guided Script Edit keeps the thin timeline after a Home import"
+            : $"Guided Script Edit keeps the thin timeline after a Home import (timeline {main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, chip {(main.TimelinePropsChipForTest is { IsVisible: true } chip ? chip.ActualHeight : 0):0}, tools row {main.PanelToolsRow.Height.Value:0}, tools {main.TlBar.Visibility})",
+            main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest);
+        await Task.CompletedTask;
     }
 
     static async Task CheckMediaRoundTrip(MainWindow main, Action<string, bool> check)
@@ -617,6 +708,6 @@ public partial class MainWindow
     internal AutoClipTab? AutoClipForTest => autoClip;
     internal bool SettingsVisibleForTest => SettingsView.Visibility == Visibility.Visible;
     internal void ShowSideViewForTest(string view) => ShowSideView(view, animate: false);
-    internal void FitLayoutForTest() { FitColumns(); UpdateLayout(); FitColumns(); }
+    internal void FitLayoutForTest() { FitColumns(); FitPanelTools(); UpdateLayout(); FitColumns(); FitPanelTools(); }
     internal bool HandleKeyForTest(System.Windows.Input.Key key, System.Windows.Input.ModifierKeys mods = System.Windows.Input.ModifierKeys.None) => HandleKey(key, mods);
 }

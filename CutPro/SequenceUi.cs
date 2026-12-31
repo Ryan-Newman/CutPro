@@ -229,7 +229,9 @@ public partial class MainWindow
         {
             SnapChk.Visibility = Visibility.Collapsed;
             }
-        bool wrap = TlBar.IsVisible && RowOverlap(PanelTabs, TlBar);
+        bool thinGuided = DesktopLayout == DesktopLayoutKind.GuidedScript && LayoutScreen == DesktopScreen.Edit && !TimelineExpandedForTest;
+        if (thinGuided) TlBar.Visibility = Visibility.Collapsed;
+        bool wrap = !thinGuided && TlBar.Visibility == Visibility.Visible && RowOverlap(PanelTabs, TlBar);
         Grid.SetRow(TlBar, wrap ? 1 : 0);
         Grid.SetRow(KeyBar, wrap ? 1 : 0);
         PanelToolsRow.Height = new GridLength(wrap ? 35 : 0);
