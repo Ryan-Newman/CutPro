@@ -25,7 +25,6 @@ public partial class MainWindow
     readonly List<string> galleryRecents = new();
     HashSet<string>? galleryFavs;
     TextBox? gallerySearch;
-    WrapPanel? galleryGrid;
     TextBlock? galleryPreviewLabel;
     Border? galleryToast;
     readonly Dictionary<string, Border> galleryCards = new();
@@ -43,7 +42,7 @@ public partial class MainWindow
     }
 
     internal void ShowPackForTest(string id) { galleryCat = EffectsCat.Packs; galleryPackId = id; RebuildGallery(); }
-    internal void SearchEffectsForTest(string q) { galleryQuery = q; RebuildGallery(); }
+    internal void SearchEffectsForTest(string q) { galleryQuery = q ?? ""; if (EffectsGalleryOpen) RebuildGallery(); }
 
     internal void ToggleEffectsGallery()
     {
@@ -229,10 +228,10 @@ public partial class MainWindow
             if (items.Count == 0) scroll.Content = EmptyState(p);
             else
             {
-                galleryGrid = new WrapPanel();
+                var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = cols };
                 galleryCards.Clear();
-                foreach (var it in items) galleryGrid.Children.Add(BuildCard(p, it, cardW));
-                scroll.Content = galleryGrid;
+                foreach (var it in items) grid.Children.Add(BuildCard(p, it, cardW));
+                scroll.Content = grid;
             }
         }
         body.Children.Add(scroll);
@@ -885,6 +884,8 @@ public partial class MainWindow
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         row.Children.Add(new TextBlock { Text = label, Width = 100, Foreground = Gb(p.Text2), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
         var sl = new Slider { Minimum = 0, Maximum = 100, Value = 55, VerticalAlignment = VerticalAlignment.Center, Foreground = Gb(p.Gold), Background = Gb(p.Border) };
+        sl.Resources[SystemColors.HighlightBrushKey] = Gb(p.Gold);
+        sl.Resources[SystemColors.ControlDarkBrushKey] = Gb(p.Border);
         AutomationProperties.SetName(sl, label);
         sl.ValueChanged += (_, _) => EditGalleryParam(label, sl.Value.ToString("0"));
         row.Children.Add(sl);

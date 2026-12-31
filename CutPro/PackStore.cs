@@ -218,4 +218,22 @@ static class PackStore
         progress.Clear();
         ForceOffline = false;
     }
+
+    /// <summary>Screenshot runs show Get free pack even if an earlier test installed the download.</summary>
+    public static void ForgetDownloadsForTest()
+    {
+        ResetForTest();
+        try
+        {
+            if (File.Exists(StateFile)) File.Delete(StateFile);
+            foreach (var p in EffectsCatalog.StarterCatalog.Packs)
+            {
+                if (p.Builtin) continue;
+                string dir = Path.Combine(Root, p.Id);
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+        catch { }
+        states = new Dictionary<string, PackInstallState>(StringComparer.OrdinalIgnoreCase);
+    }
 }

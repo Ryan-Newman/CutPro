@@ -163,22 +163,29 @@ static class EffectsScenario
         string? dir = Environment.GetEnvironmentVariable("CUTPRO_EFFECTS_SHOTS");
         if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(Path.GetTempPath(), "vedit-effects-shots");
         Directory.CreateDirectory(dir);
-        main.Width = 1440;
-        main.Height = 900;
+        var work = SystemParameters.WorkArea;
+        main.WindowState = WindowState.Normal;
+        main.Left = work.Left;
+        main.Top = work.Top;
+        main.Width = Math.Min(1440, Math.Max(900, work.Width));
+        main.Height = Math.Min(900, Math.Max(640, work.Height));
         ShortsUiTest.Pump(120);
+        PackStore.ForgetDownloadsForTest();
         foreach (var theme in new[] { "Black & Gold", "Light Theme" })
         {
             ThemeManager.Apply(theme);
             string tag = theme.StartsWith("Light") ? "Light" : "BlackGold";
             void Shot(string name, Action setup)
             {
+                main.SearchEffectsForTest("");
+                PackStore.ForceOffline = false;
                 setup();
                 ShortsUiTest.Pump(160);
                 SaveShot(main, Path.Combine(dir, $"B-{name}-{tag}.png"));
             }
             Shot("Browse", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
             Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsCatalog.BuiltIn.First(i => i.Cat == EffectsCat.Titles); main.ApplyGalleryItem(t); });
-            Shot("Pack", () => { main.OpenEffectsGallery(EffectsCat.Packs); main.ShowPackForTest("scripture-essentials"); });
+            Shot("Pack", () => { PackStore.ForgetDownloadsForTest(); main.OpenEffectsGallery(EffectsCat.Packs); main.ShowPackForTest("scripture-essentials"); });
             Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
             Shot("States", () => { PackStore.ForceOffline = true; main.OpenEffectsGallery(EffectsCat.Trans); main.SearchEffectsForTest("baptism water"); });
             PackStore.ForceOffline = false;
