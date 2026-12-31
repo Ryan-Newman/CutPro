@@ -1056,7 +1056,6 @@ sealed class ScoreRing : FrameworkElement
 public partial class MainWindow
 {
     internal AutoClipTab? autoClip;
-    bool autoClipDismissed;
     internal Border AutoClipHostPanel => AutoClipHost;
 
     internal void ShowAutoClip()
@@ -1064,7 +1063,6 @@ public partial class MainWindow
         autoClip ??= new AutoClipTab(this, ed);
         if (AutoClipHost.Child != autoClip) AutoClipHost.Child = autoClip;
         PlaceAutoClipHost();
-        autoClipDismissed = false;
         if (layoutPage != null) layoutPage.Visibility = Visibility.Collapsed;
         if (scriptPopover != null) scriptPopover.Visibility = Visibility.Collapsed;
         AutoClipHost.Visibility = Visibility.Visible;
@@ -1076,7 +1074,6 @@ public partial class MainWindow
     {
         autoClip?.CloseTab();
         AutoClipHost.Visibility = Visibility.Collapsed;
-        autoClipDismissed = true;
         if (LayoutScreen == DesktopScreen.AutoClip && layoutPage != null)
         {
             layoutPage.Visibility = Visibility.Visible;

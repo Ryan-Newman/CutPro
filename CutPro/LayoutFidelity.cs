@@ -211,7 +211,7 @@ public partial class MainWindow
     {
         if (scriptPopover == null || TranscriptView == null || !TranscriptView.IsVisible) return;
         var origin = TranscriptView.TranslatePoint(new Point(0, 0), RootGrid);
-        scriptPopover.Margin = new Thickness(origin.X + 108, origin.Y + 168, 0, 0);
+        scriptPopover.Margin = new Thickness(origin.X + 72, origin.Y + 118, 0, 0);
     }
 
     Button PopoverBtn(DesktopPalette p, string label, bool primary, Action click)

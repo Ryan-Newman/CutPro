@@ -597,53 +597,162 @@ public partial class MainWindow
     {
         var p = CurrentPalette();
         ShowSideView("Captions", animate: false);
-        var grid = new Grid { Margin = new Thickness(DesktopTokens.PagePadOf(DesktopLayout)), Background = Brush(p.Bg) };
+        var root = new DockPanel { Margin = new Thickness(DesktopTokens.PagePadOf(DesktopLayout)), Background = Brush(p.Bg) };
+        if (DesktopLayout != DesktopLayoutKind.GuidedScript && !LayoutCompact)
+        {
+            var words = WordStrip(p);
+            DockPanel.SetDock(words, Dock.Bottom);
+            root.Children.Add(words);
+        }
+        var grid = new Grid();
         if (DesktopLayout == DesktopLayoutKind.GuidedScript)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LayoutCompact ? 170 : 240) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             if (!LayoutCompact) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
-            var looks = new StackPanel { Margin = new Thickness(10) };
-            looks.Children.Add(TitleText(p, "Pick a look", 13, display: false));
-            foreach (var preset in ViralCaptions.Presets)
-                looks.Children.Add(Chip(p, preset.Name, preset.Name.Contains("gold", StringComparison.OrdinalIgnoreCase) || preset.Id.Contains("gold")));
-            var left = Pane(p, looks); grid.Children.Add(left);
+            grid.Children.Add(Pane(p, CaptionLooks(p, "Pick a look")));
             var mid = Pane(p, PreviewHint(p, "Preview · 9:16")); Grid.SetColumn(mid, 1); mid.Margin = new Thickness(16, 0, 0, 0); grid.Children.Add(mid);
             if (!LayoutCompact)
             {
-                var adj = new StackPanel { Margin = new Thickness(14) };
-                adj.Children.Add(TitleText(p, "Adjust", 13, display: false));
-                adj.Children.Add(DimText(p, "Text size, position, highlight color, words on screen, and filler-word cleanup live here and in the Captions panel.", 12));
-                adj.Children.Add(LayoutBtn(p, "Generate captions", true, () => ShowSideView("Captions")));
-                adj.Children.Add(LayoutBtn(p, "Clean up speech", false, OpenSpeechCleanup));
-                var right = Pane(p, adj); Grid.SetColumn(right, 2); right.Margin = new Thickness(16, 0, 0, 0); grid.Children.Add(right);
+                var right = Pane(p, CaptionAdjust(p)); Grid.SetColumn(right, 2); right.Margin = new Thickness(16, 0, 0, 0); grid.Children.Add(right);
             }
         }
         else
         {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DesktopLayout == DesktopLayoutKind.StudioPages ? 330 : 1) });
+            if (DesktopLayout == DesktopLayoutKind.StudioPages)
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LayoutCompact ? 180 : 330) });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             if (!LayoutCompact) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
+            int previewCol = 0;
             if (DesktopLayout == DesktopLayoutKind.StudioPages)
             {
-                var tr = Pane(p, DimText(p, "Transcript", 13)); grid.Children.Add(tr);
+                grid.Children.Add(Pane(p, CaptionTranscript(p)));
+                previewCol = 1;
             }
             var preview = Pane(p, PreviewHint(p, "Preview · 9:16"));
-            Grid.SetColumn(preview, DesktopLayout == DesktopLayoutKind.StudioPages ? 1 : 0);
-            if (DesktopLayout == DesktopLayoutKind.ClipFirstDesk) Grid.SetColumnSpan(preview, LayoutCompact ? 2 : 1);
+            Grid.SetColumn(preview, previewCol);
             grid.Children.Add(preview);
             if (!LayoutCompact)
             {
-                var style = new StackPanel { Margin = new Thickness(10) };
-                style.Children.Add(TitleText(p, "Caption style", 13, display: false));
-                foreach (var preset in ViralCaptions.Presets) style.Children.Add(Chip(p, preset.Name, false));
+                var style = CaptionLooks(p, "Caption style");
+                style.Children.Add(CaptionRows(p));
                 style.Children.Add(LayoutBtn(p, "Generate captions", true, () => ShowSideView("Captions")));
-                var right = Pane(p, style); Grid.SetColumn(right, grid.ColumnDefinitions.Count - 1); grid.Children.Add(right);
+                var right = Pane(p, style);
+                Grid.SetColumn(right, grid.ColumnDefinitions.Count - 1);
+                grid.Children.Add(right);
             }
         }
-        var wrap = new DockPanel { Background = Brush(p.Bg) };
-        wrap.Children.Add(grid);
-        return wrap;
+        root.Children.Add(grid);
+        return root;
+    }
+
+    StackPanel CaptionLooks(DesktopPalette p, string title)
+    {
+        var looks = new StackPanel { Margin = new Thickness(10) };
+        looks.Children.Add(TitleText(p, title, 13, display: false));
+        int i = 0;
+        foreach (var preset in ViralCaptions.Presets)
+        {
+            bool on = i == 0;
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var sample = new Border
+            {
+                Width = 84, Height = 44, Background = Brushes.Black,
+                Child = new TextBlock { Text = "BE STILL", Foreground = Brush(on ? p.Gold : "#FFFFFF"), FontWeight = FontWeights.Bold, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+            DockPanel.SetDock(sample, Dock.Left);
+            row.Children.Add(sample);
+            row.Children.Add(new TextBlock { Text = preset.Name, Foreground = Brush(p.Text), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) });
+            looks.Children.Add(new Border
+            {
+                Child = row, CornerRadius = new CornerRadius(DesktopTokens.RadiiOf(DesktopLayout).Card),
+                BorderBrush = Brush(on ? p.Gold : p.Border), BorderThickness = new Thickness(on ? 2 : 1), Background = Brush(p.Surface),
+            });
+            i++;
+        }
+        return looks;
+    }
+
+    StackPanel CaptionAdjust(DesktopPalette p)
+    {
+        var adj = new StackPanel { Margin = new Thickness(14) };
+        adj.Children.Add(TitleText(p, "Adjust", 13, display: false));
+        adj.Children.Add(DimText(p, "Text size", 12));
+        adj.Children.Add(new Border { Height = 4, Background = Brush(p.Border), CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 0, 12), Child = new Border { Width = 140, Height = 4, Background = Brush(p.Gold), HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2) } });
+        adj.Children.Add(DimText(p, "Position", 12));
+        var pos = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        pos.Children.Add(Chip(p, "Top", false)); pos.Children.Add(Chip(p, "Middle", false)); pos.Children.Add(Chip(p, "Bottom", true));
+        adj.Children.Add(pos);
+        adj.Children.Add(DimText(p, "Highlight color", 12));
+        var colors = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        foreach (var hex in new[] { "#FFD25A", "#FFFFFF", "#FF6FB5", "#7FD1FF" })
+            colors.Children.Add(new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Brush(hex), BorderBrush = Brush(hex == "#FFD25A" ? p.Text : p.Border), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 8, 0) });
+        adj.Children.Add(colors);
+        adj.Children.Add(DimText(p, "Words on screen", 12));
+        var words = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        foreach (var n in new[] { "1", "2", "3", "4" }) words.Children.Add(Chip(p, n, n == "3"));
+        adj.Children.Add(words);
+        adj.Children.Add(DimText(p, "Remove filler words", 12));
+        adj.Children.Add(LayoutBtn(p, "Generate captions", true, () => ShowSideView("Captions")));
+        adj.Children.Add(LayoutBtn(p, "Clean up speech", false, OpenSpeechCleanup));
+        return adj;
+    }
+
+    StackPanel CaptionTranscript(DesktopPalette p)
+    {
+        var col = new StackPanel { Margin = new Thickness(10) };
+        col.Children.Add(TitleText(p, "Transcript", 13, display: false));
+        foreach (var line in new[] { "12:31  When the storm doesn't stop, um, you start to wonder…", "12:44  But Mark tells us Jesus was right there.", "12:52  Peace isn't the absence of wind.", "13:05  Quiet! Be still!" })
+            col.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Foreground = Brush(p.Text), FontSize = 12, Margin = new Thickness(0, 0, 0, 8) });
+        return col;
+    }
+
+    StackPanel ExportRows(DesktopPalette p, bool clipFirst)
+    {
+        var rows = clipFirst
+            ? new[] { ("Captions", "Burn in · Karaoke gold"), ("Audio", "Clean up speech · −14 LUFS"), ("Save to", "Videos › V-Edit") }
+            : new[] { ("Format", "H.264 MP4"), ("Resolution", "1080 × 1920"), ("Frame rate", "29.97 fps"), ("Bitrate", "12 Mbps VBR"), ("Audio", "AAC 320 kbps · −14 LUFS"), ("Captions", "Burn in · Karaoke gold"), ("Range", "6 selected Shorts"), ("Save to", "Videos › V-Edit") };
+        var col = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
+        foreach (var (k, v) in rows)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
+            row.Children.Add(new TextBlock { Text = k, Width = 120, Foreground = Brush(p.Text2), FontSize = 12 });
+            row.Children.Add(new TextBlock { Text = v, Foreground = Brush(p.Text), FontSize = 12 });
+            col.Children.Add(row);
+        }
+        return col;
+    }
+
+    StackPanel CaptionRows(DesktopPalette p)
+    {
+        var col = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
+        foreach (var (k, v) in new[] { ("Font", "VEdit Sans Bold"), ("Size", "64 px"), ("Position", "Lower third"), ("Words per line", "3"), ("Highlight", "#FFD25A") })
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+            row.Children.Add(new TextBlock { Text = k, Width = 110, Foreground = Brush(p.Text2), FontSize = 12 });
+            row.Children.Add(new TextBlock { Text = v, Foreground = Brush(p.Text), FontSize = 12 });
+            col.Children.Add(row);
+        }
+        return col;
+    }
+
+    Border WordStrip(DesktopPalette p)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10) };
+        string[] words = ["When", "the", "storm", "doesn't", "stop", "you", "start", "to", "wonder"];
+        for (int i = 0; i < words.Length; i++)
+        {
+            bool on = i == 2;
+            row.Children.Add(new Border
+            {
+                Background = Brush(on ? p.Gold : p.Raised), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 4, 8, 4),
+                Child = new TextBlock { Text = words[i], Foreground = Brush(on ? p.OnGold : p.Text), FontSize = 12 },
+            });
+        }
+        var pane = Pane(p, row);
+        pane.Margin = new Thickness(0, 8, 0, 0);
+        AutomationProperties.SetName(pane, "Caption words");
+        return pane;
     }
 
     UIElement BuildExportPage()
@@ -684,13 +793,37 @@ public partial class MainWindow
         if (DesktopLayout == DesktopLayoutKind.StudioPages)
         {
             var presets = new StackPanel { Margin = new Thickness(6) };
+            presets.Children.Add(TitleText(p, "Presets", 13, display: false));
             foreach (var n in new[] { "YouTube 1080p", "Shorts and Reels 9:16", "Square 1:1", "Podcast audio", "ProRes master", "Custom…" })
-                presets.Children.Add(Chip(p, n, n.Contains("Shorts")));
+            {
+                bool on = n.Contains("Shorts");
+                presets.Children.Add(new Border
+                {
+                    Background = Brush(on ? p.Gold : p.Surface, on ? 0.14 : 1), CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 2),
+                    Child = new TextBlock { Text = n, Foreground = Brush(on ? p.GoldText : p.Text), FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, FontSize = 12 },
+                });
+            }
             grid.Children.Add(Pane(p, presets));
         }
         var settings = new StackPanel { Margin = new Thickness(12) };
-        settings.Children.Add(TitleText(p, DesktopLayout == DesktopLayoutKind.ClipFirstDesk ? "Destinations" : "Export settings", 15, display: false));
-        settings.Children.Add(DimText(p, "H.264 MP4 · captions burn-in · AAC. Add to queue or export now.", 12));
+        if (DesktopLayout == DesktopLayoutKind.ClipFirstDesk)
+        {
+            settings.Children.Add(TitleText(p, "Destinations", 15, display: false));
+            var dest = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            dest.ColumnDefinitions.Add(new ColumnDefinition()); dest.ColumnDefinitions.Add(new ColumnDefinition());
+            dest.RowDefinitions.Add(new RowDefinition()); dest.RowDefinitions.Add(new RowDefinition());
+            dest.Children.Add(DestCard(p, "Shorts and Reels", "9:16 · 1080 × 1920 · 3 clips", true, 0, 0));
+            dest.Children.Add(DestCard(p, "YouTube", "16:9 · 1080p · full sermon", true, 1, 0));
+            dest.Children.Add(DestCard(p, "Square post", "1:1", false, 0, 1));
+            dest.Children.Add(DestCard(p, "Podcast audio", "MP3 · −16 LUFS", false, 1, 1));
+            settings.Children.Add(dest);
+            settings.Children.Add(ExportRows(p, clipFirst: true));
+        }
+        else
+        {
+            settings.Children.Add(TitleText(p, "Export settings", 15, display: false));
+            settings.Children.Add(ExportRows(p, clipFirst: false));
+        }
         settings.Children.Add(LayoutBtn(p, "Export now", true, () => Export_Click(this, new RoutedEventArgs())));
         settings.Children.Add(LayoutBtn(p, "Add to queue", false, () => ShowSideView("Queue")));
         settings.Children.Add(LayoutBtn(p, "Publish…", false, () => OpenPublish(null)));
@@ -700,9 +833,17 @@ public partial class MainWindow
         if (!LayoutCompact)
         {
             var q = new StackPanel { Margin = new Thickness(10) };
-            q.Children.Add(TitleText(p, "Queue", 13, display: false));
+            q.Children.Add(TitleText(p, DesktopLayout == DesktopLayoutKind.ClipFirstDesk ? "Queue · 3" : "Queue · 3", 13, display: false));
+            foreach (var (name, pct, state) in new[] { ("When the storm doesn't stop · 9:16", 100, "Done"), ("Peace isn't the absence of wind · 9:16", 64, "64% · about 1 min left"), ("Grace in the Storm · full 16:9", 0, "Waiting") })
+            {
+                q.Children.Add(new TextBlock { Text = name, Foreground = Brush(p.Text), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+                q.Children.Add(new Border { Height = 4, Background = Brush(p.Border), CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 4, 0, 2), Child = new Border { Width = Math.Max(4, pct * 2.4), Height = 4, Background = Brush(pct == 100 ? p.Success : p.Gold), HorizontalAlignment = HorizontalAlignment.Left } });
+                q.Children.Add(new TextBlock { Text = state, Foreground = Brush(p.Text2), FontSize = 11, Margin = new Thickness(0, 0, 0, 10) });
+            }
             q.Children.Add(LayoutBtn(p, "Show queue", false, () => ShowSideView("Queue")));
             q.Children.Add(LayoutBtn(p, "Schedule a post", false, OpenPostCalendar));
+            if (DesktopLayout == DesktopLayoutKind.ClipFirstDesk)
+                q.Children.Add(DimText(p, "Post \"When the storm doesn't stop\" on Sun Jan 3, 9:00 AM ET", 12));
             var right = Pane(p, q); Grid.SetColumn(right, grid.ColumnDefinitions.Count - 1); grid.Children.Add(right);
         }
         return grid;
