@@ -78,6 +78,7 @@ public partial class MainWindow
         {
             var pal = CurrentPalette();
             layoutPage.Background = Brush(pal.Bg);
+            if (layoutNav != null) layoutNav.Background = Brush(pal.Chrome);
             layoutPage.Visibility = page ? Visibility.Visible : Visibility.Collapsed;
             if (page) layoutPageBody.Content = screen switch
             {
@@ -278,6 +279,7 @@ public partial class MainWindow
             layoutNav.BorderThickness = new Thickness(0, 1, 0, 0);
             layoutNav.VerticalAlignment = VerticalAlignment.Bottom;
             layoutNav.HorizontalAlignment = HorizontalAlignment.Stretch;
+            layoutNav.Width = double.NaN;
             layoutNav.Height = LayoutCompact ? 34 : 48;
             layoutNav.Margin = new Thickness(0);
             Grid.SetColumn(layoutNav, 0);
@@ -333,9 +335,10 @@ public partial class MainWindow
             {
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0, 2, 0, 0),
                 BorderBrush = Brush(on ? p.Gold : p.Chrome), Cursor = Cursors.Hand,
-                Padding = new Thickness(8, 4, 8, 4), MinHeight = 32,
+                Padding = new Thickness(4, 4, 4, 4), MinHeight = 32,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 Foreground = Brush(on ? p.GoldText : p.Text),
-                Content = label,
+                Content = new TextBlock { Text = label, TextTrimming = TextTrimming.None, TextAlignment = TextAlignment.Center, Foreground = Brush(on ? p.GoldText : p.Text) },
                 FontSize = 11, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
             };
             AutomationProperties.SetName(btn, label + " page");
@@ -389,7 +392,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
             Foreground = Brush(on ? p.GoldText : p.Text),
             FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
-            Content = rail ? label[..1] : label, FontSize = 13,
+            Content = new TextBlock { Text = rail ? label[..1] : label, Foreground = Brush(on ? p.GoldText : p.Text), TextTrimming = TextTrimming.CharacterEllipsis }, FontSize = 13,
         };
         AutomationProperties.SetName(btn, label);
         btn.Click += (_, _) => go();

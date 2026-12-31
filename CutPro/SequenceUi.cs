@@ -90,7 +90,9 @@ public partial class MainWindow
     void FitTransport()
     {
         if (TransportBar.ActualWidth < 40) return;
-        if (TransportBar.ActualWidth < 520)
+        TransportBar.SizeChanged -= TransportBar_SizeChanged;
+        TransportBar.SizeChanged += TransportBar_SizeChanged;
+        if (TransportBar.ActualWidth < 640)
         {
             TimeText.Visibility = Visibility.Collapsed;
             DurText.Visibility = Visibility.Collapsed;
@@ -117,6 +119,8 @@ public partial class MainWindow
         }
         else TimeText.Visibility = Visibility.Visible;
     }
+
+    void TransportBar_SizeChanged(object sender, SizeChangedEventArgs e) { if (e.WidthChanged) FitTransport(); }
 
     /// <summary>Keep the side bar, inspector, and center editor inside the window. Saved widths come back when the window grows.</summary>
     void FitColumns()
@@ -172,7 +176,7 @@ public partial class MainWindow
 
     /// <summary>Timeline / keyframe toolbars share their row with the panel tabs: when narrow (side panels open, material-theme
     /// gaps), icon-only Select / Razor, a shorter zoom slider, then fewer easing buttons.</summary>
-    void PanelCard_SizeChanged(object s, SizeChangedEventArgs e) => FitPanelTools();
+    void PanelCard_SizeChanged(object s, SizeChangedEventArgs e) { if (e.WidthChanged) FitPanelTools(); }
     bool fittingPanelTools;
     void FitPanelTools()
     {
