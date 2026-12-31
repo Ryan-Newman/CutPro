@@ -439,7 +439,7 @@ sealed class ShortsWindow : Window
         var notes = new List<string>();
         try
         {
-            await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             ContentInfo? info = main.LastAnalysis;
             var ff = Exporter.FindFfmpeg();
             if (ff == null) notes.Add("ffmpeg is missing — shot changes and loudness are skipped.");

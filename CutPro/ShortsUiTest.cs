@@ -134,7 +134,7 @@ public partial class MainWindow
         check("Shorts UI: hit-test at the close X lands on the close button", hitClose);
 
         bool uiAlive = false;
-        win.Dispatcher.BeginInvoke(() => uiAlive = true);
+        _ = win.Dispatcher.BeginInvoke(() => uiAlive = true);
         ShortsUiTest.Wait(() => uiAlive, 1500);
         check("Shorts UI: dispatcher stays responsive while analysis is running", uiAlive);
 
@@ -226,7 +226,7 @@ public partial class MainWindow
         {
             ShortsUiTest.Invoke(analyze);
             bool alive = false;
-            win.Dispatcher.BeginInvoke(() => alive = true);
+            _ = win.Dispatcher.BeginInvoke(() => alive = true);
             ShortsUiTest.Wait(() => alive, 1500);
             check("Shorts UI: Analyze again leaves the window clickable", alive);
             ShortsUiTest.Wait(() => win.AnalyzeTask is { IsCompleted: true } && !win.Busy, 90_000);
