@@ -88,7 +88,7 @@ public static class AutoSave
         catch { return false; }
     }
     /// <summary>Write to a temporary file, then replace: a crash while writing never leaves half a project.</summary>
-    static void WriteSafe(string file, string text)
+    public static void WriteSafe(string file, string text)
     {
         var tmp = file + ".tmp";
         File.WriteAllText(tmp, text);

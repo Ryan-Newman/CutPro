@@ -420,7 +420,12 @@ public partial class MainWindow : Window
             if (dlg.ShowDialog(this) != true) return;
             projectPath = dlg.FileName;
         }
-        File.WriteAllText(projectPath, ProjectJson(true));
+        try { AutoSave.WriteSafe(projectPath, ProjectJson(true)); }
+        catch (Exception ex)
+        {
+            Alert.Show(this, "The project was not saved.\n\n" + ex.Message, "Could not save the project", AlertKind.Error);
+            return;
+        }
         Title = AppInfo.Name + " — " + Path.GetFileName(projectPath);
         MarkSaved(true);
         histStale = true; RefreshHistory();

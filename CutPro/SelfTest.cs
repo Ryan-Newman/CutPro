@@ -505,6 +505,19 @@ public static class SelfTest
             }
             finally { SupportDonate.OpenUrlHook = oldHook; SupportDonate.Reset(); }
         }
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "vedit-save-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "round trip.cutpro");
+            try
+            {
+                File.WriteAllText(file, "old project");
+                AutoSave.WriteSafe(file, "new project");
+                Check("project save replaces the file and leaves no partial write",
+                      File.ReadAllText(file) == "new project" && !File.Exists(file + ".tmp"));
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+        }
         Check("installed version is a dotted release", UpdateCheck.TryParseVersion(AppInfo.Version, out _));
         Check("release URL is the live site metadata", AppInfo.ReleaseUrl == AppInfo.Website.TrimEnd('/') + "/release.json" && AppInfo.Website == "https://v-edit.app");
         Check("newer published version is detected", UpdateCheck.IsNewer("1.0.1", "1.0.0") && UpdateCheck.IsNewer("1.1.0", "1.0.9") && !UpdateCheck.IsNewer("1.0.0", "1.0.0") && !UpdateCheck.IsNewer("1.0.0", "1.0.1"));
