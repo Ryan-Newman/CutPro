@@ -164,8 +164,11 @@ public partial class MainWindow
     void ApplyLayoutChromeCore()
     {
         if (layoutBar == null) return;
+        bool wasCompact = LayoutCompact;
         shell.SetSize(ActualWidth, ActualHeight);
         LayoutCompact = shell.Compact;
+        if (wasCompact != LayoutCompact && LayoutScreen == DesktopScreen.Edit)
+            Dispatcher.BeginInvoke(ApplyEditArrangement, System.Windows.Threading.DispatcherPriority.Background);
         string sig = $"{DesktopLayout}|{LayoutScreen}|{LayoutCompact}|{ThemeManager.Current.Name}|{ActualWidth:0}|{ActualHeight:0}";
         if (sig == chromeSig && layoutTools.Children.Count > 0) return;
         chromeSig = sig;

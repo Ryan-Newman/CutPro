@@ -397,6 +397,9 @@ static class DesktopUiTest
                 check("Guided Script Next opens Edit with the sermon still on the timeline", main.LayoutScreen == DesktopScreen.Edit && ed.Clips.Any(c => c.Kind == ClipKind.Video));
             }
         }
+        main.SetDesktopLayout(DesktopLayoutKind.GuidedScript, persist: false);
+        main.ShowDesktopScreenForTest(DesktopScreen.Edit);
+        ShortsUiTest.Pump(80);
         try { Directory.Delete(dir, true); } catch { }
         await Task.CompletedTask;
     }
