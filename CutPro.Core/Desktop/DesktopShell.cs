@@ -1,0 +1,151 @@
+namespace CutPro;
+
+/// <summary>One navigation target. Labels and shortcuts are data so WPF and a later Avalonia shell can share them.</summary>
+public sealed record DesktopNavItem(string Id, string Label, DesktopScreen? Screen, string Shortcut);
+
+public sealed record DesktopHomeCard(string Title, string Detail, DesktopScreen Target, bool Recommended);
+
+public sealed record DesktopDestination(string Title, string Detail, bool Selected);
+
+/// <summary>
+/// Platform-neutral layout and screen state for the three desktop layouts.
+/// Views read this model; they do not own the navigation rules.
+/// </summary>
+public sealed class DesktopShell
+{
+    public DesktopLayoutKind Layout { get; private set; } = DesktopTokens.DefaultLayout;
+    public DesktopScreen Screen { get; private set; } = DesktopScreen.Home;
+    public bool Compact { get; private set; }
+    public bool LayoutChosen { get; private set; }
+
+    public event Action? Changed;
+
+    public void Load(string? layoutLetter, bool layoutChosen, bool startOnEdit)
+    {
+        Layout = DesktopTokens.ParseLayout(layoutLetter);
+        LayoutChosen = layoutChosen;
+        Screen = startOnEdit ? DesktopScreen.Edit : DesktopScreen.Home;
+        Changed?.Invoke();
+    }
+
+    public void SelectLayout(DesktopLayoutKind layout)
+    {
+        Layout = layout;
+        LayoutChosen = true;
+        Changed?.Invoke();
+    }
+
+    public void Show(DesktopScreen screen)
+    {
+        Screen = screen;
+        Changed?.Invoke();
+    }
+
+    public void SetSize(double width, double height)
+    {
+        bool compact = DesktopTokens.Compact(width, height);
+        if (compact == Compact) return;
+        Compact = compact;
+        Changed?.Invoke();
+    }
+
+    public void Next()
+    {
+        int step = DesktopTokens.StepOf(Screen);
+        Show(DesktopTokens.ScreenOfStep(Math.Min(4, step + 1)));
+    }
+
+    public void Back()
+    {
+        int step = DesktopTokens.StepOf(Screen);
+        Show(DesktopTokens.ScreenOfStep(Math.Max(0, step - 1)));
+    }
+
+    public string StoreLetter => DesktopTokens.StoreLayout(Layout);
+
+    public IReadOnlyList<DesktopNavItem> NavItems => Layout switch
+    {
+        DesktopLayoutKind.StudioPages =>
+        [
+            new("home", "Home", DesktopScreen.Home, "Ctrl+1"),
+            new("clip", "Auto Clip", DesktopScreen.AutoClip, "Ctrl+2"),
+            new("edit", "Edit", DesktopScreen.Edit, "Ctrl+3"),
+            new("cap", "Captions", DesktopScreen.Captions, "Ctrl+4"),
+            new("exp", "Export", DesktopScreen.Export, "Ctrl+5"),
+        ],
+        DesktopLayoutKind.ClipFirstDesk =>
+        [
+            new("home", "Home", DesktopScreen.Home, "Ctrl+1"),
+            new("clip", "Auto Clip", DesktopScreen.AutoClip, "Ctrl+2"),
+            new("edit", "Edit", DesktopScreen.Edit, "Ctrl+3"),
+            new("cap", "Captions", DesktopScreen.Captions, "Ctrl+4"),
+            new("exp", "Export", DesktopScreen.Export, "Ctrl+5"),
+            new("cal", "Calendar", null, "Ctrl+6"),
+        ],
+        _ =>
+        [
+            new("import", "Import", DesktopScreen.Home, "Ctrl+1"),
+            new("script", "Script", DesktopScreen.Edit, "Ctrl+2"),
+            new("clips", "Clips", DesktopScreen.AutoClip, "Ctrl+3"),
+            new("captions", "Captions", DesktopScreen.Captions, "Ctrl+4"),
+            new("share", "Share", DesktopScreen.Export, "Ctrl+5"),
+        ],
+    };
+
+    public static IReadOnlyList<DesktopHomeCard> GuidedHomeCards { get; } =
+    [
+        new("Make Shorts from a sermon", "Recommended · about 4 steps", DesktopScreen.AutoClip, true),
+        new("Edit the full sermon", "Trim, titles, music", DesktopScreen.Edit, false),
+        new("Just add captions", "Six animated styles", DesktopScreen.Captions, false),
+    ];
+
+    public static IReadOnlyList<DesktopDestination> ExportDestinations { get; } =
+    [
+        new("YouTube video", "16:9 · 1080p", false),
+        new("Shorts, Reels, TikTok", "9:16 · 1080 × 1920", true),
+        new("Square post", "1:1 · 1080 × 1080", false),
+        new("Audio only", "Podcast MP3", false),
+    ];
+
+    public static string TutorialTitle(DesktopLayoutKind layout) => layout switch
+    {
+        DesktopLayoutKind.StudioPages => "Meet Studio Pages",
+        DesktopLayoutKind.ClipFirstDesk => "Meet Clip First Desk",
+        _ => "Meet Guided Script",
+    };
+
+    public static string TutorialBody(DesktopLayoutKind layout) => layout switch
+    {
+        DesktopLayoutKind.StudioPages => "Home, Auto Clip, Edit, Captions and Export sit on the page bar. Ctrl+1 through Ctrl+5 switch pages.",
+        DesktopLayoutKind.ClipFirstDesk => "The sidebar leads with Auto Clip. Ctrl+1 through Ctrl+6 jump Home, Auto Clip, Edit, Captions, Export and Calendar. Ctrl+B collapses the sidebar.",
+        _ => "Import, Script, Clips, Captions, Share. The transcript is the editing surface. Ctrl+1 through Ctrl+5 jump steps, Ctrl+Enter goes Next.",
+    };
+
+    public static int SelfCheck(Action<string, bool, string> check)
+    {
+        int fail = 0;
+        void One(string name, bool ok, string detail = "")
+        {
+            check(name, ok, detail);
+            if (!ok) fail++;
+        }
+
+        var shell = new DesktopShell();
+        shell.Load(null, false, startOnEdit: false);
+        One("shell defaults to Guided Script on Home", shell.Layout == DesktopLayoutKind.GuidedScript && shell.Screen == DesktopScreen.Home);
+        One("Guided Script nav is the five steps", shell.NavItems.Count == 5 && shell.NavItems[0].Label == "Import" && shell.NavItems[4].Label == "Share");
+        shell.Next();
+        One("Next walks Import to Script", shell.Screen == DesktopScreen.Edit);
+        shell.SelectLayout(DesktopLayoutKind.StudioPages);
+        One("Studio Pages nav starts at Home", shell.NavItems[0].Label == "Home" && shell.LayoutChosen);
+        shell.SelectLayout(DesktopLayoutKind.ClipFirstDesk);
+        One("Clip First Desk adds Calendar", shell.NavItems.Count == 6 && shell.NavItems[5].Label == "Calendar");
+        shell.SetSize(853, 480);
+        One("853×480 is compact", shell.Compact);
+        shell.SetSize(1280, 720);
+        One("1280×720 is not compact", !shell.Compact);
+        One("tutorial copy follows the chosen layout", TutorialTitle(DesktopLayoutKind.GuidedScript) == "Meet Guided Script");
+        One("export destinations include Shorts", ExportDestinations.Any(d => d.Selected && d.Title.Contains("Shorts")));
+        return fail;
+    }
+}

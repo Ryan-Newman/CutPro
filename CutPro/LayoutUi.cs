@@ -14,8 +14,9 @@ namespace CutPro;
 /// </summary>
 public partial class MainWindow
 {
-    internal DesktopLayoutKind DesktopLayout { get; private set; } = DesktopTokens.DefaultLayout;
-    internal DesktopScreen LayoutScreen { get; private set; } = DesktopScreen.Home;
+    readonly DesktopShell shell = new();
+    internal DesktopLayoutKind DesktopLayout => shell.Layout;
+    internal DesktopScreen LayoutScreen => shell.Screen;
     internal bool LayoutCompact { get; private set; }
     internal bool LayoutPickerOpen => layoutPicker is { IsVisible: true };
     internal FrameworkElement? LayoutBarForTest => layoutBar;
@@ -30,7 +31,7 @@ public partial class MainWindow
 
     internal void InitLayout()
     {
-        DesktopLayout = DesktopTokens.ParseLayout(S.DesktopLayout);
+        shell.Load(S.DesktopLayout, S.LayoutChosen, startOnEdit: AppSettings.ReadOnly);
         timelineBeforeLayout = S.TimelineHeight;
         sideBeforeLayout = sideVisible;
         inspBeforeLayout = inspVisible;
@@ -39,16 +40,17 @@ public partial class MainWindow
         ThemeManager.Changed += ApplyLayoutPalette;
         layoutReady = true;
         bool tests = AppSettings.ReadOnly && !layoutShotMode;
-        ShowDesktopScreen(tests ? DesktopScreen.Edit : DesktopScreen.Home, animate: false);
+        ShowDesktopScreen(tests ? DesktopScreen.Edit : shell.Screen, animate: false);
         ApplyLayoutPalette();
     }
 
     internal void SetDesktopLayout(DesktopLayoutKind kind, bool persist = true)
     {
-        DesktopLayout = kind;
+        shell.SelectLayout(kind);
         if (persist && !AppSettings.ReadOnly)
         {
-            S.DesktopLayout = DesktopTokens.StoreLayout(kind);
+            S.DesktopLayout = shell.StoreLetter;
+            S.LayoutChosen = true;
             AppSettings.Save();
         }
         ApplyLayoutPalette();
@@ -60,7 +62,7 @@ public partial class MainWindow
 
     internal void ShowDesktopScreen(DesktopScreen screen, bool animate = true)
     {
-        LayoutScreen = screen;
+        shell.Show(screen);
         if (!layoutReady && layoutBar == null) return;
         ApplyLayoutChrome();
         bool home = screen == DesktopScreen.Home;
@@ -138,7 +140,8 @@ public partial class MainWindow
     void ApplyLayoutChrome()
     {
         if (layoutBar == null) return;
-        LayoutCompact = DesktopTokens.Compact(ActualWidth, ActualHeight);
+        shell.SetSize(ActualWidth, ActualHeight);
+        LayoutCompact = shell.Compact;
         var p = CurrentPalette();
         layoutBar.Background = Brush(p.Chrome);
         layoutBar.BorderBrush = Brush(p.Border);

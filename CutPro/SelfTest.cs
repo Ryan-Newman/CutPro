@@ -471,6 +471,7 @@ public static class SelfTest
         DesktopTokens.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
         Check("desktop layout store letters", DesktopTokens.StoreLayout(DesktopLayoutKind.GuidedScript) == "B" && DesktopTokens.ParseLayout("A") == DesktopLayoutKind.StudioPages && DesktopTokens.ParseLayout("C") == DesktopLayoutKind.ClipFirstDesk);
         Check("tutorial starts by choosing a layout", Tutorial.StepTitles[0] == "Choose your layout");
+        DesktopShell.SelfCheck((name, ok, detail) => Check(name + (detail.Length > 0 ? " (" + detail + ")" : ""), ok));
         Check("Help site URLs", AppInfo.Website.StartsWith("https://") && AppInfo.PrivacyUrl.Contains("privacy") && AppInfo.LicenseUrl.Contains("license")
               && AppInfo.SuggestUrl.EndsWith("/suggest.html"));
         Check("Support/Donate Stripe link matches the site", AppInfo.DonateUrl == SupportDonate.PayUrl

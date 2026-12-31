@@ -59,6 +59,7 @@ public static class CoreSelfTest
         PostCalendar.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
         fail += DesktopTokens.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += DesktopShell.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 
         int mobile = MobileSelfTest.Run(log);
         fail += mobile;

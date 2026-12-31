@@ -68,18 +68,10 @@ public static class Tutorial
 
     internal static SpotlightStep[] StepsFor(DesktopLayoutKind kind)
     {
-        var first = kind switch
-        {
-            DesktopLayoutKind.StudioPages => new SpotlightStep("Meet Studio Pages",
-                "Home, Auto Clip, Edit, Captions and Export sit on the page bar. Ctrl+1 through Ctrl+5 switch pages.",
-                w => w.LayoutNavForTest),
-            DesktopLayoutKind.ClipFirstDesk => new SpotlightStep("Meet Clip First Desk",
-                "The sidebar leads with Auto Clip. Ctrl+1 through Ctrl+6 jump Home, Auto Clip, Edit, Captions, Export and Calendar. Ctrl+B collapses the sidebar.",
-                w => w.LayoutNavForTest),
-            _ => new SpotlightStep("Meet Guided Script",
-                "Import, Script, Clips, Captions, Share. The transcript is the editing surface. Ctrl+1 through Ctrl+5 jump steps, Ctrl+Enter goes Next.",
-                w => w.LayoutBarForTest),
-        };
+        var first = new SpotlightStep(
+            DesktopShell.TutorialTitle(kind),
+            DesktopShell.TutorialBody(kind),
+            kind == DesktopLayoutKind.GuidedScript ? w => w.LayoutBarForTest : w => w.LayoutNavForTest);
         return new[] { first }.Concat(Steps.Skip(1)).ToArray();
     }
 }
