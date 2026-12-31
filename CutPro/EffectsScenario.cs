@@ -78,6 +78,8 @@ static class EffectsScenario
         main.EditGalleryParam("Text", "Peace, be still.");
         check("parameter edit changes the lower third text", textClip.Text == "Peace, be still.");
 
+        ShotAll(main);
+
         string mock = Path.Combine(Path.GetTempPath(), "vedit-pack-mock-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(mock);
         PackStore.MockRoot = mock;
@@ -95,8 +97,6 @@ static class EffectsScenario
         ShortsUiTest.Pump(80);
         check("offline state keeps the gallery open", main.EffectsGalleryOpen && !PackStore.Online);
         PackStore.ForceOffline = false;
-
-        ShotAll(main);
 
         var export = ExportAndProbe(main, check);
         ShortsUiTest.Wait(() => export.IsCompleted, 120_000);
@@ -163,6 +163,9 @@ static class EffectsScenario
         string? dir = Environment.GetEnvironmentVariable("CUTPRO_EFFECTS_SHOTS");
         if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(Path.GetTempPath(), "vedit-effects-shots");
         Directory.CreateDirectory(dir);
+        main.Width = 1440;
+        main.Height = 900;
+        ShortsUiTest.Pump(120);
         foreach (var theme in new[] { "Black & Gold", "Light Theme" })
         {
             ThemeManager.Apply(theme);
@@ -175,9 +178,9 @@ static class EffectsScenario
             }
             Shot("Browse", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
             Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsCatalog.BuiltIn.First(i => i.Cat == EffectsCat.Titles); main.ApplyGalleryItem(t); });
-            Shot("Pack", () => { main.OpenEffectsGallery(EffectsCat.Packs); });
+            Shot("Pack", () => { main.OpenEffectsGallery(EffectsCat.Packs); main.ShowPackForTest("scripture-essentials"); });
             Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
-            Shot("States", () => { PackStore.ForceOffline = true; main.OpenEffectsGallery(EffectsCat.Trans); });
+            Shot("States", () => { PackStore.ForceOffline = true; main.OpenEffectsGallery(EffectsCat.Trans); main.SearchEffectsForTest("baptism water"); });
             PackStore.ForceOffline = false;
         }
         ThemeManager.Apply(ThemeManager.Default);

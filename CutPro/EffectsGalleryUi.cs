@@ -42,6 +42,9 @@ public partial class MainWindow
         if (S.LibraryRecents != null) galleryRecents.AddRange(S.LibraryRecents);
     }
 
+    internal void ShowPackForTest(string id) { galleryCat = EffectsCat.Packs; galleryPackId = id; RebuildGallery(); }
+    internal void SearchEffectsForTest(string q) { galleryQuery = q; RebuildGallery(); }
+
     internal void ToggleEffectsGallery()
     {
         if (EffectsGalleryOpen) CloseEffectsGallery();
@@ -56,7 +59,9 @@ public partial class MainWindow
         galleryPackId = null;
         if (LayoutScreen != DesktopScreen.Edit) ShowDesktopScreen(DesktopScreen.Edit, animate: false);
         EnsureEffectsGallery();
+        SetSideBar(false, animate: false);
         effectsGallery!.Visibility = Visibility.Visible;
+        PlaceGallery();
         RebuildGallery();
         gallerySearch?.Focus();
         AutomationProperties.SetName(effectsGallery, "Effects");
@@ -73,12 +78,27 @@ public partial class MainWindow
     void EnsureEffectsGallery()
     {
         if (effectsGallery != null) return;
-        effectsGallery = new Border { Visibility = Visibility.Collapsed, Padding = new Thickness(14) };
+        effectsGallery = new Border { Visibility = Visibility.Collapsed, Padding = new Thickness(14), HorizontalAlignment = HorizontalAlignment.Left };
         Grid.SetRow(effectsGallery, 2);
         Grid.SetColumnSpan(effectsGallery, 4);
         Panel.SetZIndex(effectsGallery, 28);
         Frame.Children.Add(effectsGallery);
         ThemeManager.Changed += () => { if (EffectsGalleryOpen) RebuildGallery(); };
+    }
+
+    void PlaceGallery()
+    {
+        if (effectsGallery == null) return;
+        bool packs = galleryCat == EffectsCat.Packs;
+        effectsGallery.HorizontalAlignment = packs ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        effectsGallery.Width = packs ? double.NaN : (galleryInspector ? 300 + 14 + EffectsTokens.InspectorWidth + 28 : EffectsTokens.LibraryWidth + 28);
+        effectsGallery.Margin = new Thickness(0, 0, 0, Math.Max(84, TimelineRowHeight()));
+    }
+
+    double TimelineRowHeight()
+    {
+        try { return Math.Max(84, Tl?.ActualHeight ?? 120); }
+        catch { return 120; }
     }
 
     EffectsPalette GalPal()
@@ -99,6 +119,7 @@ public partial class MainWindow
         if (effectsGallery == null) return;
         var p = GalPal();
         effectsGallery.Background = Gb(p.Bg);
+        PlaceGallery();
         var root = new DockPanel();
         if (galleryCat == EffectsCat.Packs && galleryPackId != null)
             root.Children.Add(BuildPackPage(p));
@@ -112,24 +133,20 @@ public partial class MainWindow
     UIElement BuildBrowse(EffectsPalette p)
     {
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.LibraryWidth) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(galleryInspector ? 300 : EffectsTokens.LibraryWidth) });
         if (galleryInspector)
         {
-            row.ColumnDefinitions[0].Width = new GridLength(300);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.InspectorWidth) });
         }
         var lib = PaneGal(p, BuildLibrary(p, galleryInspector ? 1 : 3, galleryInspector ? 196 : EffectsTokens.CardWidth));
         Grid.SetColumn(lib, 0); row.Children.Add(lib);
-        var view = PaneGal(p, BuildViewer(p));
-        Grid.SetColumn(view, 2); row.Children.Add(view);
         if (galleryInspector)
         {
             var insp = PaneGal(p, BuildGalleryInspector(p));
-            Grid.SetColumn(insp, 4); row.Children.Add(insp);
+            Grid.SetColumn(insp, 2); row.Children.Add(insp);
         }
+        ShowPreviewBadge(p);
         var wrap = new DockPanel();
         wrap.Children.Add(row);
         if (galleryToast != null)
@@ -166,8 +183,9 @@ public partial class MainWindow
         title.Children.Add(new TextBlock { Text = count.ToString(), FontSize = 12, Foreground = Gb(p.Text2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         head.Children.Add(title);
         gallerySearch = SearchBox(p, "Search " + cat.Short.ToLowerInvariant());
-        DockPanel.SetDock(gallerySearch, Dock.Right);
-        head.Children.Add(gallerySearch);
+        var searchChrome = gallerySearch.Tag as Border ?? new Border { Child = gallerySearch };
+        DockPanel.SetDock(searchChrome, Dock.Right);
+        head.Children.Add(searchChrome);
         var mute = GalBtn(p, galleryMuted ? "Unmute" : "Mute", false, () => { galleryMuted = !galleryMuted; RebuildGallery(); });
         DockPanel.SetDock(mute, Dock.Right);
         mute.Margin = new Thickness(0, 0, 8, 0);
@@ -250,7 +268,7 @@ public partial class MainWindow
                 Padding = new Thickness(0, 8, 0, 8),
                 MinHeight = EffectsTokens.MinHit,
                 Cursor = Cursors.Hand,
-                Content = new TextBlock { Text = label, FontSize = 10.5, FontWeight = on ? FontWeights.Bold : FontWeights.Medium, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = Gb(on ? p.OnGold : p.Text2) },
+                Content = RailContent(id, label, on, p),
             };
             if (on) btn.Background = new SolidColorBrush(Color.FromArgb(lightAlpha(p), 242, 201, 76));
             if (on) { btn.Background = Gb(p.Surface); btn.BorderBrush = Gb(p.Gold); btn.BorderThickness = new Thickness(1); }
@@ -358,6 +376,11 @@ public partial class MainWindow
         }
         else if (it.Art is "leak" or "burn" or "leakOv")
             g.Children.Add(new Ellipse { Width = w * 0.7, Height = h * 0.7, Fill = new SolidColorBrush(Color.FromArgb(160, 255, 180, 60)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top });
+        else if (it.Art == "page")
+            g.Children.Add(new Border { Width = w * 0.42, HorizontalAlignment = HorizontalAlignment.Right, Background = new LinearGradientBrush(Color.FromRgb(0xE8, 0xDC, 0xC0), Color.FromRgb(0xC9, 0xB4, 0x8A), 100) });
+        else if (it.Art is "zoom" or "push")
+            g.Children.Add(new Border { Margin = new Thickness(w * 0.18), BorderBrush = Brushes.White, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(2) });
+        g.Children.Add(new Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(Color.FromArgb(120, 233, 217, 188)), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
         return g;
     }
 
@@ -404,6 +427,43 @@ public partial class MainWindow
             try { if (Enum.TryParse<SfxKind>(it.EngineId, out var k)) Sfx.Ensure(k, Math.Max(0.15, it.Dur)); } catch { }
         }
         _ = u;
+    }
+
+    static UIElement RailContent(EffectsCat id, string label, bool on, EffectsPalette p)
+    {
+        string glyph = id switch
+        {
+            EffectsCat.Trans => "\uE945",
+            EffectsCat.Titles => "\uE8D2",
+            EffectsCat.Sfx => "\uE767",
+            EffectsCat.Looks => "\uE790",
+            EffectsCat.Over => "\uE81E",
+            EffectsCat.Packs => "\uE8F1",
+            _ => "\uE734",
+        };
+        var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        stack.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 16, Foreground = Gb(on ? p.GoldText : p.Text2), HorizontalAlignment = HorizontalAlignment.Center });
+        stack.Children.Add(new TextBlock { Text = label, FontSize = 10.5, FontWeight = on ? FontWeights.Bold : FontWeights.Medium, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = Gb(on ? p.GoldText : p.Text2) });
+        return stack;
+    }
+
+    void ShowPreviewBadge(EffectsPalette p)
+    {
+        if (galleryPreviewLabel == null)
+        {
+            galleryPreviewLabel = new TextBlock
+            {
+                FontSize = 11, Foreground = Gb("#F4EEDF"), Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
+                Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(12, 10, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+            };
+        }
+        galleryPreviewLabel.Text = galleryFocus == null ? "Hover a card to preview it on your clip" : "Preview: " + galleryFocus.Name;
+        if (galleryPreviewLabel.Parent is Panel old) old.Children.Remove(galleryPreviewLabel);
+        // The program monitor stays visible to the right of the gallery; the badge sits on the gallery edge.
+        if (effectsGallery?.Child is DockPanel dock && !dock.Children.Contains(galleryPreviewLabel))
+            dock.Children.Add(galleryPreviewLabel);
+        _ = p;
     }
 
     UIElement BuildViewer(EffectsPalette p)
@@ -696,7 +756,8 @@ public partial class MainWindow
         {
             Background = Gb(p.Raised), BorderBrush = Gb(p.Border), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(EffectsTokens.CardRadius), Padding = new Thickness(12, 8, 12, 8),
-            Child = new TextBlock { Text = text + "    Undo  Ctrl+Z", Foreground = Gb(p.Text), FontSize = 12.5 },
+            MinWidth = 280, MaxWidth = 520,
+            Child = new TextBlock { Text = text + "    Undo  Ctrl+Z", Foreground = Gb(p.Text), FontSize = 12.5, TextWrapping = TextWrapping.Wrap },
         };
         if (!ReduceMotion())
         {
@@ -710,11 +771,17 @@ public partial class MainWindow
         var box = new TextBox
         {
             Width = 200, Height = EffectsTokens.SearchHeight, Text = galleryQuery,
-            Background = Gb(p.Raised), Foreground = Gb(p.Text), BorderBrush = Gb(string.IsNullOrEmpty(galleryQuery) ? p.Border : p.Gold),
-            BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent, Foreground = Gb(p.Text), BorderThickness = new Thickness(0),
+            Padding = new Thickness(8, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center,
         };
+        var hint = new TextBlock { Text = placeholder, Foreground = Gb(p.Text2), FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(galleryQuery) ? Visibility.Visible : Visibility.Collapsed };
+        var host = new Grid { Width = 200, Height = EffectsTokens.SearchHeight };
+        var chrome = new Border { Background = Gb(p.Raised), BorderBrush = Gb(string.IsNullOrEmpty(galleryQuery) ? p.Border : p.Gold), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(EffectsTokens.ControlRadius), Child = host };
+        host.Children.Add(box);
+        host.Children.Add(hint);
         AutomationProperties.SetName(box, "Search effects");
         box.TextChanged += (_, _) => { galleryQuery = box.Text ?? ""; RebuildGalleryKeepSearch(); };
+        box.Tag = chrome;
         return box;
     }
 
@@ -817,7 +884,7 @@ public partial class MainWindow
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         row.Children.Add(new TextBlock { Text = label, Width = 100, Foreground = Gb(p.Text2), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
-        var sl = new Slider { Minimum = 0, Maximum = 100, Value = 55, VerticalAlignment = VerticalAlignment.Center };
+        var sl = new Slider { Minimum = 0, Maximum = 100, Value = 55, VerticalAlignment = VerticalAlignment.Center, Foreground = Gb(p.Gold), Background = Gb(p.Border) };
         AutomationProperties.SetName(sl, label);
         sl.ValueChanged += (_, _) => EditGalleryParam(label, sl.Value.ToString("0"));
         row.Children.Add(sl);
