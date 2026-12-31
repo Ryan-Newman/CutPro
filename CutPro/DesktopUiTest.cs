@@ -293,6 +293,21 @@ static class DesktopUiTest
         check("exported file is 1280×720", probe.W == 1280 && probe.H == 720);
         check("exported duration is about 2 seconds", probe.Dur is >= 1.8 and <= 2.3);
         check("exported file has an audio stream", probe.HasAudio);
+        check("a finished export leaves no partial file", !File.Exists(Exporter.PartialPath(output)));
+
+        string queued = Path.Combine(dir, "queued export 测试.mp4");
+        var job = RenderQueue.Add(ed, new ExportSettings { Name = "Match sequence (H.264)", Height = 720 }, queued);
+        bool idle = RenderQueue.WaitIdle(120_000);
+        check("render queue finishes the queued export", idle && job.Status == RenderQueue.State.Done && File.Exists(queued));
+        if (job.Status == RenderQueue.State.Done && File.Exists(queued))
+        {
+            var queuedProbe = ProbeExport(fp, queued);
+            check("queued export is 1280×720", queuedProbe.W == 1280 && queuedProbe.H == 720);
+            check("queued export duration is about 2 seconds", queuedProbe.Dur is >= 1.8 and <= 2.3);
+            check("queued export has an audio stream", queuedProbe.HasAudio);
+            check("queued export leaves no partial file", !File.Exists(Exporter.PartialPath(queued)));
+        }
+        RenderQueue.ClearFinished();
         Shot(main, "after-export");
     }
 
