@@ -21,6 +21,7 @@ public static class HowToGuide
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = Brushes.Transparent,
         };
+        WindowFit.Attach(w);
         var root = new Border { Padding = new Thickness(16), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         root.SetResourceReference(Border.BackgroundProperty, "B.Popup.Bg");
         root.SetResourceReference(Border.BorderBrushProperty, "B.Popup.Border");

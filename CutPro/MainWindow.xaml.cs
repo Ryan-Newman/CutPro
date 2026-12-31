@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         online.Start();
         Loaded += (_, _) =>
         {
+            WindowFit.Apply(this);
             if (!AppSettings.ReadOnly) DesktopLink.Ensure();
             if (!AppSettings.ReadOnly) _ = AfterLoadAsync();
             else if (Exporter.FindFfmpeg() == null)

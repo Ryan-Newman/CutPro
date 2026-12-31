@@ -32,6 +32,8 @@ public partial class App : Application
         if (a.Length >= 1 && (a[0].EndsWith("test") && a[0] != "--playtest" || a[0] == "--uishot") || (System.Windows.Media.RenderCapability.Tier >> 16) == 0) Pin.Half = 0;
         if (a.Length >= 2 && a[0] == "--selftest")
         {
+            // Closing the Auto Clip test window must not tear down Application.Current before later UI checks.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
             int rc;
             try { rc = SelfTest.Run(a[1]); } catch (Exception ex) { File.WriteAllText(a[1], ex.ToString()); rc = 2; }
             Shutdown(rc);

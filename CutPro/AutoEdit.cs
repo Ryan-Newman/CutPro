@@ -597,6 +597,7 @@ sealed class AutoEditWindow : Window
         Width = 480; MinWidth = 400; SizeToContent = SizeToContent.Height; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Owner = main; Background = System.Windows.Media.Brushes.Transparent;
         Closing += (_, _) => cts?.Cancel();
+        WindowFit.Attach(this);
         var root = new Border { Padding = new Thickness(18), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
         root.SetResourceReference(Border.BackgroundProperty, "B.Popup.Bg");
         root.SetResourceReference(Border.BorderBrushProperty, "B.Popup.Border");
@@ -621,8 +622,12 @@ sealed class AutoEditWindow : Window
         var run = new Button { Content = "Run auto-edit", Margin = new Thickness(0, 12, 8, 0), Padding = new Thickness(14, 6, 14, 6), HorizontalAlignment = HorizontalAlignment.Left };
         run.SetResourceReference(StyleProperty, "Primary");
         run.Click += async (_, _) => await RunAsync();
+        var cancel = new Button { Content = "Close", Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14, 6, 14, 6), HorizontalAlignment = HorizontalAlignment.Left };
+        cancel.Click += (_, _) => Close();
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(run); actions.Children.Add(cancel);
         status.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-        stack.Children.Add(run);
+        stack.Children.Add(actions);
         stack.Children.Add(status);
         root.Child = stack;
         Content = root;

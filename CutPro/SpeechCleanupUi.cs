@@ -31,10 +31,15 @@ sealed class SpeechCleanupWindow : Window
         Content = root;
         SourceInitialized += (_, _) => AlertWindow.Backdrop(this, root);
         KeyDown += (_, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
+        WindowFit.Attach(this);
 
         var stack = new DockPanel();
-        var head = new TextBlock { Text = "Clean up speech", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
-        head.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg");
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var close = WindowFit.CloseButton(this, "Close clean up speech");
+        DockPanel.SetDock(close, Dock.Right);
+        var headText = new TextBlock { Text = "Clean up speech", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        headText.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg");
+        head.Children.Add(close); head.Children.Add(headText);
         DockPanel.SetDock(head, Dock.Top); stack.Children.Add(head);
         var intro = Dim("Removes filler words (um, uh, erm…) and trims pauses longer than the minimum. Padding keeps a little air around speech. Preview the cuts, then apply — one undo step.");
         DockPanel.SetDock(intro, Dock.Top); stack.Children.Add(intro);

@@ -31,6 +31,9 @@ public static class CustomTheme
         {
             var s = AppSettings.Current;
             s.CustomTheme ??= new CustomThemeState();
+            s.CustomTheme.Surfaces ??= new Dictionary<string, string>(NatureScenes.Defaults.ToDictionary(kv => kv.Key, kv => "scene:" + kv.Value));
+            if (string.IsNullOrWhiteSpace(s.CustomTheme.Accent)) s.CustomTheme.Accent = "#3F5C24";
+            if (string.IsNullOrWhiteSpace(s.CustomTheme.Accent2)) s.CustomTheme.Accent2 = "#8EAA4A";
             return s.CustomTheme;
         }
     }

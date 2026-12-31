@@ -217,7 +217,8 @@ sealed class PublishWindow : Window
         this.main = main; this.ed = ed; this.file = file != null && File.Exists(file) ? file : null;
         current = platform ?? Targets.FirstOrDefault() ?? "youtube";
         if (platform != null) { var t = Targets; t.Add(platform); Targets = t; }
-        Title = "Publish"; Width = 980; Height = 720; MinWidth = 820; MinHeight = 560;
+        Title = "Publish"; Width = 980; Height = 720; MinWidth = 640; MinHeight = 420;
+        WindowFit.Attach(this);
         ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.Transparent;
         FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"); FontSize = 13; UseLayoutRounding = true;
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 44, GlassFrameThickness = new Thickness(-1),
