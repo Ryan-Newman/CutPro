@@ -142,6 +142,12 @@ static class DesktopUiTest
     static void CheckNoOverlap(MainWindow main, Action<string, bool> check, string size)
     {
         check($"timeline tabs do not overlap the timeline tools at {size}", !Overlaps(main.PanelTabs, main.TlBar, main));
+        if (main.TlBar.IsVisible)
+        {
+            var toolsRight = main.TlBar.TranslatePoint(new Point(main.TlBar.ActualWidth, 0), main);
+            var toolsLeft = main.TlBar.TranslatePoint(new Point(0, 0), main);
+            check($"timeline tools stay inside the window at {size}", toolsLeft.X >= -1 && toolsRight.X <= main.ActualWidth + 1);
+        }
         check($"Program tab does not overlap the monitor tools at {size}", !Overlaps(main.ProgramTab, main.EditorTools, main));
         check($"timecode does not overlap the play controls at {size}", !Overlaps(main.TimeText, main.PlayBtn, main));
         if (main.InspCard.IsVisible && main.Inspector.IsVisible)

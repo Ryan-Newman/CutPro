@@ -205,13 +205,29 @@ public partial class MainWindow
         Grid.SetRow(TlBar, wrap ? 1 : 0);
         Grid.SetRow(KeyBar, wrap ? 1 : 0);
         PanelToolsRow.Height = new GridLength(wrap ? 35 : 0);
+        TlBar.HorizontalAlignment = wrap ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        KeyBar.HorizontalAlignment = wrap ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         if (wrap)
         {
-            SelectLabel.Visibility = RazorLabel.Visibility = TrimLabel.Visibility = Visibility.Visible;
-            SnapChk.Visibility = Visibility.Visible;
-            ZoomSlider.Visibility = Visibility.Visible;
-            ZoomSlider.Width = 80;
+            // The second row is only as wide as the timeline panel. Keep the tools inside it.
             TabKeysText.Text = "KEYFRAMES";
+            SelectLabel.Visibility = RazorLabel.Visibility = TrimLabel.Visibility = Visibility.Collapsed;
+            ZoomSlider.Visibility = Visibility.Visible;
+            ZoomSlider.Width = 72;
+            SnapChk.Visibility = Visibility.Visible;
+            if (TimeSnapCombo != null) TimeSnapCombo.Visibility = Visibility.Collapsed;
+            foreach (var b in spare.Concat(marks).Concat(edits)) b.Visibility = Visibility.Collapsed;
+            PanelGrid.UpdateLayout();
+            if (TlBar.ActualWidth > PanelHeader.ActualWidth - 8)
+            {
+                ZoomSlider.Visibility = Visibility.Collapsed;
+                PanelGrid.UpdateLayout();
+            }
+            if (TlBar.ActualWidth > PanelHeader.ActualWidth - 8)
+            {
+                SnapChk.Visibility = Visibility.Collapsed;
+                PanelGrid.UpdateLayout();
+            }
         }
         PanelGrid.UpdateLayout();
         var optional = KeyBar.Children.OfType<Button>().Where(b => (b.Tag as string) is "Ease In" or "Ease Out" or "Auto Bezier").ToList();
