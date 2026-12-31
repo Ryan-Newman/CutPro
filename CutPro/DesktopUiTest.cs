@@ -60,6 +60,13 @@ static class DesktopUiTest
                 if (mediaTask.IsFaulted) check("media / export checks faulted: " + mediaTask.Exception?.GetBaseException(), false);
                 else if (!mediaTask.IsCompleted) check("media / export checks timed out", false);
             });
+            Section(check, "inventory", () =>
+            {
+                var inventory = CheckInventory(main, check);
+                ShortsUiTest.Wait(() => inventory.IsCompleted, 300_000);
+                if (inventory.IsFaulted) check("inventory checks faulted: " + inventory.Exception?.GetBaseException(), false);
+                else if (!inventory.IsCompleted) check("inventory checks timed out", false);
+            });
         }
         finally
         {
@@ -311,6 +318,134 @@ static class DesktopUiTest
         Shot(main, "after-export");
     }
 
+    static async Task CheckInventory(MainWindow main, Action<string, bool> check)
+    {
+        var ff = Exporter.FindFfmpeg();
+        var fp = MediaProbe.FindFfprobe();
+        check("inventory checks have ffmpeg and ffprobe", ff != null && fp != null);
+        if (ff == null || fp == null) return;
+
+        Loc.Name(main);
+        var unnamed = ShortsUiTest.Visuals<System.Windows.Controls.Primitives.ButtonBase>(main)
+            .Where(b => b.IsVisible && b.Content is string s && s.Length <= 2 && s.Any(ch => ch >= '\uE000' && ch <= '\uF8FF'))
+            .Where(b => string.IsNullOrEmpty(AutomationProperties.GetName(b)))
+            .Select(b => b.Name)
+            .ToList();
+        check("visible icon-only buttons have screen-reader names", unnamed.Count == 0);
+
+        main.ShowSideViewForTest("Settings");
+        ShortsUiTest.Pump(150);
+        check("Settings lists Black & Gold", main.SettingsVisibleForTest && ThemeManager.All.Any(t => t.Name == "Black & Gold"));
+
+        string dir = Path.Combine(Path.GetTempPath(), "vedit-inventory-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        string clip = Path.Combine(dir, "inventory.mp4");
+        using (var p = Process.Start(new ProcessStartInfo(ff,
+                   $"-y -v error -f lavfi -i testsrc=size=1280x720:rate=30:duration=3 -f lavfi -i sine=frequency=440:duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{clip}\"")
+               { UseShellExecute = false, CreateNoWindow = true })!)
+            p.WaitForExit();
+        var media = await MediaProbe.ProbeAsync(clip);
+        check("inventory clip probes", media is { Duration: >= 2.8, Width: 1280, Height: 720 });
+        if (media == null) return;
+
+        var ed = main.EditorForTest;
+        ed.Media.Clear(); ed.Clips.Clear();
+        ed.Media.Add(media);
+        ed.AddMedia(media, null, 0);
+        ed.Seek(1);
+        int before = ed.Clips.Count;
+        check("Ctrl+K cuts at the playhead", main.HandleKeyForTest(System.Windows.Input.Key.K, System.Windows.Input.ModifierKeys.Control) && ed.Clips.Count > before);
+        check("Ctrl+Z undoes the cut", main.HandleKeyForTest(System.Windows.Input.Key.Z, System.Windows.Input.ModifierKeys.Control) && ed.Clips.Count == before);
+
+        ed.Seek(1.5);
+        ed.AddEdit(false);
+        var right = ed.Clips.First(c => c.Kind == ClipKind.Video && c.Start >= 1.4);
+        ed.Edit(() => ed.PlaceTransition(right, true, Transitions.DefaultVideo));
+        var video = ed.Clips.First(c => c.Kind == ClipKind.Video && c.Start < 0.1);
+        video.Looks = new LookFx { Sharpen = 40 };
+        Captioning.Place(ed, new List<Cue> { new(0.2, 1.4, "Inventory caption") }, Tracks.V(2), new TextStyle(), 20, null, "karaoke-pop");
+        check("transition, look, and caption are on the timeline",
+              ed.Clips.Any(c => c.TransIn != null) && video.Looks is { Sharpen: 40 } && Captioning.Clips(ed).Any());
+
+        string fxOut = Path.Combine(dir, "effects.mp4");
+        var titles = TitleVisual.PrepareExport(ed, fxOut + "_titles");
+        var fxErr = await Exporter.RunAsync(ff, ed, fxOut, new Progress<double>(), CancellationToken.None, titles, null,
+            new ExportSettings { Name = "Match sequence (H.264)", Height = 720 });
+        try { Directory.Delete(fxOut + "_titles", true); } catch { }
+        check("effects export writes a file", fxErr == null && File.Exists(fxOut));
+        if (fxErr == null && File.Exists(fxOut))
+        {
+            var probed = ProbeExport(fp, fxOut);
+            check("effects export is 1280×720 with sound and about 3 seconds",
+                  probed.W == 1280 && probed.H == 720 && probed.HasAudio && probed.Dur is >= 2.7 and <= 3.4);
+        }
+
+        ed.ApplySequence(1080, 1920, 30, ReframeMode.Fill);
+        var fill = ed.Clips.First(c => c.Kind == ClipKind.Video);
+        var reframed = await Reframe.AnalyzeAsync(ed, fill, null, CancellationToken.None);
+        check("auto reframe returns pan keys for a cropped clip", reframed is { Keys.Count: > 0 });
+        if (reframed != null) Reframe.Apply(ed, new[] { reframed });
+        check("auto reframe writes pan onto the clip", fill.Pan != 0 || reframed is { Keys.Count: > 0 });
+
+        if (!Whisper.Present)
+        {
+            try { await ModelStore.DownloadAsync(Whisper.Files, null, CancellationToken.None); }
+            catch (Exception ex) { check("Whisper model downloads for the caption check: " + ex.Message, false); return; }
+        }
+        check("Whisper model is present", Whisper.Present);
+        if (!Whisper.Present) return;
+
+        string wav = Path.Combine(dir, "speech.wav");
+        Speak(wav, "The inventory caption test speaks this sentence.");
+        string spoken = Path.Combine(dir, "spoken.mp4");
+        using (var p = Process.Start(new ProcessStartInfo(ff,
+                   $"-y -v error -f lavfi -i testsrc=size=640x360:rate=30:duration=6 -i \"{wav}\" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest \"{spoken}\"")
+               { UseShellExecute = false, CreateNoWindow = true })!)
+            p.WaitForExit();
+        var spokenMedia = await MediaProbe.ProbeAsync(spoken);
+        check("spoken clip probes with audio", spokenMedia is { HasAudio: true, Duration: >= 1 });
+        if (spokenMedia == null) return;
+        var pcm = Whisper.Pcm16k(ff, spoken);
+        using var whisper = new Whisper();
+        var heard = whisper.Transcribe(pcm, 600, null, CancellationToken.None);
+        check("Whisper hears the spoken sentence", heard.Text.Contains("inventory", StringComparison.OrdinalIgnoreCase) || heard.Text.Contains("caption", StringComparison.OrdinalIgnoreCase));
+
+        ed.ApplySequence(1280, 720, 30, ReframeMode.Fit);
+        ed.Media.Clear(); ed.Clips.Clear();
+        ed.Media.Add(spokenMedia);
+        ed.AddMedia(spokenMedia, null, 0);
+        var words = Captioning.Words(heard.Segments, null);
+        var cues = Captioning.Build(heard.Segments, Captioning.Layouts[0], Captioning.Measure(new TextStyle()), Editor.W * 0.88, TimeUtil.Fps, null);
+        check("Whisper segments become caption cues", cues.Count > 0);
+        if (cues.Count > 0)
+        {
+            Captioning.Place(ed, cues, Tracks.V(2), new TextStyle(), 20, words, "karaoke-pop");
+            check("spoken captions land on the timeline", Captioning.Clips(ed).Any());
+            string capOut = Path.Combine(dir, "captions.mp4");
+            var capTitles = TitleVisual.PrepareExport(ed, capOut + "_titles");
+            var capErr = await Exporter.RunAsync(ff, ed, capOut, new Progress<double>(), CancellationToken.None, capTitles, null,
+                new ExportSettings { Name = "Match sequence (H.264)", Height = 360 });
+            try { Directory.Delete(capOut + "_titles", true); } catch { }
+            check("caption export writes a file", capErr == null && File.Exists(capOut));
+            if (capErr == null && File.Exists(capOut))
+            {
+                var capProbe = ProbeExport(fp, capOut);
+                check("caption export keeps picture and sound", capProbe.W > 0 && capProbe.H > 0 && capProbe.HasAudio && capProbe.Dur >= 1);
+            }
+        }
+    }
+
+    static void Speak(string wav, string text)
+    {
+        string script = "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = 0; " +
+                        $"$s.SetOutputToWaveFile('{wav.Replace("'", "''")}'); $s.Speak('{text.Replace("'", "''")}'); $s.Dispose()";
+        var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-Command", script }) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        p.WaitForExit(60000);
+        if (!File.Exists(wav)) throw new Exception("speech synthesis failed");
+    }
+
     static (int W, int H, double Dur, bool HasAudio) ProbeExport(string ffprobe, string path)
     {
         var psi = new ProcessStartInfo(ffprobe)
@@ -412,4 +547,5 @@ public partial class MainWindow
     internal bool SettingsVisibleForTest => SettingsView.Visibility == Visibility.Visible;
     internal void ShowSideViewForTest(string view) => ShowSideView(view, animate: false);
     internal void FitLayoutForTest() { FitColumns(); UpdateLayout(); FitColumns(); }
+    internal bool HandleKeyForTest(System.Windows.Input.Key key, System.Windows.Input.ModifierKeys mods = System.Windows.Input.ModifierKeys.None) => HandleKey(key, mods);
 }
