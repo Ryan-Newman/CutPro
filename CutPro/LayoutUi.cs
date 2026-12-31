@@ -381,6 +381,18 @@ public partial class MainWindow
         return col;
     }
 
+    static string RailLabel(string label) => label switch
+    {
+        "Home" => "H",
+        "Auto Clip" => "Clip",
+        "Edit" => "Edit",
+        "Captions" => "Cap",
+        "Export" => "Exp",
+        "Calendar" => "Cal",
+        "Settings" => "Set",
+        _ => label.Length <= 4 ? label : label[..3],
+    };
+
     Button NavBtn(DesktopPalette p, string label, bool rail, bool on, Action go)
     {
         var btn = new Button
@@ -392,7 +404,7 @@ public partial class MainWindow
             BorderThickness = new Thickness(0),
             Foreground = Brush(on ? p.GoldText : p.Text),
             FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
-            Content = new TextBlock { Text = rail ? label[..1] : label, Foreground = Brush(on ? p.GoldText : p.Text), TextTrimming = TextTrimming.CharacterEllipsis }, FontSize = 13,
+            Content = new TextBlock { Text = rail ? RailLabel(label) : label, Foreground = Brush(on ? p.GoldText : p.Text), TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center }, FontSize = 13,
         };
         AutomationProperties.SetName(btn, label);
         btn.Click += (_, _) => go();
@@ -406,6 +418,7 @@ public partial class MainWindow
         {
             ShowSideView("Transcript", animate: false);
             SetInspector(false, animate: false);
+            SideCol.Width = new GridLength(Math.Max(420, ActualWidth * 0.46));
             PanelRow.MinHeight = LayoutCompact ? 88 : 120;
             PanelRow.Height = new GridLength(LayoutCompact ? 100 : 140);
             if (LayoutCompact) SetSideBar(true, animate: false);
@@ -428,6 +441,8 @@ public partial class MainWindow
         }
         UpdateLayout();
         FitColumns();
+        if (DesktopLayout == DesktopLayoutKind.GuidedScript)
+            SideCol.Width = new GridLength(Math.Max(420, ActualWidth * 0.46));
         FitTransport();
     }
 
@@ -687,7 +702,8 @@ public partial class MainWindow
         }
 
         var grid = new Grid { Margin = new Thickness(8), Background = Brush(p.Bg) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DesktopLayout == DesktopLayoutKind.StudioPages ? 250 : 1) });
+        if (DesktopLayout == DesktopLayoutKind.StudioPages)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         if (!LayoutCompact) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
         if (DesktopLayout == DesktopLayoutKind.StudioPages)
@@ -705,7 +721,6 @@ public partial class MainWindow
         settings.Children.Add(LayoutBtn(p, "Publish…", false, () => OpenPublish(null)));
         var mid = Pane(p, settings);
         Grid.SetColumn(mid, DesktopLayout == DesktopLayoutKind.StudioPages ? 1 : 0);
-        if (DesktopLayout == DesktopLayoutKind.ClipFirstDesk) Grid.SetColumnSpan(mid, LayoutCompact ? 2 : 1);
         grid.Children.Add(mid);
         if (!LayoutCompact)
         {
@@ -904,6 +919,8 @@ public partial class MainWindow
             string name = $"{DesktopTokens.LayoutLetter(kind)}-{screen}-{theme.Replace(" ", "").Replace("&", "")}.png";
             LayoutShot(System.IO.Path.Combine(dir, name), kind, screen, theme);
         }
+        SetDesktopLayout(DesktopLayoutKind.GuidedScript, persist: false);
+        ShowDesktopScreen(DesktopScreen.Home, animate: false);
         ShowLayoutPicker();
         UpdateLayout();
         ShotWindow(this, System.IO.Path.Combine(dir, "tutorial-layout-picker.png"));
