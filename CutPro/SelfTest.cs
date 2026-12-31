@@ -525,6 +525,10 @@ public static class SelfTest
                 AutoSave.WriteSafe(file, "new project");
                 Check("project save replaces the file and leaves no partial write",
                       File.ReadAllText(file) == "new project" && !File.Exists(file + ".tmp"));
+                if (FindRepoFile("CutPro", "ThemeManager.cs") is { } settingsUi)
+                    Check("settings save replaces the file and keeps a copy of unreadable settings",
+                          File.ReadAllText(settingsUi).Contains("AutoSave.WriteSafe(FilePath", StringComparison.Ordinal)
+                          && File.ReadAllText(settingsUi).Contains("FilePath + \".bad\"", StringComparison.Ordinal));
                 var broken = System.Text.Json.JsonSerializer.Deserialize<ProjectFile>("{\"Media\":null,\"Clips\":null,\"Sequences\":[{\"Name\":\"Short\",\"Clips\":null}]}")!;
                 broken.Normalize();
                 var seqs = broken.AllSequences();
