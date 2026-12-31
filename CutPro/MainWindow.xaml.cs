@@ -266,8 +266,21 @@ public partial class MainWindow : Window
             m.Bin = binPath;                                                     // (into the open bin)
             ed.Media.Add(m); ed.RaiseChanged();
         }
+        PlaceImportedMediaOnTimeline();
+        if (LayoutScreen == DesktopScreen.Home && layoutPage is { IsVisible: true })
+            layoutPageBody.Content = BuildHomePage();
         if (failed.Count > 0)
             Alert.Show(this, string.Join("\n", failed), "Some files could not be imported", AlertKind.Warning);
+    }
+
+    internal Task ImportHomeMediaForTest(string path) => ImportAsync([path]);
+
+    /// <summary>Home import only filled the bin. Edit, Auto Clip, Captions, and Export read the timeline, so an empty sequence gets the imported sermon.</summary>
+    internal void PlaceImportedMediaOnTimeline()
+    {
+        if (ed.Clips.Any(c => c.Kind is ClipKind.Video or ClipKind.Audio or ClipKind.Image)) return;
+        foreach (var media in ed.Media.Where(m => m.Seq == null && m.Type is ClipKind.Video or ClipKind.Audio or ClipKind.Image).ToList())
+            ed.AddMedia(media, null, ed.End);
     }
 
     void Bin_DragOver(object s, DragEventArgs e)

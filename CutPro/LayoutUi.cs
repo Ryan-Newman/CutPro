@@ -90,6 +90,9 @@ public partial class MainWindow
             };
         }
 
+        if (screen is DesktopScreen.Edit or DesktopScreen.AutoClip or DesktopScreen.Captions or DesktopScreen.Export)
+            PlaceImportedMediaOnTimeline();
+
         if (clip)
         {
             if (ed.End >= ShortsPlanner.MinDur - 0.1) ShowAutoClip();
@@ -133,7 +136,13 @@ public partial class MainWindow
         Panel.SetZIndex(layoutNav, 20);
         Frame.Children.Add(layoutNav);
 
-        layoutPage = new Border { Visibility = Visibility.Collapsed, Padding = new Thickness(0) };
+        layoutPage = new Border { Visibility = Visibility.Collapsed, Padding = new Thickness(0), AllowDrop = true };
+        layoutPage.DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        layoutPage.Drop += (_, e) => Bin_Drop(this, e);
         layoutPage.Child = layoutPageBody;
         Grid.SetRow(layoutPage, 2);
         Grid.SetColumnSpan(layoutPage, 4);
@@ -1131,7 +1140,16 @@ public partial class MainWindow
         AutomationProperties.SetName(drop, line);
         drop.MouseLeftButtonUp += (_, _) => Import_Click(this, new RoutedEventArgs());
         drop.AllowDrop = true;
-        drop.Drop += (_, e) => Bin_Drop(this, e);
+        drop.DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        drop.Drop += (_, e) =>
+        {
+            Bin_Drop(this, e);
+            e.Handled = true;
+        };
         return drop;
     }
 
