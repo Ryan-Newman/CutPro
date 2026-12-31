@@ -127,6 +127,7 @@ sealed class AutoClipTab : UserControl
         var head = new DockPanel { Height = 44, Margin = new Thickness(16, 0, 8, 0) };
         DockPanel.SetDock(closeBtn, Dock.Right);
         closeBtn.Click += (_, _) => main.HideAutoClip();
+        closeBtn.PreviewMouseLeftButtonUp += (_, e) => { main.HideAutoClip(); e.Handled = true; };
         head.Children.Add(closeBtn);
         var title = Fg(new TextBlock { Text = "Auto Clip", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.AutoClip.AccentHi");
         head.Children.Add(title);
@@ -249,7 +250,7 @@ sealed class AutoClipTab : UserControl
     void BuildResults()
     {
         results.Margin = new Thickness(12);
-        results.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
+        results.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(168) });
         results.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var side = new StackPanel { Margin = new Thickness(4, 0, 12, 0) };
         side.Children.Add(Cap("Sort"));
@@ -273,7 +274,7 @@ sealed class AutoClipTab : UserControl
         results.Children.Add(side);
 
         var mainCol = new DockPanel();
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(Ghost("Grid / List", () => { listMode = !listMode; RenderGallery(); }));
         actions.Children.Add(Ghost("Download all", () => _ = ExportSelectedAsync(all: true)));
@@ -281,10 +282,9 @@ sealed class AutoClipTab : UserControl
         var sched = Primary("Schedule…");
         sched.Click += (_, _) => main.OpenPostCalendar();
         actions.Children.Add(sched);
-        DockPanel.SetDock(actions, Dock.Right);
-        bar.LastChildFill = true;
-        bar.Children.Add(actions);
         bar.Children.Add(Fg(galleryHead, "B.AutoClip.Fg"));
+        bar.Children.Add(actions);
+        galleryHead.Margin = new Thickness(0, 4, 16, 4);
         DockPanel.SetDock(bar, Dock.Top);
         mainCol.Children.Add(bar);
         mainCol.Children.Add(Dim(new TextBlock { Text = "Hover plays a muted preview. Space plays with sound. Enter opens the clip editor.", Margin = new Thickness(0, 8, 0, 0) }));
@@ -304,9 +304,9 @@ sealed class AutoClipTab : UserControl
     void BuildEditor()
     {
         editor.Margin = new Thickness(12);
-        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
-        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220), MinWidth = 180 });
+        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
+        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220), MinWidth = 180 });
         var left = new StackPanel { Margin = new Thickness(4, 0, 12, 0) };
         var back = Ghost("← Results", () => ShowScreen("Results"));
         left.Children.Add(back);
@@ -956,7 +956,7 @@ sealed class AutoClipTab : UserControl
 
     Button Chip(string label, Func<bool> on, Action<bool> set, Panel group)
     {
-        var b = new Button { Content = label, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 5, 5), Cursor = Cursors.Hand, Tag = (on, set, group) };
+        var b = new Button { Content = label, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 5, 5), Cursor = Cursors.Hand, Tag = (on, set, group), MaxWidth = 200 };
         b.Click += (_, _) => { set(!on()); RefreshChips(group); };
         AutomationProperties.SetName(b, label);
         PaintChip(b, on());

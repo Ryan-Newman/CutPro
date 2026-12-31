@@ -34,7 +34,9 @@ public partial class App : Application
         {
             int rc;
             try { rc = SelfTest.Run(a[1]); } catch (Exception ex) { File.WriteAllText(a[1], ex.ToString()); rc = 2; }
-            Shutdown(rc); return;
+            Shutdown(rc);
+            Environment.Exit(rc);
+            return;
         }
         if (a.Length >= 3 && a[0] == "--faceprobe")
         {

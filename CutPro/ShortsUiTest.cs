@@ -24,7 +24,15 @@ static class ShortsUiTest
     {
         ThemeManager.Apply(ThemeManager.Default);
         Alert.Auto = (_, _, _) => 0;
-        var main = new MainWindow { Width = 1440, Height = 900 };
+        var work = SystemParameters.WorkArea;
+        var main = new MainWindow
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = work.Left + 8,
+            Top = work.Top + 8,
+            Width = Math.Max(960, Math.Min(1280, work.Width - 16)),
+            Height = Math.Max(640, Math.Min(800, work.Height - 16)),
+        };
         main.Show();
         Pump(400);
         try
@@ -113,8 +121,11 @@ static class ShortsUiTest
         try
         {
             win.UpdateLayout();
-            Pump(80);
-            var bmp = ScreenGrab.Window(win);
+            Pump(120);
+            int w = Math.Max(1, (int)Math.Ceiling(win.ActualWidth));
+            int h = Math.Max(1, (int)Math.Ceiling(win.ActualHeight));
+            var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(win);
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using var fs = File.Create(Path.Combine(dir, name + ".png"));
