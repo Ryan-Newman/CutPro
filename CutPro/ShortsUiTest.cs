@@ -24,7 +24,7 @@ static class ShortsUiTest
     {
         ThemeManager.Apply(ThemeManager.Default);
         Alert.Auto = (_, _, _) => 0;
-        var main = new MainWindow();
+        var main = new MainWindow { Width = 1440, Height = 900 };
         main.Show();
         Pump(400);
         try
@@ -180,18 +180,22 @@ public partial class MainWindow
               Application.Current.Resources["C.AutoClip.Canvas"] is Color canvas && canvas == (Color)ColorConverter.ConvertFromString("#FF0A0A0A")!);
 
         OpenShorts();
-        ShortsUiTest.Pump(200);
+        ShortsUiTest.Pump(250);
         var tab = autoClip;
         check("Auto Clip UI: AutoShortsBtn opens the full-window tab", tab is { IsOpen: true } && AutoClipHost.Visibility == Visibility.Visible);
         if (tab == null) return;
+        tab.Opacity = 1;
+        tab.UpdateLayout();
         check("Auto Clip UI: setup shows Find clips", tab.FindButton.IsVisible);
         check("Auto Clip UI: setup line says it runs on this PC",
               ShortsUiTest.Visuals<TextBlock>(tab).Any(t => t.Text.Contains("Runs on this PC")));
+        check("Auto Clip UI: close button is visible on setup", tab.CloseButton.IsVisible && tab.CloseButton.ActualWidth >= 40);
         ShortsUiTest.Shot(this, "01-setup");
 
         tab.PromptBox.Text = "aha moment";
         ShortsUiTest.Invoke(tab.FindButton);
-        ShortsUiTest.Pump(120);
+        ShortsUiTest.Wait(() => tab.Screen == "Processing" || tab.Busy, 2000);
+        ShortsUiTest.Pump(200);
         check("Auto Clip UI: processing screen is showing", tab.Screen == "Processing" || tab.Busy);
         ShortsUiTest.Shot(this, "02-processing");
 
@@ -220,7 +224,7 @@ public partial class MainWindow
         check("Auto Clip UI: export one short writes a file", exported != null && File.Exists(exported));
         ShortsUiTest.Shot(this, "05-exported");
 
-        check("Auto Clip UI: close X is the hit target", ShortsUiTest.Hits(this, tab.CloseButton));
+        check("Auto Clip UI: close button is the hit target", ShortsUiTest.Hits(this, tab.CloseButton));
         ShortsUiTest.MouseClick(this, tab.CloseButton);
         ShortsUiTest.Wait(() => autoClip is not { IsOpen: true } && AutoClipHost.Visibility != Visibility.Visible, 2500);
         check("Auto Clip UI: mouse click on the close X closes the tab", AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true });

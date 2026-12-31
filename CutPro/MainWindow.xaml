@@ -534,11 +534,11 @@
             </StackPanel>
         </Grid></local:Card>
 
-        </Grid>
-
-        <!-- Auto Clip (Direction A): full-window tab over the editor body; status bar stays visible -->
+        <!-- Auto Clip (Direction A): covers the editor body; title bar and status bar stay visible -->
         <Border x:Name="AutoClipHost" Grid.Row="1" Visibility="Collapsed" Panel.ZIndex="30"
                 Background="{DynamicResource B.AutoClip.Canvas}"/>
+
+        </Grid>
 
         <!-- theme ambience (wind, creatures, glints, sparkles): click-through, above the panels -->
         <Canvas x:Name="AmbientLayer" IsHitTestVisible="False"/>

@@ -109,7 +109,7 @@ sealed class AutoClipTab : UserControl
         FontFamily = FindRes("AutoClip.Font") as FontFamily ?? new FontFamily("Segoe UI");
         FontSize = 12;
         Focusable = true;
-        closeBtn = IconBtn("\uE8BB", "Close Auto Clip");
+        closeBtn = CloseBtn();
         findBtn = Primary("Find clips");
         Build();
         ShowScreen("Setup");
@@ -282,6 +282,7 @@ sealed class AutoClipTab : UserControl
         sched.Click += (_, _) => main.OpenPostCalendar();
         actions.Children.Add(sched);
         DockPanel.SetDock(actions, Dock.Right);
+        bar.LastChildFill = true;
         bar.Children.Add(actions);
         bar.Children.Add(Fg(galleryHead, "B.AutoClip.Fg"));
         DockPanel.SetDock(bar, Dock.Top);
@@ -305,7 +306,7 @@ sealed class AutoClipTab : UserControl
         editor.Margin = new Thickness(12);
         editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
         editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(210) });
+        editor.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
         var left = new StackPanel { Margin = new Thickness(4, 0, 12, 0) };
         var back = Ghost("← Results", () => ShowScreen("Results"));
         left.Children.Add(back);
@@ -322,11 +323,14 @@ sealed class AutoClipTab : UserControl
         var previewBd = new Border { CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = editorPreview };
         previewBd.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Card");
         frame.Children.Add(previewBd);
-        var safe = new Border { Margin = new Thickness(10, 34, 30, 60), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), IsHitTestVisible = false };
-        safe.BorderBrush = Brushes.Transparent;
+        var safe = new Border { Margin = new Thickness(12, 36, 28, 64), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), IsHitTestVisible = false };
         safe.SetResourceReference(Border.BorderBrushProperty, "B.AutoClip.AccentHi");
-        safe.Child = Fg(safeLabel, "B.AutoClip.AccentHi");
         frame.Children.Add(safe);
+        safeLabel.Text = "Safe zone";
+        safeLabel.Margin = new Thickness(12, 18, 0, 0);
+        safeLabel.HorizontalAlignment = HorizontalAlignment.Left;
+        safeLabel.VerticalAlignment = VerticalAlignment.Top;
+        frame.Children.Add(Fg(safeLabel, "B.AutoClip.AccentHi"));
         mid.Children.Add(frame);
         mid.Children.Add(Cap("Trim"));
         mid.Children.Add(trimIn); mid.Children.Add(trimOut);
@@ -334,7 +338,7 @@ sealed class AutoClipTab : UserControl
         trimOut.ValueChanged += (_, _) => ApplyTrim();
         Grid.SetColumn(mid, 1); editor.Children.Add(mid);
 
-        var right = new StackPanel();
+        var right = new StackPanel { Margin = new Thickness(8, 0, 4, 0) };
         right.Children.Add(Cap("Layout"));
         var layouts = new WrapPanel();
         layouts.Children.Add(Chip("Fill", () => Editor.Reframe == ReframeMode.Fill, v => { if (v) ed.ApplySequence(Editor.OutW, Editor.OutH, TimeUtil.Fps, ReframeMode.Fill); }, layouts));
@@ -349,10 +353,14 @@ sealed class AutoClipTab : UserControl
         exp.Click += (_, _) => _ = ExportEditingAsync();
         exp.Margin = new Thickness(0, 16, 0, 8);
         right.Children.Add(exp);
-        right.Children.Add(Ghost("Open in full editor", OpenFullEditor));
-        right.Children.Add(Ghost("Clean up speech", () => main.OpenSpeechCleanup()));
-        right.Children.Add(Ghost("Posting calendar…", () => main.OpenPostCalendar()));
-        Grid.SetColumn(right, 2); editor.Children.Add(right);
+        foreach (var b in new[] { Ghost("Open in full editor", OpenFullEditor), Ghost("Clean up speech", () => main.OpenSpeechCleanup()), Ghost("Posting calendar…", () => main.OpenPostCalendar()) })
+        {
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            b.Margin = new Thickness(0, 0, 0, 6);
+            right.Children.Add(b);
+        }
+        var rightScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = right };
+        Grid.SetColumn(rightScroll, 2); editor.Children.Add(rightScroll);
     }
 
     public void Open()
@@ -363,7 +371,9 @@ sealed class AutoClipTab : UserControl
         if (cards.Count > 0 && !busy) ShowScreen("Results");
         else if (busy) ShowScreen("Processing");
         else ShowScreen("Setup");
+        Opacity = 1;
         AnimateOpen();
+        UpdateLayout();
         Focus();
     }
 
@@ -761,7 +771,7 @@ sealed class AutoClipTab : UserControl
     string TranscriptSlice(AutoClipCard card)
     {
         var info = main.LastAnalysis;
-        if (info == null || !info.HasSpeech) return card.Proposal.Why;
+        if (info == null || !info.HasSpeech) return "No speech transcript on this PC yet. Markers, loud moments, and shot changes still proposed this clip.";
         return string.Join(" ", info.Transcript.Where(s => s.End > card.TrimIn && s.Start < card.TrimOut).Select(s => s.Text));
     }
 
@@ -843,7 +853,8 @@ sealed class AutoClipTab : UserControl
 
     void AnimateOpen()
     {
-        if (ReduceMotion) { Opacity = 1; return; }
+        Opacity = 1;
+        if (ReduceMotion || AppSettings.ReadOnly) return;
         Opacity = 0;
         BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
@@ -922,12 +933,24 @@ sealed class AutoClipTab : UserControl
         return b;
     }
 
-    Button IconBtn(string glyph, string name)
+    Button CloseBtn()
     {
-        var b = new Button { Content = glyph, Width = 36, Height = 30, FontSize = 12 };
-        try { b.Style = (Style)main.FindResource("Icon"); } catch { }
-        AutomationProperties.SetName(b, name);
-        b.ToolTip = name;
+        var b = new Button
+        {
+            Content = "Close",
+            MinWidth = 72,
+            Height = 30,
+            Padding = new Thickness(10, 2, 10, 2),
+            Margin = new Thickness(8, 6, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand,
+        };
+        b.SetResourceReference(Control.ForegroundProperty, "B.AutoClip.Fg");
+        b.SetResourceReference(Control.BackgroundProperty, "B.AutoClip.Raised");
+        b.SetResourceReference(Control.BorderBrushProperty, "B.AutoClip.AccentHi");
+        b.BorderThickness = new Thickness(1);
+        AutomationProperties.SetName(b, "Close Auto Clip");
+        b.ToolTip = "Close Auto Clip";
         return b;
     }
 
@@ -986,7 +1009,7 @@ sealed class ScoreRing : FrameworkElement
         var track = ThemeManager.Brush(this, "AutoClip.Border");
         string tierKey = Score >= 80 ? "AutoClip.AccentHi" : Score >= 60 ? "AutoClip.Accent" : "AutoClip.Dim";
         var fill = ThemeManager.Brush(this, tierKey);
-        dc.DrawEllipse(ThemeManager.Brush(this, "AutoClip.Canvas"), new Pen(track, 3), new Point(cx, cy), r, r);
+        dc.DrawEllipse(ThemeManager.Brush(this, "AutoClip.Canvas"), new Pen(track, 3.5), new Point(cx, cy), r, r);
         double sweep = 360.0 * Math.Clamp(Score, 0, 99) / 100.0;
         if (sweep > 0.5)
         {
@@ -1002,7 +1025,7 @@ sealed class ScoreRing : FrameworkElement
                 ctx.ArcTo(pt(sweep), new Size(r, r), 0, sweep > 180, SweepDirection.Clockwise, true, false);
             }
             geo.Freeze();
-            dc.DrawGeometry(null, new Pen(fill, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geo);
+            dc.DrawGeometry(null, new Pen(fill, 3.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geo);
         }
         var ft = new FormattedText(Score.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             new Typeface("Segoe UI"), size * 0.34, ThemeManager.Brush(this, "AutoClip.Fg"), 1.25);

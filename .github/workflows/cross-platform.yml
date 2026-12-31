@@ -74,9 +74,12 @@ jobs:
           $env:CUTPRO_AUTOCLIP_SHOTS = $shots
           $env:CUTPRO_THEME = "Black & Gold"
           $out = Join-Path $env:RUNNER_TEMP "selftest.txt"
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--selftest", $out) -PassThru -Wait
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--selftest", $out) -PassThru
+          $null = $p.Handle
+          $p.WaitForExit()
           if (Test-Path $out) { Get-Content $out | Where-Object { $_ -notmatch '^PASS' } }
-          if ($p.ExitCode -ne 0) { throw "selftest failed with exit $($p.ExitCode)" }
+          if (-not (Test-Path $out)) { throw "selftest produced no output" }
+          if ((Get-Content $out) -match '^FAIL' -or $p.ExitCode -ne 0) { throw "selftest failed with exit $($p.ExitCode)" }
           Get-ChildItem $shots -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
       - name: Upload Auto Clip screenshots
         if: always()
