@@ -134,7 +134,7 @@ sealed class AutoClipTab : UserControl
         DockPanel.SetDock(head, Dock.Top);
         shell.Children.Add(head);
         toast.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
-        var toastBd = new Border { Child = toast, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 16) };
+        var toastBd = new Border { Child = toast, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 12), MaxWidth = 420 };
         toastBd.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
         toastBd.SetResourceReference(Border.BorderBrushProperty, "B.AutoClip.Border");
         toastBd.BorderThickness = new Thickness(1);
@@ -293,7 +293,7 @@ sealed class AutoClipTab : UserControl
         // rebuild dock order
         mainCol.Children.Clear();
         mainCol.Children.Add(bar);
-        var hint = Dim(new TextBlock { Text = "Hover plays a muted preview. Space plays with sound. Enter opens the clip editor.", Margin = new Thickness(0, 8, 0, 0) });
+        var hint = Dim(new TextBlock { Text = "Hover plays a muted preview. Space plays with sound. Enter opens the clip editor.", Margin = new Thickness(0, 8, 280, 0), TextWrapping = TextWrapping.Wrap });
         DockPanel.SetDock(hint, Dock.Bottom);
         mainCol.Children.Add(hint);
         mainCol.Children.Add(scroll);
