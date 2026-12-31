@@ -262,6 +262,7 @@ public static class ThemeManager
     {
         var th = All.FirstOrDefault(t => t.Name == name) ?? All[0];
         Current = th;
+        if (Application.Current == null) return;
         var res = Application.Current.Resources;
         foreach (var (k, v) in th.P)
         {
