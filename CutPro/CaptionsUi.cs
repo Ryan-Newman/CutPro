@@ -118,7 +118,7 @@ public partial class MainWindow
         if (!ed.Clips.Any(c => Mixer.HasSound(c) && !ed.TrackOff[c.Track])) { Alert.Show(this, "This sequence has no sound to caption.", "Captions"); return; }
         if (!Whisper.Present && !await EnsureWhisperAsync()) return;
         var ff = Exporter.FindFfmpeg();
-        if (ff == null) return;
+        if (ff == null) { Alert.Show(this, FfmpegLocator.MissingToolsMessage(), "ffmpeg required", AlertKind.Warning); return; }
         var lay = Captioning.Layouts[Math.Max(0, capLayout!.SelectedIndex)];
         string lang = Whisper.Languages[Math.Max(0, capLang!.SelectedIndex)].code;
         Pause();

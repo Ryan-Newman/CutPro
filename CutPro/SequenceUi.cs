@@ -292,6 +292,7 @@ public partial class MainWindow
         if (reframeCts != null) { reframeCts.Cancel(); return; }
         var clips = ed.Clips.Where(Editor.CoversFrame).OrderBy(c => c.Start).ToList();
         if (clips.Count == 0) { SetTask("Auto reframe works on V1 clips in the Fill layout", 4000); return; }
+        if (Exporter.FindFfmpeg() == null) { Alert.Show(this, FfmpegLocator.MissingToolsMessage(), "ffmpeg required", AlertKind.Warning); return; }
         Pause();
         var cts = reframeCts = new CancellationTokenSource();
         var results = new List<Reframe.Result>();
