@@ -129,20 +129,22 @@ sealed class AutoClipTab : UserControl
         closeBtn.Click += (_, _) => main.HideAutoClip();
         closeBtn.PreviewMouseLeftButtonUp += (_, e) => { main.HideAutoClip(); e.Handled = true; };
         head.Children.Add(closeBtn);
+        toast.TextTrimming = TextTrimming.CharacterEllipsis;
+        toast.MaxWidth = 420;
+        var toastBd = new Border { Child = toast, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0), MaxWidth = 440 };
+        toastBd.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
+        toastBd.SetResourceReference(Border.BorderBrushProperty, "B.AutoClip.Border");
+        toastBd.BorderThickness = new Thickness(1);
+        DockPanel.SetDock(toastBd, Dock.Right);
+        head.Children.Add(toastBd);
         var title = Fg(new TextBlock { Text = "Auto Clip", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.AutoClip.AccentHi");
         head.Children.Add(title);
         DockPanel.SetDock(head, Dock.Top);
         shell.Children.Add(head);
-        toast.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
-        var toastBd = new Border { Child = toast, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 52, 16, 0), MaxWidth = 420 };
-        toastBd.SetResourceReference(Border.BackgroundProperty, "B.AutoClip.Raised");
-        toastBd.SetResourceReference(Border.BorderBrushProperty, "B.AutoClip.Border");
-        toastBd.BorderThickness = new Thickness(1);
         var body = new Grid();
         body.Children.Add(setup); body.Children.Add(processing); body.Children.Add(results); body.Children.Add(editor);
         shell.Children.Add(body);
         root.Children.Add(shell);
-        root.Children.Add(toastBd);
         Content = root;
         BuildSetup(); BuildProcessing(); BuildResults(); BuildEditor();
         SizeChanged += (_, _) => RelayoutGallery();
@@ -803,7 +805,7 @@ sealed class AutoClipTab : UserControl
         var titles = TitleVisual.PrepareExport(ed, System.IO.Path.Combine(dir, "titles"), preset.OutW, preset.OutH);
         var err = await Exporter.RunAsync(ff, ed, path, new Progress<double>(), CancellationToken.None, titles, null, preset);
         if (err != null) { ShowToast(err); return err; }
-        ShowToast("Exported " + path);
+        ShowToast("Exported " + System.IO.Path.GetFileName(path));
         return File.Exists(path) ? path : "export missing";
     }
 
