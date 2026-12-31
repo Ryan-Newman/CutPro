@@ -244,7 +244,14 @@ public partial class MainWindow
         check("Auto Clip UI: close button is the hit target", ShortsUiTest.Hits(this, tab.CloseButton));
         ShortsUiTest.MouseClick(this, tab.CloseButton);
         ShortsUiTest.Wait(() => autoClip is not { IsOpen: true } && AutoClipHost.Visibility != Visibility.Visible, 2500);
-        check("Auto Clip UI: mouse click on the close X closes the tab", AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true });
+        bool closed = AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true };
+        var closeAt = tab.CloseButton.TranslatePoint(new Point(tab.CloseButton.ActualWidth / 2, tab.CloseButton.ActualHeight / 2), this);
+        var closeHit = InputHitTest(closeAt) as DependencyObject;
+        string hitName = closeHit == null ? "none" : closeHit.GetType().Name + " " + (closeHit as FrameworkElement)?.Name;
+        check(closed
+            ? "Auto Clip UI: mouse click on the close X closes the tab"
+            : $"Auto Clip UI: mouse click on the close X closes the tab (host {AutoClipHost.Visibility}, open {autoClip?.IsOpen}, screen {LayoutScreen}, hit {hitName}, at {closeAt.X:0},{closeAt.Y:0})",
+            closed);
 
         OpenShorts();
         ShortsUiTest.Pump(150);

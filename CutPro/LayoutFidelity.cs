@@ -58,6 +58,7 @@ public partial class MainWindow
         if (trTools != null) trTools.Visibility = layoutShotMode ? Visibility.Collapsed : Visibility.Visible;
         ShowStudioSource(false);
         EnsureScenesBar();
+        RestyleScenes();
         scenesBar!.Visibility = LayoutCompact ? Visibility.Collapsed : Visibility.Visible;
         PlaceScenesBelowPreview();
         SetTimelineExpanded(guidedTimelineOpen);
@@ -113,6 +114,7 @@ public partial class MainWindow
     {
         if (scriptPopover != null) scriptPopover.Visibility = Visibility.Collapsed;
         if (scriptSample != null) scriptSample.Visibility = Visibility.Collapsed;
+        if (trScroll != null) trScroll.Visibility = Visibility.Visible;
         if (trTools != null) trTools.Visibility = Visibility.Visible;
         if (fullTimelineBtn != null) fullTimelineBtn.Visibility = Visibility.Collapsed;
         ShowStudioSource(false);
@@ -175,7 +177,9 @@ public partial class MainWindow
             return;
         }
         EnsureScriptPopover();
-        scriptPopover!.Visibility = trSel.Count > 0 || layoutShotMode ? Visibility.Visible : Visibility.Collapsed;
+        bool show = trSel.Count > 0 || layoutShotMode;
+        scriptPopover!.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show) PlaceScriptPopover();
     }
 
     void EnsureScriptPopover()
@@ -199,8 +203,15 @@ public partial class MainWindow
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 8, Opacity = 0.35 },
         };
         AutomationProperties.SetName(scriptPopover, "Transcript selection actions");
-        Panel.SetZIndex(scriptPopover, 8);
-        TranscriptView.Children.Add(scriptPopover);
+        Panel.SetZIndex(scriptPopover, 50);
+        RootGrid.Children.Add(scriptPopover);
+    }
+
+    void PlaceScriptPopover()
+    {
+        if (scriptPopover == null || TranscriptView == null || !TranscriptView.IsVisible) return;
+        var origin = TranscriptView.TranslatePoint(new Point(0, 0), RootGrid);
+        scriptPopover.Margin = new Thickness(origin.X + 108, origin.Y + 168, 0, 0);
     }
 
     Button PopoverBtn(DesktopPalette p, string label, bool primary, Action click)
@@ -223,6 +234,7 @@ public partial class MainWindow
         if (!layoutShotMode || trWords.Count > 0 || TranscriptView == null) 
         {
             if (scriptSample != null) scriptSample.Visibility = Visibility.Collapsed;
+            if (trScroll != null) trScroll.Visibility = Visibility.Visible;
             return;
         }
         var p = CurrentPalette();
@@ -231,6 +243,7 @@ public partial class MainWindow
             TranscriptView.Children.Remove(scriptSample);
             scriptSample = null;
         }
+        if (trScroll != null) trScroll.Visibility = Visibility.Collapsed;
         var doc = new StackPanel { Margin = new Thickness(22, 14, 16, 16) };
         doc.Children.Add(new TextBlock { Text = "PASTOR JAMES", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush(p.Text2), Margin = new Thickness(0, 0, 0, 12) });
         AddSampleLine(doc, p, "12:31", "When the storm doesn't stop, um, you start to wonder if He's even in the boat.", filler: "um");
@@ -246,11 +259,6 @@ public partial class MainWindow
         Panel.SetZIndex(scriptSample, 4);
         TranscriptView.Children.Add(scriptSample);
         scriptSample.Visibility = Visibility.Visible;
-        if (scriptPopover != null)
-        {
-            scriptPopover.Margin = new Thickness(110, 168, 0, 0);
-            Panel.SetZIndex(scriptPopover, 8);
-        }
     }
 
     void AddSampleLine(StackPanel doc, DesktopPalette p, string time, string text, string? filler = null, bool selected = false)
@@ -307,6 +315,7 @@ public partial class MainWindow
             CornerRadius = new CornerRadius(14), Margin = new Thickness(8, 0, 8, 4), Child = col,
         };
         AutomationProperties.SetName(scenesBar, "Scenes");
+        RestyleScenes();
         if (EditorGrid.RowDefinitions.Count == 3)
             EditorGrid.RowDefinitions.Insert(2, new RowDefinition { Height = new GridLength(0) });
         EditorGrid.Children.Add(scenesBar);
@@ -375,6 +384,16 @@ public partial class MainWindow
                 Grid.SetColumn(EditorCard, 1);
             }
         }
+    }
+
+    void RestyleScenes()
+    {
+        if (scenesBar == null) return;
+        var p = CurrentPalette();
+        scenesBar.Background = Brush(p.Surface);
+        scenesBar.BorderBrush = Brush(p.Border);
+        if (scenesBar.Child is DockPanel col && col.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock head)
+            head.Foreground = Brush(p.Text);
     }
 
     void PlaceScenesBelowPreview()

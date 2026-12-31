@@ -127,6 +127,7 @@ sealed class AutoClipTab : UserControl
         var head = new DockPanel { Height = 44, Margin = new Thickness(16, 0, 8, 0) };
         DockPanel.SetDock(closeBtn, Dock.Right);
         closeBtn.Click += (_, _) => main.HideAutoClip();
+        closeBtn.PreviewMouseLeftButtonDown += (_, e) => { main.HideAutoClip(); e.Handled = true; };
         closeBtn.PreviewMouseLeftButtonUp += (_, e) => { main.HideAutoClip(); e.Handled = true; };
         head.Children.Add(closeBtn);
         toast.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -384,7 +385,7 @@ sealed class AutoClipTab : UserControl
         previewTick.Stop();
         if (homeSeq != null && ed.Seq != homeSeq) ed.Activate(homeSeq);
         Visibility = Visibility.Collapsed;
-        main.AutoShortsBtn.Focus();
+        if (main.AutoShortsBtn.IsVisible) main.AutoShortsBtn.Focus();
         main.AutoClipHostPanel.Visibility = Visibility.Collapsed;
         Screen = "Closed";
     }
