@@ -131,7 +131,7 @@ static class DesktopUiTest
         double timelineMin = main.DesktopLayout == DesktopLayoutKind.GuidedScript ? 40 : 80;
         check(main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > timelineMin
             ? "timeline is visible at 1280×720"
-            : $"timeline is visible at 1280×720 (visible {main.Tl.IsVisible}, {main.Tl.ActualWidth:0}×{main.Tl.ActualHeight:0}, layout {main.DesktopLayout})",
+            : $"timeline is visible at 1280×720 (visible {main.Tl.IsVisible}, {main.Tl.ActualWidth:0}×{main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, tools {main.TlBar.Visibility}, layout {main.DesktopLayout})",
             main.Tl.IsVisible && main.Tl.ActualWidth > 200 && main.Tl.ActualHeight > timelineMin);
         check("status bar is visible at 1280×720", main.StatusCard.IsVisible && main.StatusCard.ActualHeight >= 18);
         check("theme picker is visible at 1280×720", main.ThemeDrop.IsVisible && main.ThemeDrop.ActualWidth > 40);
@@ -153,7 +153,7 @@ static class DesktopUiTest
         ShortsUiTest.Pump(300);
         check(main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40
             ? "timeline stays visible at 853×480"
-            : $"timeline stays visible at 853×480 (visible {main.Tl.IsVisible}, {main.Tl.ActualWidth:0}×{main.Tl.ActualHeight:0}, layout {main.DesktopLayout})",
+            : $"timeline stays visible at 853×480 (visible {main.Tl.IsVisible}, {main.Tl.ActualWidth:0}×{main.Tl.ActualHeight:0}, panel {main.PanelRow.ActualHeight:0}, header {main.PanelHeader.ActualHeight:0}, tools {main.TlBar.Visibility}, layout {main.DesktopLayout})",
             main.Tl.IsVisible && main.Tl.ActualWidth > 120 && main.Tl.ActualHeight > 40);
         CheckNoOverlap(main, check, "853×480");
         Shot(main, "layout-853x480");
@@ -408,6 +408,8 @@ static class DesktopUiTest
         main.SetDesktopLayout(DesktopLayoutKind.GuidedScript, persist: false);
         main.ShowDesktopScreenForTest(DesktopScreen.Edit);
         ShortsUiTest.Pump(80);
+        check("Guided Script Edit keeps the thin timeline after a Home import",
+            main.Tl.IsVisible && main.Tl.ActualHeight > 40 && !main.TimelineExpandedForTest);
         await Task.CompletedTask;
     }
 

@@ -43,6 +43,8 @@ public partial class MainWindow
         BottomHost.Visibility = Visibility.Collapsed;
         bool keys = which == "Keys";
         Tl.Visibility = Ph.Visibility = HScroll.Visibility = TlBar.Visibility = keys ? Visibility.Collapsed : Visibility.Visible;
+        if (!keys && DesktopLayout == DesktopLayoutKind.GuidedScript && LayoutScreen == DesktopScreen.Edit && !TimelineExpandedForTest)
+            TlBar.Visibility = Visibility.Collapsed;
         Kfe.Visibility = KeyBar.Visibility = keys ? Visibility.Visible : Visibility.Collapsed;
         TabTimelineLine.Visibility = keys ? Visibility.Hidden : Visibility.Visible;
         TabKeysLine.Visibility = keys ? Visibility.Visible : Visibility.Hidden;

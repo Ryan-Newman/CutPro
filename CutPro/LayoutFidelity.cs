@@ -418,6 +418,9 @@ public partial class MainWindow
         fullTimelineBtn!.Visibility = Visibility.Visible;
         fullTimelineBtn.Content = expanded ? "Hide full timeline" : "Show full timeline";
         AutomationProperties.SetName(fullTimelineBtn, expanded ? "Hide full timeline" : "Show full timeline");
+        // FitColumns runs while the tool row is still visible, which can wrap the header onto a second row.
+        // Collapsing the tools afterwards has to drop that row, or the thin strip leaves the timeline about 19 px tall.
+        if (IsLoaded) FitPanelTools();
     }
 
     void EnsureFullTimelineButton()

@@ -457,6 +457,7 @@ public partial class MainWindow
         if (DesktopLayout == DesktopLayoutKind.GuidedScript)
             SideCol.Width = new GridLength(Math.Max(420, ActualWidth * 0.46));
         ApplyEditFidelity();
+        if (IsLoaded) FitPanelTools();
         FitTransport();
     }
 
