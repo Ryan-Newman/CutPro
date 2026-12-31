@@ -141,6 +141,7 @@ public partial class MainWindow
         // The body lives in Frame row 2 after the insert; page covers that row.
         Frame.Children.Add(layoutPage);
         AutomationProperties.SetName(layoutPage, "Task page");
+        PlaceAutoClipHost();
     }
 
     void ApplyLayoutChrome()

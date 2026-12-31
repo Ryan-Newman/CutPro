@@ -142,6 +142,7 @@ sealed class AutoClipTab : UserControl
         var title = Fg(new TextBlock { Text = "Auto Clip", FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "B.AutoClip.AccentHi");
         head.Children.Add(title);
         DockPanel.SetDock(head, Dock.Top);
+        Panel.SetZIndex(head, 20);
         shell.Children.Add(head);
         var body = new Grid();
         body.Children.Add(setup); body.Children.Add(processing); body.Children.Add(results); body.Children.Add(editor);
@@ -365,6 +366,17 @@ sealed class AutoClipTab : UserControl
         }
         var rightScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = right };
         Grid.SetColumn(rightScroll, 2); editor.Children.Add(rightScroll);
+    }
+
+    internal void KeepHeaderOnTop()
+    {
+        if (Content is Panel panel)
+        {
+            foreach (UIElement child in panel.Children)
+                Panel.SetZIndex(child, 0);
+        }
+        closeBtn.IsHitTestVisible = true;
+        Panel.SetZIndex(closeBtn, 30);
     }
 
     public void Open()
@@ -1044,21 +1056,43 @@ sealed class ScoreRing : FrameworkElement
 public partial class MainWindow
 {
     internal AutoClipTab? autoClip;
+    bool autoClipDismissed;
     internal Border AutoClipHostPanel => AutoClipHost;
 
     internal void ShowAutoClip()
     {
         autoClip ??= new AutoClipTab(this, ed);
         if (AutoClipHost.Child != autoClip) AutoClipHost.Child = autoClip;
-        Panel.SetZIndex(AutoClipHost, 40);
+        PlaceAutoClipHost();
+        autoClipDismissed = false;
         if (layoutPage != null) layoutPage.Visibility = Visibility.Collapsed;
+        if (scriptPopover != null) scriptPopover.Visibility = Visibility.Collapsed;
         AutoClipHost.Visibility = Visibility.Visible;
         autoClip.Open();
+        autoClip.KeepHeaderOnTop();
     }
 
     internal void HideAutoClip()
     {
         autoClip?.CloseTab();
         AutoClipHost.Visibility = Visibility.Collapsed;
+        autoClipDismissed = true;
+        if (LayoutScreen == DesktopScreen.AutoClip && layoutPage != null)
+        {
+            layoutPage.Visibility = Visibility.Visible;
+            layoutPageBody.Content = BuildAutoClipPage();
+        }
+    }
+
+    internal void PlaceAutoClipHost()
+    {
+        int bodyRow = Frame.RowDefinitions.Count > 3 ? 2 : 1;
+        Grid.SetRow(AutoClipHost, bodyRow);
+        Grid.SetRowSpan(AutoClipHost, 1);
+        Grid.SetColumn(AutoClipHost, 0);
+        Grid.SetColumnSpan(AutoClipHost, Math.Max(1, Frame.ColumnDefinitions.Count));
+        Panel.SetZIndex(AutoClipHost, 80);
+        AutoClipHost.ClipToBounds = true;
+        AutoClipHost.IsHitTestVisible = true;
     }
 }

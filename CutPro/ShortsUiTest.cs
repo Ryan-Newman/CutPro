@@ -100,10 +100,7 @@ static class ShortsUiTest
 
     internal static void MouseClick(Window win, FrameworkElement el)
     {
-        bool topmost = win.Topmost;
-        win.Topmost = true;
         win.Activate();
-        win.UpdateLayout();
         Pump(80);
         var screen = el.PointToScreen(new Point(el.ActualWidth / 2, el.ActualHeight / 2));
         SetCursorPos((int)Math.Round(screen.X), (int)Math.Round(screen.Y));
@@ -111,7 +108,6 @@ static class ShortsUiTest
         mouse_event(MouseLeftDown, 0, 0, 0, 0);
         mouse_event(MouseLeftUp, 0, 0, 0, 0);
         Pump(160);
-        win.Topmost = topmost;
     }
 
     internal static Button? ButtonNamed(DependencyObject root, string content) =>
@@ -269,6 +265,27 @@ public partial class MainWindow
             ShortsUiTest.Pump(150);
             if (autoClip.IsOpen) HideAutoClip();
             check("Auto Clip UI: Esc or close hides the tab", AutoClipHost.Visibility != Visibility.Visible);
+        }
+
+        foreach (var size in new[] { (1280.0, 720.0), (853.0, 480.0) })
+        {
+            Width = Math.Min(size.Item1, SystemParameters.WorkArea.Width - 8);
+            Height = Math.Min(size.Item2, SystemParameters.WorkArea.Height - 8);
+            foreach (DesktopLayoutKind kind in Enum.GetValues<DesktopLayoutKind>())
+            {
+                SetDesktopLayout(kind, persist: false);
+                ShowDesktopScreenForTest(DesktopScreen.AutoClip);
+                OpenShorts();
+                ShortsUiTest.Pump(200);
+                UpdateLayout();
+                var close = autoClip?.CloseButton;
+                string label = $"{DesktopTokens.LayoutLetter(kind)} {size.Item1:0}×{size.Item2:0}";
+                check($"Auto Clip close stays hittable in {label}", close != null && ShortsUiTest.Hits(this, close));
+                if (close != null) ShortsUiTest.MouseClick(this, close);
+                ShortsUiTest.Wait(() => autoClip is not { IsOpen: true } && AutoClipHost.Visibility != Visibility.Visible, 2500);
+                check($"Auto Clip mouse click closes the tab in {label}", AutoClipHost.Visibility != Visibility.Visible && autoClip is not { IsOpen: true });
+                HideAutoClip();
+            }
         }
 
         var lonely = new Editor();
