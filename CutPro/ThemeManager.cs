@@ -437,7 +437,11 @@ public class AppSettings
         get
         {
             if (current != null) return current;
-            try { current = File.Exists(FilePath) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) : null; } catch { }
+            try { current = File.Exists(FilePath) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) : null; }
+            catch
+            {
+                try { if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bad", true); } catch { }
+            }
             current ??= new AppSettings();
             if (ApplyThemeDefaultMigration(current) && !ReadOnly) Save();
             return current;
@@ -463,7 +467,7 @@ public class AppSettings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+            AutoSave.WriteSafe(FilePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch { }
     }
