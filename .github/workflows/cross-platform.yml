@@ -64,7 +64,8 @@ jobs:
       - name: Build Android debug
         run: |
           dotnet build CutPro.Mobile/CutPro.Mobile.csproj -f net9.0-android -c Debug \
-            -p:AndroidSdkDirectory="$HOME/android-sdk"
+            -p:AndroidSdkDirectory="$HOME/android-sdk" \
+            -p:EmbedAssembliesIntoApk=true
       - name: Core mobile export (Android host tools)
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg

@@ -87,8 +87,13 @@ for layout in C A B; do
   for mode in dark light; do
     adb shell am force-stop app.vedit.mobile || true
     adb shell run-as app.vedit.mobile rm -rf files/shots || true
-    adb shell am start -W -n "$ACT" --es VEDIT_SHOTS 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
     dest="$OUT/$layout/$mode"
+    mkdir -p "$dest"
+    adb logcat -c || true
+    adb shell am start -W -n "$ACT" --es VEDIT_SHOTS 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
+    sleep 6
+    adb shell pidof app.vedit.mobile || echo "app process is not running"
+    adb logcat -d -t 120 > "$dest/launch-logcat.txt" || true
     marker="files/shots/$(layout_name "$layout")_$(mode_name "$mode")_DONE"
     ready=0
     for i in $(seq 1 45); do
