@@ -23,12 +23,32 @@ dotnet publish "$root/CutPro.Desktop/CutPro.Desktop.csproj" \
   -o "$publish"
 
 app="$out/stage/V-Edit.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/MonoBundle" "$app/Contents/Resources"
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$app/Contents/Info.plist"
-cp -R "$publish/." "$app/Contents/MacOS/"
+
+# Contents/MacOS may hold only Mach-O executables and dylibs. Managed assemblies,
+# runtimeconfig/deps JSON, and other data live in Contents/MonoBundle. Relative
+# symlinks keep the .NET host looking beside itself without putting data in MacOS.
+while IFS= read -r -d '' item; do
+  name="$(basename "$item")"
+  if file "$item" | grep -q 'Mach-O'; then
+    cp "$item" "$app/Contents/MacOS/$name"
+  else
+    cp "$item" "$app/Contents/MonoBundle/$name"
+    ln -s "../MonoBundle/$name" "$app/Contents/MacOS/$name"
+  fi
+done < <(find "$publish" -maxdepth 1 -type f -print0)
 chmod +x "$app/Contents/MacOS/CutPro.Desktop"
+
+while IFS= read -r -d '' item; do
+  if ! file "$item" | grep -q 'Mach-O'; then
+    echo "Non Mach-O file left in Contents/MacOS: $item" >&2
+    exit 1
+  fi
+done < <(find "$app/Contents/MacOS" -type f -print0)
+echo "Contents/MacOS contains only Mach-O files."
 
 icon_src="$root/CutPro/Assets/CutPro.ico"
 if [[ -f "$icon_src" ]] && command -v sips >/dev/null && command -v iconutil >/dev/null; then
@@ -66,21 +86,16 @@ if [[ -n "${MACOS_CERTIFICATE_P12:-}" && -n "${MACOS_CERTIFICATE_PASSWORD:-}" ]]
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${MACOS_KEYCHAIN_PASSWORD:-vedit-ci}" "$keychain"
   security find-identity -v -p codesigning "$keychain"
 
-  # Sign nested code first. .NET publishes Mach-O libraries and PE assemblies;
-  # codesign treats both as bundle subcomponents. Entitlements belong on the app only.
+  # Sign nested Mach-O files first. Entitlements belong on the app bundle only.
   while IFS= read -r -d '' bin; do
     if [[ "$(basename "$bin")" == "CutPro.Desktop" ]]; then
       continue
     fi
-    if file "$bin" | grep -Eq 'Mach-O|PE32|Mono/\.Net assembly'; then
-      sign_one "$bin"
-    fi
+    sign_one "$bin"
   done < <(find "$app/Contents/MacOS" -type f -print0)
 
   sign_one "$app" --entitlements "$root/packaging/macos/V-Edit.entitlements"
-  # .NET leaves runtimeconfig.json and other non-code files in MacOS. --strict
-  # treats those sealed files as unsigned code objects.
-  codesign --verify --deep --verbose=2 "$app"
+  codesign --verify --deep --strict --verbose=2 "$app"
   codesign -dv --verbose=4 "$app" 2>&1 | sed -n '1,20p'
   codesign -d --entitlements :- "$app" || true
   signed=1
@@ -103,7 +118,7 @@ echo "Wrote $dmg"
 
 if [[ "$signed" == 1 ]]; then
   codesign --force --timestamp --sign "$identity" --keychain "$keychain" "$dmg"
-  codesign --verify --verbose=2 "$dmg"
+  codesign --verify --strict --verbose=2 "$dmg"
   "$root/packaging/macos/notarize.sh" "$dmg" "$dmg"
   echo "spctl app:"
   spctl -a -vv --type execute "$app"
