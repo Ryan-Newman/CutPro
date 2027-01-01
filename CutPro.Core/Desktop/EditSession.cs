@@ -202,6 +202,45 @@ public sealed class EditSession
         var c = Selected is { } sel && t > sel.Start + MinDur && t < sel.End - MinDur ? sel : PictureAt(t);
         if (c == null || t <= c.Start + MinDur || t >= c.End - MinDur) return null;
         Push();
+        var right = SplitClip(c, t);
+        SelectedId = right.Id;
+        Changed?.Invoke();
+        return right;
+    }
+
+    /// <summary>Ripple-remove timeline ranges on every track. One undo step.</summary>
+    public bool RippleRemoveRanges(IEnumerable<(double Start, double End)> ranges)
+    {
+        var cuts = ranges
+            .Select(r => (Start: Frame(Math.Min(r.Start, r.End)), End: Frame(Math.Max(r.Start, r.End))))
+            .Where(r => r.End - r.Start >= MinDur)
+            .OrderByDescending(r => r.Start)
+            .ToList();
+        if (cuts.Count == 0) return false;
+        Push();
+        foreach (var cut in cuts) RemoveRange(cut.Start, cut.End);
+        if (Time > End) Time = Math.Max(0, End);
+        if (SelectedId != null && Find(SelectedId) == null) SelectedId = Clips.FirstOrDefault()?.Id;
+        Changed?.Invoke();
+        return true;
+    }
+
+    void RemoveRange(double start, double end)
+    {
+        double dur = end - start;
+        foreach (var c in Clips.ToList())
+            if (c.Start < start - 1e-6 && c.End > start + MinDur)
+                SplitClip(c, start);
+        foreach (var c in Clips.ToList())
+            if (c.Start < end - MinDur && c.End > end + 1e-6)
+                SplitClip(c, end);
+        Clips.RemoveAll(c => c.Start >= start - 1e-6 && c.End <= end + 1e-6);
+        foreach (var c in Clips.Where(c => c.Start >= end - 1e-6))
+            c.Start = Math.Max(0, c.Start - dur);
+    }
+
+    EditClip SplitClip(EditClip c, double t)
+    {
         var right = c.Clone();
         right.Id = Guid.NewGuid().ToString("N");
         right.In = c.In + (t - c.Start);
@@ -209,8 +248,6 @@ public sealed class EditSession
         right.Start = t;
         c.Dur = t - c.Start;
         Clips.Add(right);
-        SelectedId = right.Id;
-        Changed?.Invoke();
         return right;
     }
 
@@ -256,6 +293,12 @@ public sealed class EditSession
         var right = cut.Split(4);
         One("split makes a second piece", right != null && cut.Clips.Count(c => c.Track == 0) == 5);
         One("split keeps the picture length", Math.Abs(cut.Clips.Where(c => c.Track == 0).Sum(c => c.Dur) - Sample().Clips.Where(c => c.Track == 0).Sum(c => c.Dur)) < 0.05);
+
+        var clean = Sample();
+        double endBefore = clean.End;
+        One("speech cleanup ripple removes a range", clean.RippleRemoveRanges([(1.8, 2.2)]) && clean.End < endBefore - 0.2, $"end={clean.End:0.00}");
+        clean.Undo();
+        One("undo restores the cleaned range", Math.Abs(clean.End - endBefore) < 0.05);
         return fail;
     }
 

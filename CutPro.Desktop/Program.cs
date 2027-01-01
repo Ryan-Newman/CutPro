@@ -64,7 +64,7 @@ static class LayoutShot
             n++;
         }
         Console.WriteLine($"wrote {n} shots to {dir}");
-        return n == 30 ? 0 : 1;
+        return n == 36 ? 0 : 1;
     }
 
     static void BuildHeadless()

@@ -98,7 +98,7 @@ public sealed class DesktopShell
             new("edit", "Edit", DesktopScreen.Edit, "Ctrl+3"),
             new("cap", "Captions", DesktopScreen.Captions, "Ctrl+4"),
             new("exp", "Export", DesktopScreen.Export, "Ctrl+5"),
-            new("cal", "Calendar", null, "Ctrl+6"),
+            new("cal", "Calendar", DesktopScreen.Calendar, "Ctrl+6"),
         ],
         _ =>
         [
@@ -158,7 +158,7 @@ public sealed class DesktopShell
         shell.SelectLayout(DesktopLayoutKind.StudioPages);
         One("Studio Pages nav starts at Home", shell.NavItems[0].Label == "Home" && shell.LayoutChosen);
         shell.SelectLayout(DesktopLayoutKind.ClipFirstDesk);
-        One("Clip First Desk adds Calendar", shell.NavItems.Count == 6 && shell.NavItems[5].Label == "Calendar");
+        One("Clip First Desk adds Calendar", shell.NavItems.Count == 6 && shell.NavItems[5].Label == "Calendar" && shell.NavItems[5].Screen == DesktopScreen.Calendar);
         shell.SetSize(853, 480);
         One("853×480 is compact", shell.Compact);
         shell.SetSize(1280, 720);

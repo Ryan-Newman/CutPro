@@ -10,6 +10,12 @@ public static class DesktopExport
     public sealed record Result(bool Ok, string Path, string Detail);
 
     public static Result Run(EditSession session, string outputPath, int width = 1280, int height = 720)
+        => Run(session, outputPath, width, height, vertical: false, faceX: 0.5);
+
+    public static Result RunVertical(EditSession session, string outputPath, double faceX = 0.5)
+        => Run(session, outputPath, 1080, 1920, vertical: true, faceX: faceX);
+
+    public static Result Run(EditSession session, string outputPath, int width, int height, bool vertical, double faceX)
     {
         var ff = FfmpegLocator.Find().Ffmpeg;
         if (ff == null) return new Result(false, outputPath, "ffmpeg was not found.");
@@ -28,8 +34,18 @@ public static class DesktopExport
             args.Add(F(c.Dur));
             args.Add("-i");
             args.Add(c.Path);
-            filters.Append(CultureInfo.InvariantCulture,
-                $"[{i}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v{i}];");
+            if (vertical)
+            {
+                // Fit the source to 16:9, then crop a 9:16 window that follows the face.
+                double cropX = DesktopFeatures.CropX(faceX, 1280, 720);
+                filters.Append(CultureInfo.InvariantCulture,
+                    $"[{i}:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,crop=405:720:{F(cropX)}:0,scale={width}:{height},setsar=1,fps=30[v{i}];");
+            }
+            else
+            {
+                filters.Append(CultureInfo.InvariantCulture,
+                    $"[{i}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v{i}];");
+            }
             filters.Append(CultureInfo.InvariantCulture, $"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo[a{i}];");
         }
         for (int i = 0; i < clips.Count; i++) filters.Append($"[v{i}][a{i}]");
@@ -104,6 +120,9 @@ public static class DesktopExport
             session.Clips.Add(new EditClip { Name = "src", Path = src, Track = 0, Start = 0, In = 0, Dur = 1, MediaDuration = 1 });
             var result = Run(session, dst, 320, 180);
             One("desktop export writes an mp4", result.Ok, result.Detail);
+            var tall = Path.Combine(dir, "tall.mp4");
+            var vertical = RunVertical(session, tall, 0.5);
+            One("9:16 reframe export writes an mp4", vertical.Ok, vertical.Detail);
         }
         finally
         {

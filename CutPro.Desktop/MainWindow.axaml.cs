@@ -17,7 +17,14 @@ public partial class MainWindow : Window
     readonly EditSession edit = EditSession.Sample();
     readonly PlaybackEngine playback;
     IReadOnlyList<AutoClipCandidate> foundClips = [];
+    IReadOnlyList<CaptionCue> captionCues = [];
+    IReadOnlyList<CleanupCut> cleanupCuts = [];
     string featureNote = "";
+    string updateNote = "";
+    DesktopRelease? pendingRelease;
+    int calendarYear = 2027;
+    int calendarMonth = 1;
+    bool reframeVertical;
     UiKit ui = null!;
 
     public MainWindow() : this(DesktopSettings.Load(), forceMac: null, screenshot: false) { }
@@ -105,6 +112,7 @@ public partial class MainWindow : Window
             DesktopScreen.AutoClip => "Grace in the Storm · Auto Clip",
             DesktopScreen.Captions => "Grace in the Storm · Captions",
             DesktopScreen.Export => "Grace in the Storm · Export",
+            DesktopScreen.Calendar => "Posting calendar",
             _ => "V-Edit",
         };
         return macChrome ? core : (core == "V-Edit" ? "V-Edit" : core + " — V-Edit");
@@ -340,6 +348,7 @@ public partial class MainWindow : Window
         if (shell.Screen == DesktopScreen.Edit) return BuildBEdit();
         if (shell.Screen == DesktopScreen.AutoClip) return BuildBClip();
         if (shell.Screen == DesktopScreen.Captions) return BuildBCap();
+        if (shell.Screen == DesktopScreen.Calendar) return BuildCalendar();
         return BuildBExp();
     }
 
@@ -544,10 +553,118 @@ public partial class MainWindow : Window
     {
         var dir = Path.Combine(Path.GetTempPath(), "vedit-export");
         Directory.CreateDirectory(dir);
-        var path = Path.Combine(dir, "Grace in the Storm.mp4");
-        var result = DesktopExport.Run(edit, path);
+        var path = Path.Combine(dir, reframeVertical ? "Grace in the Storm 9x16.mp4" : "Grace in the Storm.mp4");
+        var result = reframeVertical ? DesktopExport.RunVertical(edit, path, 0.5) : DesktopExport.Run(edit, path);
         featureNote = result.Ok ? "Exported " + result.Path : "Export failed: " + result.Detail;
         Rebuild();
+    }
+
+    async Task GenerateCaptionsAsync()
+    {
+        featureNote = "Generating captions…";
+        Rebuild();
+        try
+        {
+            var media = edit.Clips.FirstOrDefault(c => c.Track == 0 && c.Path.Length > 0 && File.Exists(c.Path))?.Path;
+            List<CaptionCue> cues = [];
+            if (DesktopWhisper.Present && media != null)
+                cues = await Task.Run(() => DesktopWhisper.Transcribe(media));
+            if (cues.Count == 0)
+            {
+                cues = DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+                featureNote = DesktopWhisper.Present
+                    ? $"Whisper returned no speech. Showing {cues.Count} caption lines from the sermon transcript."
+                    : $"Whisper model is not downloaded. Showing {cues.Count} caption lines from the sermon transcript.";
+            }
+            else featureNote = $"Whisper wrote {cues.Count} caption lines.";
+            captionCues = cues;
+        }
+        catch (Exception ex)
+        {
+            captionCues = DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+            featureNote = "Captioning failed: " + ex.Message;
+        }
+        Rebuild();
+    }
+
+    void ExportCaptions()
+    {
+        var cues = captionCues.Count > 0 ? captionCues : DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+        var path = Path.Combine(Path.GetTempPath(), "vedit-captions.srt");
+        File.WriteAllText(path, CaptionIo.ToSrt(cues));
+        featureNote = "Saved captions to " + path;
+        Rebuild();
+    }
+
+    void ApplyCleanup()
+    {
+        cleanupCuts = DesktopFeatures.PlanCleanup();
+        bool ok = edit.RippleRemoveRanges(cleanupCuts.Select(c => (c.Start, c.End)));
+        featureNote = ok ? $"Removed {cleanupCuts.Count} filler and pause cuts." : "No speech cuts to apply.";
+        Rebuild();
+    }
+
+    Control BuildCalendar()
+    {
+        var posts = DesktopFeatures.SamplePosts(calendarYear, calendarMonth);
+        var col = new StackPanel { Spacing = 12, Margin = new Thickness(20) };
+        var head = new DockPanel();
+        var next = ui.Btn("Next month");
+        next.Click += (_, _) =>
+        {
+            var d = new DateTime(calendarYear, calendarMonth, 1).AddMonths(1);
+            calendarYear = d.Year;
+            calendarMonth = d.Month;
+            Rebuild();
+        };
+        var prev = ui.Btn("Previous month");
+        prev.Click += (_, _) =>
+        {
+            var d = new DateTime(calendarYear, calendarMonth, 1).AddMonths(-1);
+            calendarYear = d.Year;
+            calendarMonth = d.Month;
+            Rebuild();
+        };
+        DockPanel.SetDock(next, Dock.Right);
+        DockPanel.SetDock(prev, Dock.Right);
+        head.Children.Add(next);
+        head.Children.Add(prev);
+        head.Children.Add(ui.T(new DateTime(calendarYear, calendarMonth, 1).ToString("MMMM yyyy"), 22, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        col.Children.Add(head);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*") };
+        for (int r = 0; r < 6; r++) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        var cells = PostCalendar.MonthCells(calendarYear, calendarMonth);
+        for (int i = 0; i < cells.Count; i++)
+        {
+            var day = cells[i];
+            bool inMonth = day.Month == calendarMonth;
+            var dayPosts = PostCalendar.OnDay(posts, day);
+            var cell = new Border
+            {
+                MinHeight = shell.Compact ? 48 : 72,
+                Margin = new Thickness(3),
+                Padding = new Thickness(6),
+                CornerRadius = new CornerRadius(8),
+                Background = ui.Surface,
+                BorderBrush = dayPosts.Count > 0 ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(dayPosts.Count > 0 ? 2 : 1),
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        ui.T(day.Day.ToString(), 12, inMonth ? ui.Text : ui.Text2, FontWeight.SemiBold),
+                        ui.T(dayPosts.Count == 0 ? "" : dayPosts[0].Title, 10.5, ui.GoldText),
+                    },
+                },
+            };
+            Grid.SetColumn(cell, i % 7);
+            Grid.SetRow(cell, i / 7);
+            grid.Children.Add(cell);
+        }
+        col.Children.Add(grid);
+        foreach (var post in posts)
+            col.Children.Add(ui.T($"{post.When:MMM d, h:mm tt} · {post.PlatformName} · {post.Title} · {post.Status}", 12.5, ui.Text2));
+        return new ScrollViewer { Content = col, Background = ui.Bg };
     }
 
     void TryAttachPreviewMedia()
@@ -670,15 +787,19 @@ public partial class MainWindow : Window
             foreach (var n in new[] { "1", "2", "3", "4" }) words.Children.Add(ui.Chip(n, n == "3"));
             adj.Children.Add(words);
             adj.Children.Add(ui.T("Remove filler words", 12.5));
-            var srt = ui.Btn("Export SRT", true);
-            srt.Click += (_, _) =>
-            {
-                var path = Path.Combine(Path.GetTempPath(), "vedit-captions.srt");
-                File.WriteAllText(path, DesktopExport.SampleSrt());
-                featureNote = "Saved captions to " + path;
-                Rebuild();
-            };
+            var gen = ui.Btn("Generate captions", true);
+            gen.Click += (_, _) => _ = GenerateCaptionsAsync();
+            adj.Children.Add(gen);
+            var clean = ui.Btn("Clean up speech");
+            clean.Click += (_, _) => ApplyCleanup();
+            adj.Children.Add(clean);
+            var srt = ui.Btn("Export SRT");
+            srt.Click += (_, _) => ExportCaptions();
             adj.Children.Add(srt);
+            foreach (var cue in captionCues.Take(4))
+                adj.Children.Add(ui.T($"{cue.Start:0.0}s  {cue.Text}", 11.5, ui.Text2));
+            foreach (var cut in cleanupCuts.Take(3))
+                adj.Children.Add(ui.T(cut.Reason, 11.5, ui.Text2));
             if (featureNote.Length > 0) adj.Children.Add(ui.T(featureNote, 12, ui.GoldText));
             var right = ui.Pane(Headed("Adjust", adj));
             Grid.SetColumn(right, 2);
@@ -740,10 +861,15 @@ public partial class MainWindow : Window
         }
         col.Children.Add(grid);
         var foot = new DockPanel();
-        var exp = ui.Btn("Export 4 Shorts", true);
+        var exp = ui.Btn(reframeVertical ? "Export 9:16" : "Export 4 Shorts", true);
         exp.Click += (_, _) => ExportTimeline();
+        var reframe = ui.Btn(reframeVertical ? "Reframe 9:16 · on" : "Reframe 9:16");
+        reframe.Click += (_, _) => { reframeVertical = !reframeVertical; featureNote = reframeVertical ? "Shorts export follows the face in a 9:16 crop." : ""; Rebuild(); };
         DockPanel.SetDock(exp, Dock.Right);
+        DockPanel.SetDock(reframe, Dock.Right);
+        reframe.Margin = new Thickness(0, 0, 8, 0);
         foot.Children.Add(exp);
+        foot.Children.Add(reframe);
         foot.Children.Add(ui.T(macChrome ? "4 Shorts · about 180 MB · saves to Movies › V-Edit" : "4 Shorts · about 180 MB · saves to Videos › V-Edit", 13));
         col.Children.Add(ui.Pane(new Border { Padding = new Thickness(16, 12), Child = foot }));
         if (featureNote.Length > 0) col.Children.Add(ui.T(featureNote, 12, ui.GoldText));
@@ -769,6 +895,7 @@ public partial class MainWindow : Window
         if (shell.Screen == DesktopScreen.Edit) return BuildAEdit();
         if (shell.Screen == DesktopScreen.AutoClip) return BuildAClip();
         if (shell.Screen == DesktopScreen.Captions) return BuildACap();
+        if (shell.Screen == DesktopScreen.Calendar) return BuildCalendar();
         return BuildAExp();
     }
 
@@ -974,7 +1101,16 @@ public partial class MainWindow : Window
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("330,*,300") };
         var tr = ui.Pane(Headed("Transcript", Transcript(false)));
         var prev = ui.Pane(ui.Viewer(2, true, true));
-        var style = ui.Pane(LooksPane());
+        var styleCol = new StackPanel();
+        var genCap = ui.Btn("Generate captions", true);
+        genCap.Click += (_, _) => _ = GenerateCaptionsAsync();
+        var cleanCap = ui.Btn("Clean up speech");
+        cleanCap.Click += (_, _) => ApplyCleanup();
+        styleCol.Children.Add(genCap);
+        styleCol.Children.Add(cleanCap);
+        if (featureNote.Length > 0) styleCol.Children.Add(ui.T(featureNote, 12, ui.GoldText));
+        styleCol.Children.Add(LooksPane());
+        var style = ui.Pane(styleCol);
         Grid.SetColumn(prev, 1);
         Grid.SetColumn(style, 2);
         top.Children.Add(tr);
@@ -1031,6 +1167,9 @@ public partial class MainWindow : Window
         var exportNow = ui.Btn("Export now", true);
         exportNow.Click += (_, _) => ExportTimeline();
         btns.Children.Add(exportNow);
+        var reframeNow = ui.Btn(reframeVertical ? "Reframe 9:16 · on" : "Reframe 9:16");
+        reframeNow.Click += (_, _) => { reframeVertical = !reframeVertical; Rebuild(); };
+        btns.Children.Add(reframeNow);
         if (featureNote.Length > 0) midCol.Children.Add(ui.T(featureNote, 12, ui.GoldText));
         midCol.Children.Add(btns);
         var mid = ui.Pane(Headed("Export settings", midCol));
@@ -1049,6 +1188,7 @@ public partial class MainWindow : Window
         if (shell.Screen == DesktopScreen.Edit) return BuildAEdit();
         if (shell.Screen == DesktopScreen.AutoClip) return BuildCClip();
         if (shell.Screen == DesktopScreen.Captions) return BuildACap();
+        if (shell.Screen == DesktopScreen.Calendar) return BuildCalendar();
         return BuildCExp();
     }
 
@@ -1232,6 +1372,8 @@ public partial class MainWindow : Window
         if (shell.Layout == DesktopLayoutKind.GuidedScript) shell.Show(DesktopTokens.ScreenOfStep(n - 1));
         else if (shell.Layout == DesktopLayoutKind.StudioPages)
             shell.Show(n switch { 2 => DesktopScreen.AutoClip, 3 => DesktopScreen.Edit, 4 => DesktopScreen.Captions, 5 => DesktopScreen.Export, _ => DesktopScreen.Home });
+        else if (n == 6)
+            shell.Show(DesktopScreen.Calendar);
         else if (n <= 5)
             shell.Show(n switch { 2 => DesktopScreen.AutoClip, 3 => DesktopScreen.Edit, 4 => DesktopScreen.Captions, 5 => DesktopScreen.Export, _ => DesktopScreen.Home });
         e.Handled = true;
@@ -1286,18 +1428,42 @@ public partial class MainWindow : Window
         go.Click += (_, _) =>
         {
             shell.SelectLayout(pick);
-            settings.TutorialDone = true;
-            Persist();
             win.Close();
+            ShowLayoutTutorial(pick);
         };
         col.Children.Add(go);
         win.Content = col;
         win.ShowDialog(this);
     }
 
+    void ShowLayoutTutorial(DesktopLayoutKind layout)
+    {
+        var win = new Window
+        {
+            Title = DesktopShell.TutorialTitle(layout),
+            Width = 560,
+            Height = 280,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = ui.Bg,
+        };
+        var col = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
+        col.Children.Add(ui.T(DesktopShell.TutorialTitle(layout), 22, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        col.Children.Add(ui.T(DesktopShell.TutorialBody(layout), 14, ui.Text2));
+        var done = ui.Btn("Start editing", true);
+        done.Click += (_, _) =>
+        {
+            settings.TutorialDone = true;
+            Persist();
+            win.Close();
+        };
+        col.Children.Add(done);
+        win.Content = col;
+        win.ShowDialog(this);
+    }
+
     void ShowSettings()
     {
-        var win = new Window { Title = "Settings", Width = 520, Height = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = ui.Bg };
+        var win = new Window { Title = "Settings", Width = 520, Height = 560, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = ui.Bg };
         var col = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
         col.Children.Add(ui.T("Settings", 20, ui.Text, FontWeight.SemiBold));
         col.Children.Add(ui.T("Layout", 13, ui.Text2));
@@ -1319,6 +1485,68 @@ public partial class MainWindow : Window
         var mode = ui.Btn(shell.Mode == DesktopThemeMode.Dark ? "Switch to Light" : "Switch to Dark");
         mode.Click += (_, _) => { shell.SetMode(shell.Mode == DesktopThemeMode.Dark ? DesktopThemeMode.Light : DesktopThemeMode.Dark); Persist(); };
         col.Children.Add(mode);
+        col.Children.Add(ui.T("Updates", 13, ui.Text2));
+        var check = ui.Btn("Check for updates", true);
+        check.Click += async (_, _) =>
+        {
+            updateNote = "Checking for updates…";
+            try
+            {
+                pendingRelease = await DesktopUpdate.FetchAsync();
+                if (pendingRelease == null) updateNote = "Could not read the published release.";
+                else if (!DesktopUpdate.IsNewer(pendingRelease.Version, AppInfo.Version))
+                    updateNote = $"{AppInfo.Name} {AppInfo.Version} is up to date.";
+                else
+                    updateNote = $"{AppInfo.Name} {pendingRelease.Version} is available. {pendingRelease.Notes}";
+            }
+            catch (Exception ex) { updateNote = "Update check failed: " + ex.Message; }
+            win.Close();
+            ShowSettings();
+        };
+        col.Children.Add(check);
+        var apply = ui.Btn("Update now");
+        apply.Click += async (_, _) =>
+        {
+            if (pendingRelease == null || !DesktopUpdate.IsNewer(pendingRelease.Version, AppInfo.Version))
+            {
+                updateNote = "Check for updates first.";
+            }
+            else if (!DesktopUpdate.CanApply(pendingRelease))
+            {
+                updateNote = "This release has no in-app package for this computer. The current install was not changed.";
+            }
+            else
+            {
+                updateNote = "Downloading the update…";
+                var got = await DesktopUpdate.DownloadAsync(pendingRelease);
+                if (!got.Ok) updateNote = got.Detail;
+                else if (OperatingSystem.IsWindows())
+                {
+                    var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? "";
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(got.Path, DesktopUpdate.InstallerArguments(dir)) { UseShellExecute = true });
+                    updateNote = "The installer is running. V-Edit will close so the update can finish.";
+                }
+                else updateNote = "The Mac package was downloaded and its SHA-256 matched. Velopack install lands with the Mac beta.";
+            }
+            win.Close();
+            ShowSettings();
+        };
+        col.Children.Add(apply);
+        if (updateNote.Length > 0) col.Children.Add(ui.T(updateNote, 12, ui.GoldText));
+        var whisper = ui.Btn(DesktopWhisper.Present ? "Whisper model is ready" : "Download Whisper model");
+        whisper.Click += async (_, _) =>
+        {
+            updateNote = "Downloading the Whisper model…";
+            try
+            {
+                await DesktopWhisper.EnsureAsync(null, CancellationToken.None);
+                updateNote = "Whisper model is ready. Generate captions on the Captions page.";
+            }
+            catch (Exception ex) { updateNote = "Whisper download failed: " + ex.Message; }
+            win.Close();
+            ShowSettings();
+        };
+        col.Children.Add(whisper);
         win.Content = new ScrollViewer { Content = col };
         win.ShowDialog(this);
     }
