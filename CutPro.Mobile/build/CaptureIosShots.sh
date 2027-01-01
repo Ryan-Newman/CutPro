@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capture V-Edit redesign screenshots on iOS simulators.
-# Prefers iPhone SE and a Pro Max. If the runner has no SE, uses the compact
-# iPhone that is installed (16e / 17e / iPhone 17) and records that in devices.txt.
+# Prefers iPhone SE and a Pro Max. iOS 26 cannot boot the original iPhone SE,
+# so the compact fallback is iPhone 16e / 17e / iPhone 17.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${1:-$ROOT/artifacts/ios-shots}"
@@ -9,48 +9,65 @@ APP="$(find "$ROOT/CutPro.Mobile/bin" -type d -name 'CutPro.Mobile.app' | head -
 if [[ -z "$APP" ]]; then echo "CutPro.Mobile.app not found"; exit 1; fi
 mkdir -p "$OUT"
 
+is_udid() { [[ "$1" =~ ^[A-F0-9-]{36}$ ]]; }
+
 pick_device() {
   local want="$1"
-  xcrun simctl list devices available | awk -v w="$want" 'index($0,w){print}' | tail -1 | sed -E 's/.*\(([A-F0-9-]+)\).*/\1/'
+  local line udid
+  line="$(xcrun simctl list devices available | grep -F "$want" | grep -v 'Pro' | tail -1 || true)"
+  udid="$(printf '%s\n' "$line" | sed -nE 's/.*\(([A-F0-9-]{36})\).*/\1/p')"
+  if is_udid "$udid"; then printf '%s\n' "$udid"; fi
+}
+
+pick_promax() {
+  local line udid
+  line="$(xcrun simctl list devices available | grep -F 'Pro Max' | tail -1 || true)"
+  udid="$(printf '%s\n' "$line" | sed -nE 's/.*\(([A-F0-9-]{36})\).*/\1/p')"
+  if is_udid "$udid"; then printf '%s\n' "$udid"; fi
 }
 
 device_name() {
   local udid="$1"
-  xcrun simctl list devices available | awk -v id="$udid" 'index($0,id){print}' | sed -E 's/^[[:space:]]*//; s/ \(.*//'
+  xcrun simctl list devices available | grep -F "$udid" | sed -E 's/^[[:space:]]*//; s/ \(.*//'
 }
 
 latest_runtime() {
-  xcrun simctl list runtimes available | awk '/^iOS /{print $NF}' | tail -1
+  xcrun simctl list runtimes available | awk '/iOS/{print $NF}' | tail -1
 }
 
-ensure_se() {
-  local udid
-  udid="$(pick_device 'iPhone SE')"
-  if [[ -n "$udid" ]]; then echo "$udid"; return; fi
-  local runtime type
+try_create_se() {
+  local runtime type created
   runtime="$(latest_runtime)"
-  type="$(xcrun simctl list devicetypes | awk '/iPhone SE/{print $NF}' | tr -d '()' | tail -1)"
-  if [[ -n "$runtime" && -n "$type" ]]; then
-    echo "Creating iPhone SE simulator on $runtime ($type)" >&2
-    xcrun simctl create "iPhone SE" "$type" "$runtime" || true
-  fi
-  pick_device 'iPhone SE'
+  # Prefer SE 3rd generation; the 1st-generation type is incompatible with iOS 26.
+  for type in \
+    com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation \
+    com.apple.CoreSimulator.SimDeviceType.iPhone-SE--3rd-generation- \
+    com.apple.CoreSimulator.SimDeviceType.iPhone-SE-2nd-generation
+  do
+    if xcrun simctl list devicetypes | grep -Fq "$type"; then
+      echo "Trying to create $type on $runtime" >&2
+      created="$(xcrun simctl create "iPhone SE" "$type" "$runtime" 2>/tmp/se-create.err || true)"
+      if is_udid "$created"; then printf '%s\n' "$created"; return; fi
+      cat /tmp/se-create.err >&2 || true
+    fi
+  done
 }
 
-SE="$(ensure_se)"
+SE="$(pick_device 'iPhone SE')"
 COMPACT_LABEL="se"
-if [[ -z "$SE" ]]; then
-  SE="$(pick_device 'iPhone 16e')"
-  [[ -z "$SE" ]] && SE="$(pick_device 'iPhone 17e')"
-  [[ -z "$SE" ]] && SE="$(pick_device 'iPhone 17 ')"
-  COMPACT_LABEL="compact"
-  echo "No iPhone SE on this runner; using compact device $(device_name "$SE")"
+if ! is_udid "$SE"; then
+  SE="$(try_create_se || true)"
 fi
-PRO="$(pick_device 'iPhone 17 Pro Max')"
-[[ -z "$PRO" ]] && PRO="$(pick_device 'iPhone 16 Pro Max')"
-[[ -z "$PRO" ]] && PRO="$(pick_device 'Pro Max')"
-if [[ -z "$SE" ]]; then echo "No compact iPhone simulator"; xcrun simctl list devices available; exit 1; fi
-if [[ -z "$PRO" ]]; then echo "No Pro Max simulator"; xcrun simctl list devices available; exit 1; fi
+if ! is_udid "$SE"; then
+  SE="$(pick_device 'iPhone 16e')"
+  if ! is_udid "$SE"; then SE="$(pick_device 'iPhone 17e')"; fi
+  if ! is_udid "$SE"; then SE="$(pick_device 'iPhone 17')"; fi
+  COMPACT_LABEL="compact"
+  echo "No bootable iPhone SE on this runner; using compact device $(device_name "$SE")"
+fi
+PRO="$(pick_promax)"
+if ! is_udid "$SE"; then echo "No compact iPhone simulator"; xcrun simctl list devices available; exit 1; fi
+if ! is_udid "$PRO"; then echo "No Pro Max simulator"; xcrun simctl list devices available; exit 1; fi
 
 {
   echo "compact_label=$COMPACT_LABEL"
