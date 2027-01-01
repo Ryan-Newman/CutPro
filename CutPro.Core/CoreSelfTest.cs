@@ -69,6 +69,7 @@ public static class CoreSelfTest
         fail += EditSession.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         fail += FrameGrab.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         fail += PlaybackEngine.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += DesktopExport.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         Check("native library backend", PlatformServices.NativeLibraries.Backend.Length > 0, PlatformServices.NativeLibraries.Backend);
         Check("window effects backend", PlatformServices.WindowEffects.Backend.Length > 0, PlatformServices.WindowEffects.Backend);
         Check("secret store backend", PlatformServices.Secrets.Backend.Length > 0, PlatformServices.Secrets.Backend);

@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     readonly bool screenshotMode;
     readonly EditSession edit = EditSession.Sample();
     readonly PlaybackEngine playback;
+    IReadOnlyList<AutoClipCandidate> foundClips = [];
+    string featureNote = "";
     UiKit ui = null!;
 
     public MainWindow() : this(DesktopSettings.Load(), forceMac: null, screenshot: false) { }
@@ -538,6 +540,16 @@ public partial class MainWindow : Window
         return $"{s / 3600:00}:{(s / 60) % 60:00}:{s % 60:00}:{ff:00}";
     }
 
+    void ExportTimeline()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vedit-export");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "Grace in the Storm.mp4");
+        var result = DesktopExport.Run(edit, path);
+        featureNote = result.Ok ? "Exported " + result.Path : "Export failed: " + result.Detail;
+        Rebuild();
+    }
+
     void TryAttachPreviewMedia()
     {
         try
@@ -571,6 +583,12 @@ public partial class MainWindow : Window
         var col = new StackPanel { Spacing = 10, Margin = new Thickness(20) };
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         var find = ui.Btn("Find clips", true);
+        find.Click += (_, _) =>
+        {
+            foundClips = DesktopExport.PlanSample();
+            featureNote = foundClips.Count == 0 ? "No clips found." : $"Found {foundClips.Count} Shorts.";
+            Rebuild();
+        };
         DockPanel.SetDock(find, Dock.Right);
         bar.Children.Add(find);
         var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -583,10 +601,14 @@ public partial class MainWindow : Window
         chips.Children.Add(ui.T("captions", 15));
         bar.Children.Add(chips);
         col.Children.Add(ui.Pane(bar));
+        if (featureNote.Length > 0) col.Children.Add(ui.T(featureNote, 12, ui.GoldText));
         int n = shell.Compact ? 2 : 4;
+        if (foundClips.Count > 0) n = Math.Min(n, foundClips.Count);
         for (int i = 0; i < n; i++)
         {
-            var x = SampleData.Clips[i];
+            var x = foundClips.Count > 0
+                ? (Title: foundClips[i].Title, Cap: foundClips[i].Caption, Score: foundClips[i].Score, Hook: foundClips[i].Score, Flow: foundClips[i].Score, Value: foundClips[i].Score, Dur: $"{foundClips[i].End - foundClips[i].Start:0}s", Scene: i, At: Timecode(foundClips[i].Start))
+                : SampleData.Clips[i];
             var row = new DockPanel { Margin = new Thickness(12) };
             var thumb = ui.Thumb(x.Scene, 54, 96, 8);
             DockPanel.SetDock(thumb, Dock.Left);
@@ -648,6 +670,16 @@ public partial class MainWindow : Window
             foreach (var n in new[] { "1", "2", "3", "4" }) words.Children.Add(ui.Chip(n, n == "3"));
             adj.Children.Add(words);
             adj.Children.Add(ui.T("Remove filler words", 12.5));
+            var srt = ui.Btn("Export SRT", true);
+            srt.Click += (_, _) =>
+            {
+                var path = Path.Combine(Path.GetTempPath(), "vedit-captions.srt");
+                File.WriteAllText(path, DesktopExport.SampleSrt());
+                featureNote = "Saved captions to " + path;
+                Rebuild();
+            };
+            adj.Children.Add(srt);
+            if (featureNote.Length > 0) adj.Children.Add(ui.T(featureNote, 12, ui.GoldText));
             var right = ui.Pane(Headed("Adjust", adj));
             Grid.SetColumn(right, 2);
             grid.Children.Add(right);
@@ -709,10 +741,12 @@ public partial class MainWindow : Window
         col.Children.Add(grid);
         var foot = new DockPanel();
         var exp = ui.Btn("Export 4 Shorts", true);
+        exp.Click += (_, _) => ExportTimeline();
         DockPanel.SetDock(exp, Dock.Right);
         foot.Children.Add(exp);
         foot.Children.Add(ui.T(macChrome ? "4 Shorts · about 180 MB · saves to Movies › V-Edit" : "4 Shorts · about 180 MB · saves to Videos › V-Edit", 13));
         col.Children.Add(ui.Pane(new Border { Padding = new Thickness(16, 12), Child = foot }));
+        if (featureNote.Length > 0) col.Children.Add(ui.T(featureNote, 12, ui.GoldText));
         if (!shell.Compact) col.Children.Add(QueuePane());
         return new ScrollViewer { Content = col, Background = ui.Bg };
     }
@@ -994,7 +1028,10 @@ public partial class MainWindow : Window
         }
         var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12) };
         btns.Children.Add(ui.Btn("Add to queue"));
-        btns.Children.Add(ui.Btn("Export now", true));
+        var exportNow = ui.Btn("Export now", true);
+        exportNow.Click += (_, _) => ExportTimeline();
+        btns.Children.Add(exportNow);
+        if (featureNote.Length > 0) midCol.Children.Add(ui.T(featureNote, 12, ui.GoldText));
         midCol.Children.Add(btns);
         var mid = ui.Pane(Headed("Export settings", midCol));
         var right = QueuePane();
