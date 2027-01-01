@@ -57,6 +57,16 @@ public static class CoreSelfTest
         FaceFollow.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         SpeechCleanup.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         PostCalendar.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += SecretStore.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += CaptionIo.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += AutoClipPlan.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += PcmCache.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+#if PORTAUDIO
+        fail += AudioSpike.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+#endif
+        Check("native library backend", PlatformServices.NativeLibraries.Backend.Length > 0, PlatformServices.NativeLibraries.Backend);
+        Check("window effects backend", PlatformServices.WindowEffects.Backend.Length > 0, PlatformServices.WindowEffects.Backend);
+        Check("secret store backend", PlatformServices.Secrets.Backend.Length > 0, PlatformServices.Secrets.Backend);
 
         fail += DesktopTokens.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         fail += DesktopShell.SelfCheck((name, ok, detail) => Check(name, ok, detail));

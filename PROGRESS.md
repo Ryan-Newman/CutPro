@@ -26,6 +26,9 @@ Preview and export share the same geometry (`Editor.Fit`), so what you see is wh
 ## Status legend
 ✅ built & compiles · 🧪 needs testing with real media · ⬜ planned
 
+## Recent (2026-12-31)
+- Avalonia Phase 0: `CutPro.Desktop` upgraded to Avalonia 12.2.2. Core gained platform interfaces, PortAudio playback (PortAudioSharp2), portable PCM cache, caption SRT/VTT, and Auto Clip planning. WPF stays the shipping Windows editor; version unchanged.
+
 ## Recent (2026-12-30)
 - ✅ Mobile MVP scaffold: `CutPro.Mobile` (.NET MAUI, Black & Gold) sharing `CutPro.Core/Mobile` timeline, 9:16 reframe, captions and export plan. Android Debug APK builds on Linux; iOS needs a Mac + Xcode. See `docs/mobile.md`. Shipping editor remains Windows WPF.
 
