@@ -144,6 +144,8 @@ public sealed partial class PreviewHost
     public partial void PlayNative()
     {
         wantPlay = true;
+        fallback.IsVisible = false;
+        surface.IsVisible = true;
         exo?.Play();
     }
 
@@ -151,6 +153,43 @@ public sealed partial class PreviewHost
     {
         wantPlay = false;
         if (sawFrame) exo?.Pause();
+        if (loaded != null) ShowPausedFrameNative(loaded, pendingSeek);
+    }
+
+    public partial void ShowPausedFrameNative(string path, double seconds)
+    {
+        try
+        {
+            Android.Graphics.Bitmap? bmp = null;
+            if (view?.VideoSurfaceView is Android.Views.TextureView texture && texture.IsAvailable)
+                bmp = texture.Bitmap;
+            if (bmp == null || IsNearlyBlack(bmp))
+            {
+                bmp?.Dispose();
+                using var retriever = new Android.Media.MediaMetadataRetriever();
+                retriever.SetDataSource(path);
+                bmp = retriever.GetFrameAtTime((long)(seconds * 1_000_000), Android.Media.Option.Closest);
+            }
+            if (bmp == null) return;
+            string dest = Path.Combine(FileSystem.CacheDirectory, "preview-paused.png");
+            using (var fs = File.Create(dest))
+                bmp.Compress(Android.Graphics.Bitmap.CompressFormat.Png!, 90, fs);
+            bmp.Dispose();
+            fallback.Source = ImageSource.FromFile(dest);
+            fallback.IsVisible = true;
+        }
+        catch
+        {
+            // Live playback can still start even if the paused frame cannot be drawn.
+        }
+    }
+
+    static bool IsNearlyBlack(Android.Graphics.Bitmap bmp)
+    {
+        int w = Math.Max(1, bmp.Width), h = Math.Max(1, bmp.Height);
+        int pixel = bmp.GetPixel(w / 2, h / 2);
+        int r = (pixel >> 16) & 0xff, g = (pixel >> 8) & 0xff, b = pixel & 0xff;
+        return r + g + b < 24;
     }
 
     public partial void SeekNative(double seconds)
@@ -173,7 +212,11 @@ public sealed partial class PreviewHost
     void OnFirstFrame()
     {
         sawFrame = true;
-        if (!wantPlay) exo?.Pause();
+        if (!wantPlay)
+        {
+            exo?.Pause();
+            if (loaded != null) ShowPausedFrameNative(loaded, pendingSeek);
+        }
     }
 
     void Release()

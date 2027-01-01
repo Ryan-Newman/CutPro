@@ -83,6 +83,7 @@ public sealed partial class PreviewHost : Grid
                 if (!playing) SeekNative(local);
                 EmbedNative();
             }
+            if (!playing) ShowPausedFrameNative(media.Path, local);
         }
         else
         {
@@ -142,6 +143,7 @@ public sealed partial class PreviewHost : Grid
     public partial void SeekNative(double seconds);
     public partial double CurrentNative();
     public partial void EmbedNative();
+    public partial void ShowPausedFrameNative(string path, double seconds);
 
 #if !IOS && !ANDROID
     public partial void AttachNative(string path, double seconds, bool playing) { }
@@ -150,5 +152,6 @@ public sealed partial class PreviewHost : Grid
     public partial void SeekNative(double seconds) { }
     public partial double CurrentNative() => -1;
     public partial void EmbedNative() { }
+    public partial void ShowPausedFrameNative(string path, double seconds) { }
 #endif
 }
