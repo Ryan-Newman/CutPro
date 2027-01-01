@@ -1,52 +1,1217 @@
-using System.Diagnostics;
-using System.Text;
+using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
 using CutPro;
 
 namespace CutPro.Desktop;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    readonly DesktopShell shell = new();
+    readonly DesktopSettings settings;
+    readonly bool macChrome;
+    readonly bool screenshotMode;
+    UiKit ui = null!;
+
+    public MainWindow() : this(DesktopSettings.Load(), forceMac: null, screenshot: false) { }
+
+    public MainWindow(DesktopSettings settings, bool? forceMac, bool screenshot)
     {
         InitializeComponent();
-        Brand.Text = AppInfo.Name;
-        Title = $"{AppInfo.Name} · {RuntimeHost.OsLabel}";
-        Status.Text = BuildStatus();
-        CoreCheck.Text = "Core checks not run yet.";
-    }
-
-    static string BuildStatus()
-    {
-        var tools = FfmpegLocator.Find();
-        var sb = new StringBuilder();
-        sb.AppendLine(RuntimeHost.Summary());
-        sb.AppendLine($"Roaming data: {AppPaths.Roaming}");
-        sb.AppendLine($"Local cache:  {AppPaths.Local}");
-        sb.AppendLine($"ffmpeg:       {tools.Ffmpeg ?? "(not found on PATH)"}");
-        sb.AppendLine($"ffprobe:      {tools.Ffprobe ?? "(not found on PATH)"}");
-        if (!RuntimeHost.ShippingEditorAvailable)
-            sb.AppendLine("Note: full timeline / preview / export UI is still Windows-only (WPF).");
-        return sb.ToString().TrimEnd();
-    }
-
-    void OnCoreCheck(object? sender, RoutedEventArgs e)
-    {
-        var sw = new StringWriter();
-        int code = CoreSelfTest.Run(sw);
-        CoreCheck.Text = code == 0 ? "Core checks: ALL PASSED" : $"Core checks failed (exit {code}):\n{sw}";
-    }
-
-    void OnWebsite(object? sender, RoutedEventArgs e)
-    {
-        try
+        this.settings = settings;
+        screenshotMode = screenshot;
+        macChrome = forceMac ?? OperatingSystem.IsMacOS();
+        shell.Load(settings.Layout, settings.LayoutChosen || screenshot, startOnEdit: false);
+        shell.SetTheme(settings.Theme);
+        if (settings.Mode.Equals("Light", StringComparison.OrdinalIgnoreCase))
+            shell.SetMode(DesktopThemeMode.Light);
+        shell.Changed += Rebuild;
+        SizeChanged += (_, e) => shell.SetSize(e.NewSize.Width, e.NewSize.Height);
+        KeyDown += OnKey;
+        Opened += (_, _) =>
         {
-            Process.Start(new ProcessStartInfo(AppInfo.Website) { UseShellExecute = true });
-        }
-        catch
+            if (!screenshotMode && !settings.LayoutChosen)
+                ShowTutorial();
+        };
+        Rebuild();
+    }
+
+    public void ApplyShot(DesktopLayoutKind layout, DesktopScreen screen, DesktopThemeMode mode, bool mac, double w, double h)
+    {
+        Width = w;
+        Height = h;
+        shell.SelectLayout(layout);
+        shell.SetMode(mode);
+        shell.Show(screen);
+        shell.SetSize(w, h);
+        Rebuild();
+    }
+
+    void Persist()
+    {
+        settings.Layout = shell.StoreLetter;
+        settings.LayoutChosen = shell.LayoutChosen;
+        settings.Theme = shell.ThemeName;
+        settings.Mode = shell.Mode == DesktopThemeMode.Light ? "Light" : "Dark";
+        settings.Save();
+    }
+
+    void Rebuild()
+    {
+        ui = new UiKit(shell, macChrome);
+        Background = ui.Bg;
+        Title = TitleFor();
+        FontFamily = ui.UiFont;
+        var root = new DockPanel { LastChildFill = true };
+        root.Children.Add(BuildChrome());
+        if (shell.Layout == DesktopLayoutKind.StudioPages)
         {
-            CoreCheck.Text = $"Open {AppInfo.Website} in a browser.";
+            var pageBar = BuildPageBar();
+            DockPanel.SetDock(pageBar, Dock.Bottom);
+            root.Children.Add(pageBar);
         }
+        var body = new DockPanel { LastChildFill = true };
+        if (shell.Layout == DesktopLayoutKind.ClipFirstDesk)
+        {
+            var side = BuildSideNav();
+            DockPanel.SetDock(side, Dock.Left);
+            body.Children.Add(side);
+        }
+        body.Children.Add(BuildScreen());
+        root.Children.Add(body);
+        Root.Children.Clear();
+        Root.Children.Add(root);
+    }
+
+    string TitleFor()
+    {
+        string core = shell.Screen switch
+        {
+            DesktopScreen.Edit => "Grace in the Storm",
+            DesktopScreen.AutoClip => "Grace in the Storm · Auto Clip",
+            DesktopScreen.Captions => "Grace in the Storm · Captions",
+            DesktopScreen.Export => "Grace in the Storm · Export",
+            _ => "V-Edit",
+        };
+        return macChrome ? core : (core == "V-Edit" ? "V-Edit" : core + " — V-Edit");
+    }
+
+    Control BuildChrome()
+    {
+        var wrap = new StackPanel();
+        DockPanel.SetDock(wrap, Dock.Top);
+        wrap.Children.Add(macChrome ? BuildMacToolbar() : BuildWinTitle());
+        wrap.Children.Add(BuildToolbar());
+        return wrap;
+    }
+
+    Control BuildWinTitle()
+    {
+        var row = new DockPanel { Height = 32, LastChildFill = true, Background = ui.Chrome };
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        brand.Children.Add(new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(4), Background = ui.Gold, Child = ui.T("V", 11, ui.OnGold, FontWeight.ExtraBold) });
+        brand.Children.Add(ui.T(TitleFor(), 12));
+        DockPanel.SetDock(brand, Dock.Left);
+        var caps = new StackPanel { Orientation = Orientation.Horizontal };
+        DockPanel.SetDock(caps, Dock.Right);
+        foreach (var g in new[] { "─", "□", "✕" })
+            caps.Children.Add(new Border { Width = 46, Height = 32, Child = ui.T(g, 10, ui.Text) });
+        var menus = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (shell.Compact) menus.Children.Add(ui.T("···", 16, ui.Text2));
+        else foreach (var m in new[] { "File", "Edit", "Clip", "Timeline", "View", "Window", "Help" })
+            menus.Children.Add(new Border { Padding = new Thickness(8, 3), Child = ui.T(m, 12) });
+        row.Children.Add(brand);
+        row.Children.Add(caps);
+        row.Children.Add(menus);
+        return row;
+    }
+
+    Control BuildMacToolbar()
+    {
+        var row = new DockPanel { Height = 52, LastChildFill = true, Background = ui.Chrome };
+        var lights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var col in new[] { "#FF5F57", "#FEBC2E", "#28C840" })
+            lights.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = ui.B(col) });
+        DockPanel.SetDock(lights, Dock.Left);
+        var title = ui.T(TitleFor(), 13, ui.Text, FontWeight.Bold);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.Margin = new Thickness(4, 0);
+        DockPanel.SetDock(title, Dock.Left);
+        row.Children.Add(lights);
+        row.Children.Add(title);
+        row.Children.Add(BuildToolbarInner());
+        return new Border { BorderBrush = ui.Border, BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
+    }
+
+    Control BuildToolbar()
+    {
+        if (macChrome) return new Border { Height = 0 };
+        return new Border
+        {
+            Height = 44,
+            Background = ui.Chrome,
+            BorderBrush = ui.Border,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(12, 0),
+            Child = BuildToolbarInner(),
+        };
+    }
+
+    Control BuildToolbarInner()
+    {
+        var row = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
+        if (shell.Layout == DesktopLayoutKind.GuidedScript)
+        {
+            var next = ui.Btn(shell.Screen == DesktopScreen.Export ? "Export" : "Next", true);
+            next.Click += (_, _) => { if (shell.Screen == DesktopScreen.Export) shell.Show(DesktopScreen.Export); else shell.Next(); };
+            DockPanel.SetDock(next, Dock.Right);
+            var back = ui.Btn("Back");
+            back.Click += (_, _) => shell.Back();
+            back.IsVisible = !shell.Compact;
+            DockPanel.SetDock(back, Dock.Right);
+            back.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(next);
+            row.Children.Add(back);
+            row.Children.Add(BuildStepBar());
+        }
+        else if (shell.Layout == DesktopLayoutKind.StudioPages)
+        {
+            var exp = ui.Btn("Export", true);
+            exp.Click += (_, _) => shell.Show(DesktopScreen.Export);
+            DockPanel.SetDock(exp, Dock.Right);
+            row.Children.Add(exp);
+            var search = SearchBox();
+            DockPanel.SetDock(search, Dock.Right);
+            search.Margin = new Thickness(0, 0, 10, 0);
+            if (!shell.Compact) row.Children.Add(search);
+            var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+            left.Children.Add(ui.T("↶", 16, ui.Text2));
+            left.Children.Add(ui.T("↷", 16, ui.Text2));
+            if (!shell.Compact) left.Children.Add(ui.T("Grace in the Storm · 1080p · 29.97 fps", 12, ui.Text2));
+            row.Children.Add(left);
+        }
+        else
+        {
+            var exp = ui.Btn(shell.Screen == DesktopScreen.AutoClip ? "Export 3" : "Export", true);
+            exp.Click += (_, _) => shell.Show(DesktopScreen.Export);
+            DockPanel.SetDock(exp, Dock.Right);
+            row.Children.Add(exp);
+            var search = SearchBox();
+            DockPanel.SetDock(search, Dock.Right);
+            search.Margin = new Thickness(0, 0, 10, 0);
+            if (!shell.Compact) row.Children.Add(search);
+        }
+        return row;
+    }
+
+    Control SearchBox() => new Border
+    {
+        Width = 260,
+        Height = 28,
+        CornerRadius = new CornerRadius(ui.R.Control),
+        Background = ui.Raised,
+        BorderBrush = ui.Border,
+        BorderThickness = new Thickness(1),
+        Padding = new Thickness(8, 0),
+        Child = ui.T(macChrome ? "Search or run a command    ⇧⌘P" : "Search or run a command    Ctrl+Shift+P", 12, ui.Text2),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    Control BuildStepBar()
+    {
+        int active = DesktopTokens.StepOf(shell.Screen);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        for (int i = 0; i < 5; i++)
+        {
+            bool done = i < active, on = i <= active;
+            var n = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(11),
+                Background = on ? ui.Gold : Brushes.Transparent,
+                BorderBrush = on ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(1.5),
+                Child = ui.T(done ? "✓" : (i + 1).ToString(), 11, on ? ui.OnGold : ui.Text2, FontWeight.Bold),
+            };
+            ((TextBlock)n.Child!).HorizontalAlignment = HorizontalAlignment.Center;
+            ((TextBlock)n.Child!).VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(n);
+            if (!shell.Compact || i == active)
+                row.Children.Add(ui.T(DesktopTokens.StepNames[i], 13, i == active ? ui.Text : ui.Text2, i == active ? FontWeight.Bold : FontWeight.Medium));
+            if (i < 4) row.Children.Add(new Border { Width = shell.Compact ? 10 : 22, Height = 1.5, Background = i < active ? ui.Gold : ui.Border, VerticalAlignment = VerticalAlignment.Center });
+        }
+        return row;
+    }
+
+    Control BuildPageBar()
+    {
+        var items = new (DesktopScreen s, string label)[]
+        {
+            (DesktopScreen.Home, "Home"), (DesktopScreen.AutoClip, "Auto Clip"), (DesktopScreen.Edit, "Edit"),
+            (DesktopScreen.Captions, "Captions"), (DesktopScreen.Export, "Export"),
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = shell.Compact ? 8 : 30 };
+        foreach (var (s, label) in items)
+        {
+            bool on = shell.Screen == s;
+            var cell = new Border
+            {
+                BorderBrush = on ? ui.Gold : Brushes.Transparent,
+                BorderThickness = new Thickness(0, 2, 0, 0),
+                Padding = new Thickness(12, 6),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = ui.T(shell.Compact ? label[..1] : label, 11, on ? ui.GoldText : ui.Text2, on ? FontWeight.SemiBold : FontWeight.Normal),
+            };
+            var screen = s;
+            cell.PointerPressed += (_, _) => shell.Show(screen);
+            row.Children.Add(cell);
+        }
+        return new Border { Height = shell.Compact ? 34 : 48, Background = ui.Chrome, Child = row };
+    }
+
+    Control BuildSideNav()
+    {
+        bool rail = shell.Compact || shell.Screen is DesktopScreen.Edit or DesktopScreen.Captions;
+        var col = new StackPanel { Spacing = 2, Margin = new Thickness(rail ? 6 : 10, 8) };
+        foreach (var item in shell.NavItems)
+        {
+            bool on = item.Screen == shell.Screen;
+            var row = new Border
+            {
+                Height = 32,
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(rail ? 0 : 10, 0),
+                Background = on ? ui.B(ui.Mode == DesktopThemeMode.Dark ? "#24FFD25A" : "#38E0B43A") : Brushes.Transparent,
+                Child = ui.T(rail ? item.Label[..1] : item.Label, 13, on ? ui.GoldText : ui.Text, on ? FontWeight.SemiBold : FontWeight.Normal),
+                Cursor = new Cursor(StandardCursorType.Hand),
+            };
+            var screen = item.Screen;
+            row.PointerPressed += (_, _) => { if (screen is { } s) shell.Show(s); };
+            col.Children.Add(row);
+        }
+        if (!rail)
+        {
+            col.Children.Add(ui.T("Library", 11, ui.Text2, FontWeight.SemiBold));
+            foreach (var p in SampleData.Projects)
+                col.Children.Add(ui.T(p.Name, 12.5));
+        }
+        if (!macChrome)
+        {
+            var gear = ui.T(rail ? "⚙" : "Settings", 13);
+            gear.PointerPressed += (_, _) => ShowSettings();
+            col.Children.Add(gear);
+        }
+        return new Border
+        {
+            Width = rail ? 52 : 210,
+            Background = ui.Chrome,
+            BorderBrush = ui.Border,
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = col,
+        };
+    }
+
+    Control BuildScreen() => shell.Layout switch
+    {
+        DesktopLayoutKind.StudioPages => BuildA(),
+        DesktopLayoutKind.ClipFirstDesk => BuildC(),
+        _ => BuildB(),
+    };
+
+    Control BuildB()
+    {
+        var page = new DockPanel { LastChildFill = true, Margin = new Thickness(shell.Compact ? 12 : 20) };
+        if (shell.Screen == DesktopScreen.Home) return BuildBHome();
+        if (shell.Screen == DesktopScreen.Edit) return BuildBEdit();
+        if (shell.Screen == DesktopScreen.AutoClip) return BuildBClip();
+        if (shell.Screen == DesktopScreen.Captions) return BuildBCap();
+        return BuildBExp();
+    }
+
+    Control BuildBHome()
+    {
+        var col = new StackPanel { Width = shell.Compact ? 560 : 700, Spacing = 16, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+        col.Children.Add(ui.T("What are we making today?", shell.Compact ? 24 : 30, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        col.Children.Add(ui.T("Drop in Sunday's sermon. V-Edit writes the transcript, then you edit it like a document.", 14, ui.Text2));
+        col.Children.Add(DropZone("Drop a sermon video here", shell.Compact ? 110 : 150));
+        var cards = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Margin = new Thickness(0, 4) };
+        int i = 0;
+        foreach (var card in DesktopShell.GuidedHomeCards)
+        {
+            var box = new Border
+            {
+                Margin = new Thickness(6),
+                Padding = new Thickness(14),
+                CornerRadius = new CornerRadius(14),
+                Background = ui.Surface,
+                BorderBrush = card.Recommended ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(card.Recommended ? 2 : 1),
+                Child = new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        ui.T(card.Title, 13.5, ui.Text, FontWeight.SemiBold),
+                        ui.T(card.Detail, 11.5, ui.Text2),
+                    },
+                },
+                Cursor = new Cursor(StandardCursorType.Hand),
+            };
+            var target = card.Target;
+            box.PointerPressed += (_, _) => shell.Show(target);
+            Grid.SetColumn(box, i++);
+            cards.Children.Add(box);
+        }
+        col.Children.Add(cards);
+        if (!shell.Compact)
+        {
+            var rec = new StackPanel();
+            foreach (var p in SampleData.Projects.Take(3))
+            {
+                var row = new DockPanel { Margin = new Thickness(14, 10) };
+                var th = ui.Thumb(p.Scene, 56, 32, 6);
+                DockPanel.SetDock(th, Dock.Left);
+                th.Margin = new Thickness(0, 0, 12, 0);
+                row.Children.Add(th);
+                row.Children.Add(new StackPanel { Children = { ui.T(p.Name, 13, ui.Text, FontWeight.SemiBold), ui.T(p.Meta, 11.5, ui.Text2) } });
+                rec.Children.Add(row);
+            }
+            col.Children.Add(ui.Pane(rec));
+        }
+        return new ScrollViewer { Content = col, Background = ui.Bg };
+    }
+
+    Control DropZone(string line, double h) => new Border
+    {
+        Height = h,
+        BorderBrush = ui.Gold,
+        BorderThickness = new Thickness(2),
+        CornerRadius = new CornerRadius(ui.R.Card),
+        Background = ui.B(ui.Mode == DesktopThemeMode.Dark ? "#0DF0D05A" : "#0FC9A227"),
+        Child = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Spacing = 6,
+            Children =
+            {
+                ui.T(line, 14, ui.Text, FontWeight.SemiBold),
+                ui.T(macChrome ? "or choose a file…  ⌘I" : "or choose a file…  Ctrl+I", 11.5, ui.Text2),
+            },
+        },
+    };
+
+    Control Transcript(bool big)
+    {
+        var col = new StackPanel { Spacing = big ? 14 : 8, Margin = new Thickness(big ? 22 : 10, big ? 14 : 10) };
+        if (big) col.Children.Add(ui.T("PASTOR JAMES", 11, ui.Text2, FontWeight.SemiBold));
+        foreach (var ln in SampleData.Lines)
+        {
+            var row = new DockPanel();
+            var time = ui.T(ln.T, 10.5, ui.Text2, FontWeight.Normal, ui.MonoFont);
+            time.Margin = new Thickness(0, 3, 10, 0);
+            DockPanel.SetDock(time, Dock.Left);
+            var wrap = new WrapPanel();
+            foreach (var raw in ln.Words)
+            {
+                bool filler = raw.StartsWith('~'), sel = raw.StartsWith('*');
+                string word = filler || sel ? raw[1..] : raw;
+                var tb = ui.T(word + " ", big ? 16 : 12, filler ? ui.Text2 : ui.Text);
+                if (filler) tb.TextDecorations = TextDecorations.Strikethrough;
+                if (sel) tb.Background = ui.B(ui.Mode == DesktopThemeMode.Dark ? "#33F0D05A" : "#38C9A227");
+                wrap.Children.Add(tb);
+            }
+            row.Children.Add(time);
+            row.Children.Add(wrap);
+            col.Children.Add(row);
+        }
+        return col;
+    }
+
+    Control BuildBEdit()
+    {
+        var grid = new Grid { RowDefinitions = new RowDefinitions(shell.Compact ? "*" : "*,Auto"), Margin = new Thickness(16) };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("1.3*,*") };
+        var scriptBody = new DockPanel();
+        var hd = ui.Hd("Script · Grace in the Storm", ui.T("2 filler words · Remove all", 12, ui.GoldText, FontWeight.SemiBold));
+        DockPanel.SetDock(hd, Dock.Top);
+        scriptBody.Children.Add(hd);
+        scriptBody.Children.Add(new ScrollViewer { Content = Transcript(true) });
+        var script = ui.Pane(scriptBody);
+        Grid.SetColumn(script, 0);
+        var vp = new DockPanel();
+        var tr = ui.Transport();
+        DockPanel.SetDock(tr, Dock.Bottom);
+        vp.Children.Add(tr);
+        vp.Children.Add(ui.Viewer(0, true, false));
+        var viewer = ui.Pane(vp);
+        var right = new DockPanel { Margin = new Thickness(16, 0, 0, 0) };
+        if (!shell.Compact)
+        {
+            var scenes = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(10) };
+            int[] ks = [0, 1, 0, 2, 3];
+            for (int i = 0; i < ks.Length; i++)
+            {
+                var th = ui.Thumb(ks[i], 70, 40, 8);
+                if (i == 2) { th.BorderBrush = ui.Gold; th.BorderThickness = new Thickness(2); }
+                scenes.Children.Add(th);
+            }
+            var sceneDock = new DockPanel();
+            var sceneHd = ui.Hd("Scenes");
+            DockPanel.SetDock(sceneHd, Dock.Top);
+            sceneDock.Children.Add(sceneHd);
+            sceneDock.Children.Add(scenes);
+            var scenePane = ui.Pane(sceneDock);
+            DockPanel.SetDock(scenePane, Dock.Bottom);
+            scenePane.Margin = new Thickness(0, 16, 0, 0);
+            right.Children.Add(scenePane);
+        }
+        right.Children.Add(viewer);
+        Grid.SetColumn(right, 1);
+        top.Children.Add(script);
+        top.Children.Add(right);
+        grid.Children.Add(top);
+        if (!shell.Compact)
+        {
+            var tl = ui.Pane(SlimTimeline(), height: 84);
+            Grid.SetRow(tl, 1);
+            tl.Margin = new Thickness(0, 16, 0, 0);
+            grid.Children.Add(tl);
+        }
+        return grid;
+    }
+
+    Control SlimTimeline()
+    {
+        var body = new DockPanel();
+        var hd = ui.Hd("Timeline", ui.T("Show full timeline", 12, ui.Text2));
+        DockPanel.SetDock(hd, Dock.Top);
+        body.Children.Add(hd);
+        var track = new Canvas { Height = 26, Margin = new Thickness(6) };
+        void Clip(double l, double w, string title, bool sel)
+        {
+            var label = ui.T(title, 10, Brushes.White);
+            label.TextWrapping = TextWrapping.NoWrap;
+            var b = new Border
+            {
+                Width = 900 * w,
+                Height = 26,
+                Background = ui.B("#3D5A8A"),
+                CornerRadius = new CornerRadius(3),
+                BorderBrush = sel ? ui.Gold : Brushes.Transparent,
+                BorderThickness = new Thickness(sel ? 2 : 0),
+                Child = label,
+                ClipToBounds = true,
+                Padding = new Thickness(6, 2, 0, 0),
+            };
+            Canvas.SetLeft(b, 900 * l);
+            track.Children.Add(b);
+        }
+        Clip(0, 0.22, "Grace in the Storm", false);
+        Clip(0.223, 0.15, "B-roll sanctuary", true);
+        Clip(0.376, 0.30, "Grace in the Storm", false);
+        Clip(0.679, 0.20, "Closing prayer", false);
+        body.Children.Add(track);
+        return body;
+    }
+
+    Control BuildBClip()
+    {
+        var col = new StackPanel { Spacing = 10, Margin = new Thickness(20) };
+        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var find = ui.Btn("Find clips", true);
+        DockPanel.SetDock(find, Dock.Right);
+        bar.Children.Add(find);
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        chips.Children.Add(ui.T("Find", 15));
+        chips.Children.Add(ui.Chip("30–60 second", true));
+        chips.Children.Add(ui.T("clips about", 15));
+        chips.Children.Add(ui.Chip("peace in hard times", true));
+        chips.Children.Add(ui.T("with", 15));
+        chips.Children.Add(ui.Chip("Karaoke gold", true));
+        chips.Children.Add(ui.T("captions", 15));
+        bar.Children.Add(chips);
+        col.Children.Add(ui.Pane(bar));
+        int n = shell.Compact ? 2 : 4;
+        for (int i = 0; i < n; i++)
+        {
+            var x = SampleData.Clips[i];
+            var row = new DockPanel { Margin = new Thickness(12) };
+            var thumb = ui.Thumb(x.Scene, 54, 96, 8);
+            DockPanel.SetDock(thumb, Dock.Left);
+            thumb.Margin = new Thickness(0, 0, 14, 0);
+            var actions = new StackPanel { Spacing = 6 };
+            DockPanel.SetDock(actions, Dock.Right);
+            actions.Children.Add(ui.Btn("Preview"));
+            actions.Children.Add(ui.Btn("Add to my Shorts", true));
+            var ring = ui.T(x.Score.ToString(), 16, ui.GoldText, FontWeight.Bold);
+            DockPanel.SetDock(ring, Dock.Right);
+            ring.Margin = new Thickness(12, 0);
+            ring.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(thumb);
+            row.Children.Add(actions);
+            row.Children.Add(ring);
+            row.Children.Add(new StackPanel
+            {
+                Spacing = 4,
+                Children =
+                {
+                    ui.T(x.Title, 14, ui.Text, FontWeight.SemiBold),
+                    ui.T("\"Peace isn't the absence of wind. Peace is the presence of the One who speaks to it…\"", 12.5, ui.Text2),
+                    ui.T($"{x.Dur} · starts at {x.At}", 11.5, ui.Text2),
+                },
+            });
+            col.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                Background = ui.Surface,
+                BorderBrush = i == 0 ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(i == 0 ? 2 : 1),
+                Child = row,
+            });
+        }
+        return new ScrollViewer { Content = col, Background = ui.Bg };
+    }
+
+    Control BuildBCap()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(shell.Compact ? "170,*" : "240,*,270"), Margin = new Thickness(16) };
+        var left = ui.Pane(LooksPane());
+        Grid.SetColumn(left, 0);
+        var mid = ui.Pane(ui.Viewer(2, true, true));
+        Grid.SetColumn(mid, 1);
+        mid.Margin = new Thickness(16, 0);
+        grid.Children.Add(left);
+        grid.Children.Add(mid);
+        if (!shell.Compact)
+        {
+            var adj = new StackPanel { Spacing = 16, Margin = new Thickness(14) };
+            adj.Children.Add(ui.T("Text size", 12.5));
+            adj.Children.Add(new Border { Height = 4, Background = ui.Border, Child = new Border { Width = 140, Height = 4, Background = ui.Gold, HorizontalAlignment = HorizontalAlignment.Left } });
+            adj.Children.Add(ui.T("Position", 12.5));
+            var pos = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            pos.Children.Add(ui.Chip("Top")); pos.Children.Add(ui.Chip("Middle")); pos.Children.Add(ui.Chip("Bottom", true));
+            adj.Children.Add(pos);
+            adj.Children.Add(ui.T("Words on screen", 12.5));
+            var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            foreach (var n in new[] { "1", "2", "3", "4" }) words.Children.Add(ui.Chip(n, n == "3"));
+            adj.Children.Add(words);
+            adj.Children.Add(ui.T("Remove filler words", 12.5));
+            var right = ui.Pane(Headed("Adjust", adj));
+            Grid.SetColumn(right, 2);
+            grid.Children.Add(right);
+        }
+        return grid;
+    }
+
+    Control Headed(string title, Control body)
+    {
+        var dock = new DockPanel();
+        var hd = ui.Hd(title);
+        DockPanel.SetDock(hd, Dock.Top);
+        dock.Children.Add(hd);
+        dock.Children.Add(body);
+        return dock;
+    }
+
+    Control LooksPane()
+    {
+        var looks = new StackPanel { Spacing = 8, Margin = new Thickness(10) };
+        for (int i = 0; i < SampleData.Presets.Length; i++)
+        {
+            var row = new DockPanel();
+            var prev = new Border { Width = 84, Height = 44, Background = ui.B("#14120E"), Child = ui.T("BE STILL", 11, i == 0 ? ui.B("#FFD25A") : Brushes.White, FontWeight.ExtraBold) };
+            DockPanel.SetDock(prev, Dock.Left);
+            row.Children.Add(prev);
+            var name = ui.T(SampleData.Presets[i], 12);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            name.Margin = new Thickness(10, 0);
+            row.Children.Add(name);
+            looks.Children.Add(new Border { CornerRadius = new CornerRadius(12), BorderBrush = i == 0 ? ui.Gold : ui.Border, BorderThickness = new Thickness(i == 0 ? 2 : 1), Child = row });
+        }
+        return Headed("Pick a look", looks);
+    }
+
+    Control BuildBExp()
+    {
+        var col = new StackPanel { Width = shell.Compact ? 600 : 760, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+        col.Children.Add(ui.T("Where is this going?", shell.Compact ? 22 : 28, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto") };
+        int i = 0;
+        foreach (var d in DesktopShell.ExportDestinations)
+        {
+            var box = new Border
+            {
+                Margin = new Thickness(6),
+                Padding = new Thickness(14),
+                CornerRadius = new CornerRadius(14),
+                Background = ui.Surface,
+                BorderBrush = d.Selected ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(d.Selected ? 2 : 1),
+                Child = new StackPanel { Children = { ui.T(d.Title, 14, ui.Text, FontWeight.SemiBold), ui.T(d.Detail, 12, ui.Text2) } },
+            };
+            Grid.SetColumn(box, i % 2);
+            Grid.SetRow(box, i / 2);
+            grid.Children.Add(box);
+            i++;
+        }
+        col.Children.Add(grid);
+        var foot = new DockPanel();
+        var exp = ui.Btn("Export 4 Shorts", true);
+        DockPanel.SetDock(exp, Dock.Right);
+        foot.Children.Add(exp);
+        foot.Children.Add(ui.T(macChrome ? "4 Shorts · about 180 MB · saves to Movies › V-Edit" : "4 Shorts · about 180 MB · saves to Videos › V-Edit", 13));
+        col.Children.Add(ui.Pane(new Border { Padding = new Thickness(16, 12), Child = foot }));
+        if (!shell.Compact) col.Children.Add(QueuePane());
+        return new ScrollViewer { Content = col, Background = ui.Bg };
+    }
+
+    Control QueuePane()
+    {
+        var col = new StackPanel { Spacing = 12, Margin = new Thickness(10) };
+        foreach (var q in SampleData.Queue)
+        {
+            col.Children.Add(ui.T(q.Name, 11.5));
+            col.Children.Add(new Border { Height = 4, Background = ui.Border, Child = new Border { Width = Math.Max(4, q.Pct * 2), Height = 4, Background = q.Pct == 100 ? ui.B(ui.P.Success) : ui.Gold, HorizontalAlignment = HorizontalAlignment.Left } });
+            col.Children.Add(ui.T(q.Status, 10.5, ui.Text2));
+        }
+        return ui.Pane(Headed("Exporting", col));
+    }
+
+    Control BuildA()
+    {
+        if (shell.Screen == DesktopScreen.Home) return BuildAHome();
+        if (shell.Screen == DesktopScreen.Edit) return BuildAEdit();
+        if (shell.Screen == DesktopScreen.AutoClip) return BuildAClip();
+        if (shell.Screen == DesktopScreen.Captions) return BuildACap();
+        return BuildAExp();
+    }
+
+    Control BuildAHome()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(shell.Compact ? "200,*" : "280,*") };
+        var start = new StackPanel { Spacing = 8, Margin = new Thickness(20) };
+        start.Children.Add(ui.T("Start", 20, ui.Text, FontWeight.SemiBold));
+        start.Children.Add(ui.Btn("New project", true));
+        start.Children.Add(ui.Btn("Import a sermon…"));
+        start.Children.Add(ui.Btn("Open project…"));
+        start.Children.Add(ui.T("Tip: drop a video anywhere on this page to start a project.", 11, ui.Text2));
+        var left = ui.Pane(start);
+        Grid.SetColumn(left, 0);
+        var rightCol = new StackPanel { Margin = new Thickness(20) };
+        rightCol.Children.Add(ui.T("Recent projects", 15, ui.Text, FontWeight.SemiBold));
+        var rec = new WrapPanel();
+        foreach (var p in SampleData.Projects)
+        {
+            var card = new StackPanel { Width = 160, Margin = new Thickness(0, 12, 14, 0) };
+            var th = ui.Thumb(p.Scene, 160, 90, ui.R.Card);
+            card.Children.Add(th);
+            card.Children.Add(ui.T(p.Name, 12.5, ui.Text, FontWeight.SemiBold));
+            card.Children.Add(ui.T(p.Meta, 11, ui.Text2));
+            rec.Children.Add(card);
+        }
+        rightCol.Children.Add(rec);
+        rightCol.Children.Add(ui.T("Start from a template", 15, ui.Text, FontWeight.SemiBold));
+        var temps = new WrapPanel();
+        foreach (var t in new[] { ("Sermon to Shorts", "Auto Clip, captions, 9:16"), ("Weekly recap", "16:9, music bed, titles"), ("Event invite", "30 s, square or 9:16"), ("Testimony", "Interview, lower thirds") })
+        {
+            temps.Children.Add(new Border
+            {
+                Width = 160,
+                Margin = new Thickness(0, 12, 14, 0),
+                Padding = new Thickness(12),
+                Background = ui.Raised,
+                BorderBrush = ui.Border,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(ui.R.Card),
+                Child = new StackPanel { Children = { ui.T(t.Item1, 12.5, ui.Text, FontWeight.SemiBold), ui.T(t.Item2, 11, ui.Text2) } },
+            });
+        }
+        rightCol.Children.Add(temps);
+        var right = ui.Pane(rightCol);
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        return grid;
+    }
+
+    Control BuildAEdit()
+    {
+        var root = new Grid { RowDefinitions = new RowDefinitions($"*,{(shell.Compact ? 140 : 250)}") };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions(shell.Compact ? "36,*" : "236,*,*,270") };
+        if (shell.Compact)
+        {
+            var rail = new StackPanel { Spacing = 14, Margin = new Thickness(0, 12, 0, 0) };
+            rail.Children.Add(ui.T("▣", 16, ui.GoldText));
+            top.Children.Add(rail);
+            var prog = ui.Pane(ProgramPane());
+            Grid.SetColumn(prog, 1);
+            top.Children.Add(prog);
+        }
+        else
+        {
+            var media = ui.Pane(MediaBin());
+            var source = ui.Pane(SourcePane());
+            var program = ui.Pane(ProgramPane());
+            var insp = ui.Pane(Inspector());
+            Grid.SetColumn(source, 1);
+            Grid.SetColumn(program, 2);
+            Grid.SetColumn(insp, 3);
+            top.Children.Add(media);
+            top.Children.Add(source);
+            top.Children.Add(program);
+            top.Children.Add(insp);
+        }
+        var tl = ui.Pane(FullTimeline(false));
+        Grid.SetRow(tl, 1);
+        root.Children.Add(top);
+        root.Children.Add(tl);
+        return root;
+    }
+
+    Control MediaBin()
+    {
+        var col = new StackPanel();
+        var hd = ui.Hd("Media");
+        col.Children.Add(hd);
+        int i = 0;
+        foreach (var m in SampleData.Media)
+        {
+            var row = new DockPanel { Margin = new Thickness(6, 2), Background = i == 1 ? ui.B("#1FF0D05A") : Brushes.Transparent };
+            var th = ui.Thumb(m.Scene, 48, 27, 3);
+            DockPanel.SetDock(th, Dock.Left);
+            th.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(th);
+            row.Children.Add(new StackPanel { Children = { ui.T(m.Name, 11.5), ui.T(m.Dur, 10, ui.Text2) } });
+            col.Children.Add(row);
+            i++;
+        }
+        return col;
+    }
+
+    Control SourcePane()
+    {
+        var d = new DockPanel();
+        var hd = ui.Hd("Source · B-roll sanctuary");
+        DockPanel.SetDock(hd, Dock.Top);
+        var tr = ui.Transport();
+        DockPanel.SetDock(tr, Dock.Bottom);
+        d.Children.Add(hd);
+        d.Children.Add(tr);
+        d.Children.Add(ui.Viewer(1, false, false));
+        return d;
+    }
+
+    Control ProgramPane()
+    {
+        var d = new DockPanel();
+        var hd = ui.Hd("Program · Grace in the Storm");
+        DockPanel.SetDock(hd, Dock.Top);
+        var tr = ui.Transport();
+        DockPanel.SetDock(tr, Dock.Bottom);
+        d.Children.Add(hd);
+        d.Children.Add(tr);
+        d.Children.Add(ui.Viewer(0, true, false));
+        return d;
+    }
+
+    Control Inspector()
+    {
+        var col = new StackPanel();
+        col.Children.Add(ui.Hd("Effect Controls"));
+        col.Children.Add(ui.T("B-roll sanctuary.mp4", 11, ui.Text2));
+        foreach (var (l, v) in new[] { ("Position", "960, 540"), ("Scale", "112%"), ("Rotation", "0°"), ("Opacity", "100%"), ("Follow", "Face"), ("Volume", "−3.0 dB") })
+        {
+            var row = new DockPanel { Margin = new Thickness(10, 5) };
+            var lab = ui.T(l, 11.5, ui.Text2);
+            lab.Width = 86;
+            DockPanel.SetDock(lab, Dock.Left);
+            var val = ui.T(v, 11.5);
+            DockPanel.SetDock(val, Dock.Right);
+            row.Children.Add(lab);
+            row.Children.Add(val);
+            col.Children.Add(row);
+        }
+        return col;
+    }
+
+    Control FullTimeline(bool magnetic)
+    {
+        var d = new DockPanel { Background = ui.B(ui.Mode == DesktopThemeMode.Dark ? "#080808" : ui.P.Surface) };
+        return SlimTimeline();
+    }
+
+    Control BuildAClip()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("270,*") };
+        var setup = new StackPanel { Margin = new Thickness(12), Spacing = 8 };
+        setup.Children.Add(ui.T("LENGTH", 10.5, ui.Text2));
+        var len = new WrapPanel();
+        foreach (var c in new[] { "Auto", "Under 30 s", "30–60 s", "60–90 s" }) len.Children.Add(ui.Chip(c, c == "30–60 s"));
+        setup.Children.Add(len);
+        setup.Children.Add(ui.T("GENRE", 10.5, ui.Text2));
+        var gen = new WrapPanel();
+        foreach (var c in new[] { "Sermon", "Podcast", "Interview" }) gen.Children.Add(ui.Chip(c, c == "Sermon"));
+        setup.Children.Add(gen);
+        setup.Children.Add(ui.Btn("Find clips", true));
+        setup.Children.Add(ui.T("Done: 12 clips in 3 min 10 s", 11, ui.Text2));
+        var left = ui.Pane(Headed("Auto Clip setup", setup));
+        var gallery = new WrapPanel { Margin = new Thickness(16) };
+        for (int i = 0; i < SampleData.Clips.Length; i++)
+            gallery.Children.Add(ClipCard(SampleData.Clips[i], 150, i == 0));
+        var right = ui.Pane(Headed("12 clips · sorted by score", gallery));
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        return grid;
+    }
+
+    Control ClipCard((string Title, string Cap, int Score, int Hook, int Flow, int Value, string Dur, int Scene, string At) x, double w, bool sel)
+    {
+        var h = Math.Round(w * 16 / 9);
+        var thumb = ui.Thumb(x.Scene, w, h, ui.R.Card);
+        if (sel) { thumb.BorderBrush = ui.Gold; thumb.BorderThickness = new Thickness(2); }
+        return new StackPanel
+        {
+            Width = w,
+            Margin = new Thickness(0, 0, 18, 18),
+            Children =
+            {
+                thumb,
+                ui.T(x.Title, 11.5, ui.Text, FontWeight.SemiBold),
+                ui.T($"Hook {x.Hook} · Flow {x.Flow} · Value {x.Value}", 10, ui.Text2),
+            },
+        };
+    }
+
+    Control BuildACap()
+    {
+        var root = new Grid { RowDefinitions = new RowDefinitions("*,64") };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("330,*,300") };
+        var tr = ui.Pane(Headed("Transcript", Transcript(false)));
+        var prev = ui.Pane(ui.Viewer(2, true, true));
+        var style = ui.Pane(LooksPane());
+        Grid.SetColumn(prev, 1);
+        Grid.SetColumn(style, 2);
+        top.Children.Add(tr);
+        top.Children.Add(prev);
+        top.Children.Add(style);
+        var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(10, 18) };
+        int i = 0;
+        foreach (var w in "When the storm doesn't stop you start to wonder if He's even in the boat".Split(' '))
+        {
+            words.Children.Add(new Border
+            {
+                Padding = new Thickness(7, 4),
+                CornerRadius = new CornerRadius(3),
+                Background = i == 2 ? ui.Gold : ui.Raised,
+                Child = ui.T(w, 11, i == 2 ? ui.OnGold : ui.Text),
+            });
+            i++;
+        }
+        var strip = ui.Pane(words);
+        Grid.SetRow(strip, 1);
+        root.Children.Add(top);
+        root.Children.Add(strip);
+        return root;
+    }
+
+    Control BuildAExp()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("250,*,320") };
+        var presets = new StackPanel { Margin = new Thickness(6) };
+        int i = 0;
+        foreach (var n in new[] { "YouTube 1080p", "Shorts and Reels 9:16", "Square 1:1", "Podcast audio", "ProRes master", "Custom…" })
+        {
+            presets.Children.Add(new Border
+            {
+                Padding = new Thickness(10, 8),
+                CornerRadius = new CornerRadius(4),
+                Background = i == 1 ? ui.B("#1FF0D05A") : Brushes.Transparent,
+                Child = ui.T(n, 12, i == 1 ? ui.GoldText : ui.Text, i == 1 ? FontWeight.SemiBold : FontWeight.Normal),
+            });
+            i++;
+        }
+        var left = ui.Pane(Headed("Presets", presets));
+        var midCol = new StackPanel();
+        foreach (var (l, v) in new[] { ("Format", "H.264 MP4"), ("Resolution", "1080 × 1920"), ("Frame rate", "29.97 fps"), ("Bitrate", "12 Mbps VBR"), ("Audio", "AAC 320 kbps · −14 LUFS"), ("Captions", "Burn in · Karaoke gold"), ("Range", "6 selected Shorts"), ("Save to", macChrome ? "~/Movies/V-Edit" : "C:\\Users\\RyanN\\Videos\\V-Edit") })
+        {
+            var row = new DockPanel { Margin = new Thickness(10, 6) };
+            var lab = ui.T(l, 12, ui.Text2); lab.Width = 120; DockPanel.SetDock(lab, Dock.Left);
+            row.Children.Add(lab);
+            row.Children.Add(ui.T(v, 12));
+            midCol.Children.Add(row);
+        }
+        var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(12) };
+        btns.Children.Add(ui.Btn("Add to queue"));
+        btns.Children.Add(ui.Btn("Export now", true));
+        midCol.Children.Add(btns);
+        var mid = ui.Pane(Headed("Export settings", midCol));
+        var right = QueuePane();
+        Grid.SetColumn(mid, 1);
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(left);
+        grid.Children.Add(mid);
+        grid.Children.Add(right);
+        return grid;
+    }
+
+    Control BuildC()
+    {
+        if (shell.Screen == DesktopScreen.Home) return BuildCHome();
+        if (shell.Screen == DesktopScreen.Edit) return BuildAEdit();
+        if (shell.Screen == DesktopScreen.AutoClip) return BuildCClip();
+        if (shell.Screen == DesktopScreen.Captions) return BuildACap();
+        return BuildCExp();
+    }
+
+    Control BuildCHome()
+    {
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(8) };
+        var hero = new DockPanel();
+        var drop = DropZone("Drop a sermon here", 130);
+        drop.Width = 300;
+        if (!shell.Compact) { DockPanel.SetDock(drop, Dock.Right); hero.Children.Add(drop); }
+        var copy = new StackPanel { Spacing = 8 };
+        copy.Children.Add(ui.T("Turn Sunday's sermon into Shorts", shell.Compact ? 20 : 28, ui.Text, FontWeight.Bold));
+        copy.Children.Add(ui.T("Drop a video. V-Edit finds the best moments, captions them and ranks them by score.", 13, ui.Text2));
+        var acts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var find = ui.Btn("Find clips", true);
+        find.Click += (_, _) => shell.Show(DesktopScreen.AutoClip);
+        acts.Children.Add(find);
+        acts.Children.Add(ui.Btn("Edit a full video"));
+        copy.Children.Add(acts);
+        hero.Children.Add(copy);
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions(shell.Compact ? "*" : "*,340") };
+        var heroPane = ui.Pane(new Border { Padding = new Thickness(20), Child = hero });
+        top.Children.Add(heroPane);
+        if (!shell.Compact)
+        {
+            var week = ui.Pane(Week());
+            Grid.SetColumn(week, 1);
+            week.Margin = new Thickness(8, 0, 0, 0);
+            top.Children.Add(week);
+        }
+        var rec = new WrapPanel { Margin = new Thickness(14) };
+        int i = 0;
+        foreach (var p in SampleData.Projects)
+        {
+            var card = new StackPanel { Width = 180, Margin = new Thickness(0, 0, 14, 14) };
+            card.Children.Add(ui.Thumb(p.Scene, 180, 101, 10));
+            card.Children.Add(ui.T(p.Name, 13, ui.Text, FontWeight.SemiBold));
+            card.Children.Add(ui.T(p.Meta, 11.5, ui.Text2));
+            rec.Children.Add(card);
+            i++;
+        }
+        var recent = ui.Pane(Headed("Recent", rec));
+        Grid.SetRow(recent, 1);
+        recent.Margin = new Thickness(0, 8, 0, 0);
+        root.Children.Add(top);
+        root.Children.Add(recent);
+        return root;
+    }
+
+    Control Week()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*"), Margin = new Thickness(10) };
+        string[] days = ["Thu 31", "Fri 1", "Sat 2", "Sun 3", "Mon 4", "Tue 5", "Wed 6"];
+        var posts = new Dictionary<int, string> { [1] = "Storm clip", [3] = "Peace clip", [5] = "Mark 4:39" };
+        for (int i = 0; i < 7; i++)
+        {
+            var cell = new Border
+            {
+                Margin = new Thickness(2),
+                Padding = new Thickness(5),
+                MinHeight = 58,
+                CornerRadius = new CornerRadius(6),
+                BorderBrush = i == 0 ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(1),
+                Child = new StackPanel
+                {
+                    Children =
+                    {
+                        ui.T(days[i], 10, i == 0 ? ui.GoldText : ui.Text2, FontWeight.SemiBold),
+                    },
+                },
+            };
+            if (posts.TryGetValue(i, out var p))
+                ((StackPanel)cell.Child!).Children.Add(new Border { Margin = new Thickness(0, 6, 0, 0), Background = ui.Gold, CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 2), Child = ui.T(p, 9.5, ui.OnGold) });
+            Grid.SetColumn(cell, i);
+            grid.Children.Add(cell);
+        }
+        return Headed("This week", grid);
+    }
+
+    Control BuildCClip()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(shell.Compact ? "*" : "*,310"), Margin = new Thickness(8) };
+        var left = new DockPanel();
+        var chips = new WrapPanel { Margin = new Thickness(8) };
+        foreach (var c in new[] { "30–60 s", "Sermon", "About: peace in hard times", "Karaoke gold", "Whole video" })
+            chips.Children.Add(ui.Chip(c, c != "Whole video"));
+        var chipPane = ui.Pane(chips);
+        DockPanel.SetDock(chipPane, Dock.Top);
+        left.Children.Add(chipPane);
+        var gallery = new WrapPanel { Margin = new Thickness(14) };
+        for (int i = 0; i < SampleData.Clips.Length; i++)
+            gallery.Children.Add(ClipCard(SampleData.Clips[i], shell.Compact ? 120 : 140, i == 0));
+        left.Children.Add(ui.Pane(gallery));
+        grid.Children.Add(left);
+        if (!shell.Compact)
+        {
+            var x = SampleData.Clips[0];
+            var detail = new StackPanel { Spacing = 10, Margin = new Thickness(12) };
+            detail.Children.Add(ui.Viewer(0, true, true));
+            detail.Children.Add(ui.T(x.Title, 14, ui.Text, FontWeight.SemiBold));
+            detail.Children.Add(ui.T($"Hook {x.Hook}  Flow {x.Flow}  Value {x.Value}", 12, ui.Text2));
+            var acts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            acts.Children.Add(ui.Btn("Open in Edit"));
+            acts.Children.Add(ui.Btn("Export", true));
+            detail.Children.Add(acts);
+            var right = ui.Pane(Headed("Clip 1 of 12", detail));
+            Grid.SetColumn(right, 1);
+            right.Margin = new Thickness(8, 0, 0, 0);
+            grid.Children.Add(right);
+        }
+        return grid;
+    }
+
+    Control BuildCExp()
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(shell.Compact ? "*" : "*,340"), Margin = new Thickness(8) };
+        var dest = new WrapPanel { Margin = new Thickness(12) };
+        foreach (var (a, b, on) in new[] { ("Shorts and Reels", "9:16 · 1080 × 1920 · 3 clips", true), ("YouTube", "16:9 · 1080p · full sermon", true), ("Square post", "1:1", false), ("Podcast audio", "MP3 · −16 LUFS", false) })
+        {
+            dest.Children.Add(new Border
+            {
+                Width = 240,
+                Margin = new Thickness(5),
+                Padding = new Thickness(12),
+                CornerRadius = new CornerRadius(10),
+                Background = ui.Raised,
+                BorderBrush = on ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(on ? 2 : 1),
+                Child = new StackPanel { Children = { ui.T(a, 13, ui.Text, FontWeight.SemiBold), ui.T(b, 11.5, ui.Text2) } },
+            });
+        }
+        grid.Children.Add(ui.Pane(Headed("Destinations", dest)));
+        if (!shell.Compact)
+        {
+            var side = new StackPanel { Spacing = 8 };
+            side.Children.Add(QueuePane());
+            side.Children.Add(ui.Pane(ui.T("Post \"When the storm doesn't stop\" on Sun Jan 3, 9:00 AM ET", 12.5)));
+            Grid.SetColumn(side, 1);
+            side.Margin = new Thickness(8, 0, 0, 0);
+            // wrap schedule text with gold on date - keep simple
+            grid.Children.Add(side);
+        }
+        return grid;
+    }
+
+    void OnKey(object? sender, KeyEventArgs e)
+    {
+        bool cmd = macChrome ? e.KeyModifiers.HasFlag(KeyModifiers.Meta) : e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (!cmd) return;
+        int n = e.Key switch
+        {
+            Key.D1 => 1, Key.D2 => 2, Key.D3 => 3, Key.D4 => 4, Key.D5 => 5, Key.D6 => 6, _ => 0,
+        };
+        if (n == 0) return;
+        if (shell.Layout == DesktopLayoutKind.GuidedScript) shell.Show(DesktopTokens.ScreenOfStep(n - 1));
+        else if (shell.Layout == DesktopLayoutKind.StudioPages)
+            shell.Show(n switch { 2 => DesktopScreen.AutoClip, 3 => DesktopScreen.Edit, 4 => DesktopScreen.Captions, 5 => DesktopScreen.Export, _ => DesktopScreen.Home });
+        else if (n <= 5)
+            shell.Show(n switch { 2 => DesktopScreen.AutoClip, 3 => DesktopScreen.Edit, 4 => DesktopScreen.Captions, 5 => DesktopScreen.Export, _ => DesktopScreen.Home });
+        e.Handled = true;
+    }
+
+    void ShowTutorial()
+    {
+        var win = new Window
+        {
+            Title = "Choose a layout",
+            Width = 760,
+            Height = 480,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = ui.Bg,
+        };
+        var col = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
+        col.Children.Add(ui.T("How do you want to edit?", 22, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        col.Children.Add(ui.T("You can change this later in Settings. Guided Script is recommended.", 13, ui.Text2));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        DesktopLayoutKind pick = DesktopLayoutKind.GuidedScript;
+        foreach (var layout in new[] { DesktopLayoutKind.GuidedScript, DesktopLayoutKind.StudioPages, DesktopLayoutKind.ClipFirstDesk })
+        {
+            var card = new Border
+            {
+                Width = 220,
+                Padding = new Thickness(14),
+                CornerRadius = new CornerRadius(14),
+                BorderBrush = layout == pick ? ui.Gold : ui.Border,
+                BorderThickness = new Thickness(layout == pick ? 2 : 1),
+                Background = ui.Surface,
+                Child = new StackPanel
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        ui.T(DesktopTokens.LayoutLetter(layout) + " · " + DesktopTokens.LayoutName(layout), 14, ui.Text, FontWeight.SemiBold),
+                        ui.T(DesktopTokens.LayoutPitch(layout), 12, ui.Text2),
+                    },
+                },
+                Cursor = new Cursor(StandardCursorType.Hand),
+            };
+            var chosen = layout;
+            card.PointerPressed += (_, _) =>
+            {
+                pick = chosen;
+                shell.SelectLayout(chosen);
+            };
+            row.Children.Add(card);
+        }
+        col.Children.Add(row);
+        var go = ui.Btn("Continue", true);
+        go.Click += (_, _) =>
+        {
+            shell.SelectLayout(pick);
+            settings.TutorialDone = true;
+            Persist();
+            win.Close();
+        };
+        col.Children.Add(go);
+        win.Content = col;
+        win.ShowDialog(this);
+    }
+
+    void ShowSettings()
+    {
+        var win = new Window { Title = "Settings", Width = 520, Height = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = ui.Bg };
+        var col = new StackPanel { Margin = new Thickness(20), Spacing = 10 };
+        col.Children.Add(ui.T("Settings", 20, ui.Text, FontWeight.SemiBold));
+        col.Children.Add(ui.T("Layout", 13, ui.Text2));
+        foreach (var layout in Enum.GetValues<DesktopLayoutKind>())
+        {
+            var b = ui.Btn(DesktopTokens.LayoutName(layout), shell.Layout == layout);
+            var chosen = layout;
+            b.Click += (_, _) => { shell.SelectLayout(chosen); Persist(); win.Close(); };
+            col.Children.Add(b);
+        }
+        col.Children.Add(ui.T("Theme", 13, ui.Text2));
+        foreach (var theme in new[] { "Black & Gold", "Dark Theme", "Light Theme", "Colorful Theme", "Frosted Glass", "Stone", "Metals", "Nature" })
+        {
+            var b = ui.Btn(theme, shell.ThemeName == theme);
+            var name = theme;
+            b.Click += (_, _) => { shell.SetTheme(name); Persist(); Rebuild(); };
+            col.Children.Add(b);
+        }
+        var mode = ui.Btn(shell.Mode == DesktopThemeMode.Dark ? "Switch to Light" : "Switch to Dark");
+        mode.Click += (_, _) => { shell.SetMode(shell.Mode == DesktopThemeMode.Dark ? DesktopThemeMode.Light : DesktopThemeMode.Dark); Persist(); };
+        col.Children.Add(mode);
+        win.Content = new ScrollViewer { Content = col };
+        win.ShowDialog(this);
     }
 }

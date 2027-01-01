@@ -5,4 +5,8 @@
   <Application.Styles>
     <FluentTheme />
   </Application.Styles>
+  <Application.Resources>
+    <FontFamily x:Key="InterFont">avares://CutPro.Desktop/Assets/Fonts#Inter</FontFamily>
+    <FontFamily x:Key="DisplayFont">avares://CutPro.Desktop/Assets/Fonts#V-Edit Display</FontFamily>
+  </Application.Resources>
 </Application>

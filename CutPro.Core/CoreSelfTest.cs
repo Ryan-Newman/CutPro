@@ -64,12 +64,12 @@ public static class CoreSelfTest
 #if PORTAUDIO
         fail += AudioSpike.SelfCheck((name, ok, detail) => Check(name, ok, detail));
 #endif
+        fail += DesktopTokens.SelfCheck((name, ok, detail) => Check(name, ok, detail));
+        fail += DesktopShell.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         Check("native library backend", PlatformServices.NativeLibraries.Backend.Length > 0, PlatformServices.NativeLibraries.Backend);
         Check("window effects backend", PlatformServices.WindowEffects.Backend.Length > 0, PlatformServices.WindowEffects.Backend);
         Check("secret store backend", PlatformServices.Secrets.Backend.Length > 0, PlatformServices.Secrets.Backend);
 
-        fail += DesktopTokens.SelfCheck((name, ok, detail) => Check(name, ok, detail));
-        fail += DesktopShell.SelfCheck((name, ok, detail) => Check(name, ok, detail));
         fail += EffectsSelfCheck.Run((name, ok, detail) => Check(name, ok, detail));
 
         int mobile = MobileSelfTest.Run(log);

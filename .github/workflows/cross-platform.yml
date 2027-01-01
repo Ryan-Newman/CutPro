@@ -41,6 +41,15 @@ jobs:
         run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --mobile-export
       - name: Desktop headless self-test
         run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --selftest
+      - name: Layout screenshots
+        run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --layoutshot "${{ runner.temp }}/layoutshot"
+      - name: Upload layout screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: layoutshot-${{ matrix.os }}
+          path: ${{ runner.temp }}/layoutshot
+          if-no-files-found: warn
 
   mobile-android:
     name: Mobile Android

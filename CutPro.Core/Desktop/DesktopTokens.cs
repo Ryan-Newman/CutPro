@@ -40,9 +40,9 @@ public sealed record DesktopMotion(string Name, double DurationMs, string Curve,
 public sealed record DesktopContrast(string Name, string Fg, string Bg, double Ratio, bool PassAa);
 
 /// <summary>
-/// Shared, swappable design tokens for the three Windows layouts.
+/// Shared, swappable design tokens for the three desktop layouts.
 /// Screens read these values; they do not hardcode a layout's hex or sizes.
-/// Platform-neutral so a later Avalonia port can reuse the same tables.
+/// WPF and Avalonia read the same tables.
 /// </summary>
 public static class DesktopTokens
 {
@@ -53,6 +53,11 @@ public static class DesktopTokens
     public const string UiFont = "Segoe UI";
     public const string ScriptFont = "Segoe UI";
     public const string MonoFont = "Cascadia Mono, Consolas";
+    public const string InterFont = "Inter";
+    public const string WinUiFont = "Segoe UI Variable Text, Segoe UI";
+    public const string MacUiFont = ".AppleSystemUIFont, SF Pro Text, Helvetica Neue";
+    public const string WinMonoFont = "Cascadia Mono, Consolas";
+    public const string MacMonoFont = "SF Mono, Menlo";
 
     public static readonly string[] StepNames = ["Import", "Script", "Clips", "Captions", "Share"];
     public static readonly string[] PageNames = ["Home", "Auto Clip", "Edit", "Captions", "Export"];
@@ -95,8 +100,14 @@ public static class DesktopTokens
 
     public static double MinHitOf(DesktopLayoutKind layout) => layout == DesktopLayoutKind.GuidedScript ? 32 : 24;
 
+    /// <summary>WPF font stack. Avalonia uses the platform overload.</summary>
     public static string FontOf(DesktopLayoutKind layout) =>
         layout == DesktopLayoutKind.GuidedScript ? ScriptFont : UiFont;
+
+    public static string FontOf(DesktopLayoutKind layout, bool mac) =>
+        layout == DesktopLayoutKind.GuidedScript ? InterFont : mac ? MacUiFont : WinUiFont;
+
+    public static string MonoOf(bool mac) => mac ? MacMonoFont : WinMonoFont;
 
     public static IReadOnlyList<DesktopTypeRole> TypeScale(DesktopLayoutKind layout) => layout switch
     {
@@ -200,6 +211,7 @@ public static class DesktopTokens
         _ => DesktopScreen.Home,
     };
 
+
     public static bool Compact(double width, double height) => width < CompactWidth || height <= CompactHeight + 8;
 
     public static double ContrastRatio(string fg, string bg)
@@ -246,6 +258,8 @@ public static class DesktopTokens
         One("unknown layout falls back to Guided Script", ParseLayout(null) == DesktopLayoutKind.GuidedScript && ParseLayout("nope") == DesktopLayoutKind.GuidedScript);
         One("five guided steps", StepNames.Length == 5 && StepNames[0] == "Import" && StepNames[4] == "Share");
         One("compact breakpoint is under 1000", Compact(853, 480) && !Compact(1280, 720));
+        One("WPF Guided Script font stays Segoe UI", FontOf(DesktopLayoutKind.GuidedScript) == ScriptFont);
+        One("Avalonia Guided Script uses Inter", FontOf(DesktopLayoutKind.GuidedScript, false) == InterFont);
 
         foreach (DesktopLayoutKind layout in Enum.GetValues<DesktopLayoutKind>())
         foreach (DesktopThemeMode mode in Enum.GetValues<DesktopThemeMode>())
