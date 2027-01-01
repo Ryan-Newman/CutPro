@@ -66,9 +66,13 @@ if [[ -n "${MACOS_CERTIFICATE_P12:-}" && -n "${MACOS_CERTIFICATE_PASSWORD:-}" ]]
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${MACOS_KEYCHAIN_PASSWORD:-vedit-ci}" "$keychain"
   security find-identity -v -p codesigning "$keychain"
 
-  # Sign nested Mach-O files first. Entitlements belong on the app bundle only.
+  # Sign nested code first. .NET publishes Mach-O libraries and PE assemblies;
+  # codesign treats both as bundle subcomponents. Entitlements belong on the app only.
   while IFS= read -r -d '' bin; do
-    if file "$bin" | grep -q 'Mach-O'; then
+    if [[ "$(basename "$bin")" == "CutPro.Desktop" ]]; then
+      continue
+    fi
+    if file "$bin" | grep -Eq 'Mach-O|PE32|Mono/\.Net assembly'; then
       sign_one "$bin"
     fi
   done < <(find "$app/Contents/MacOS" -type f -print0)
