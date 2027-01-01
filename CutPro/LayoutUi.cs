@@ -72,7 +72,8 @@ public partial class MainWindow
         bool clip = screen == DesktopScreen.AutoClip;
         bool cap = screen == DesktopScreen.Captions;
         bool exp = screen == DesktopScreen.Export;
-        bool page = home || cap || exp || (clip && autoClip is not { IsOpen: true });
+        bool cal = screen == DesktopScreen.Calendar;
+        bool page = home || cap || exp || cal || (clip && autoClip is not { IsOpen: true });
 
         if (layoutPage != null)
         {
@@ -86,6 +87,7 @@ public partial class MainWindow
                 DesktopScreen.Captions => BuildCaptionsPage(),
                 DesktopScreen.Export => BuildExportPage(),
                 DesktopScreen.AutoClip => BuildAutoClipPage(),
+                DesktopScreen.Calendar => BuildCalendarPage(),
                 _ => BuildHomePage(),
             };
         }
@@ -771,6 +773,40 @@ public partial class MainWindow
         pane.Margin = new Thickness(0, 8, 0, 0);
         AutomationProperties.SetName(pane, "Caption words");
         return pane;
+    }
+
+    UIElement BuildCalendarPage()
+    {
+        var p = CurrentPalette();
+        var now = DateTime.Now;
+        var col = new StackPanel { Margin = new Thickness(20), Width = LayoutCompact ? 640 : 860, HorizontalAlignment = HorizontalAlignment.Center };
+        col.Children.Add(TitleText(p, now.ToString("MMMM yyyy"), 22));
+        col.Children.Add(DimText(p, "YouTube and Facebook can schedule. Other platforms post when they upload.", 13));
+        var grid = new Grid { Margin = new Thickness(0, 12, 0, 12) };
+        for (int i = 0; i < 7; i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
+        for (int i = 0; i < 6; i++) grid.RowDefinitions.Add(new RowDefinition());
+        int n = 0;
+        foreach (var day in PostCalendar.MonthCells(now.Year, now.Month))
+        {
+            var cell = new Border
+            {
+                Margin = new Thickness(3),
+                Padding = new Thickness(8),
+                MinHeight = 52,
+                Background = Brush(p.Surface),
+                BorderBrush = Brush(day.Date == now.Date ? p.Gold : p.Border),
+                BorderThickness = new Thickness(day.Date == now.Date ? 2 : 1),
+                CornerRadius = new CornerRadius(8),
+                Child = new TextBlock { Text = day.Day.ToString(), Foreground = Brush(day.Month == now.Month ? p.Text : p.Text2), FontSize = 12 },
+            };
+            Grid.SetColumn(cell, n % 7);
+            Grid.SetRow(cell, n / 7);
+            grid.Children.Add(cell);
+            n++;
+        }
+        col.Children.Add(grid);
+        col.Children.Add(LayoutBtn(p, "Open posting calendar", true, OpenPostCalendar));
+        return Scroll(p, col);
     }
 
     UIElement BuildExportPage()

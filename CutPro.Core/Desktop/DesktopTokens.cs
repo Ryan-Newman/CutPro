@@ -13,7 +13,7 @@ public enum DesktopLayoutKind
     ClipFirstDesk = 2,
 }
 
-/// <summary>The five task screens every desktop layout can show.</summary>
+/// <summary>Task screens the desktop layouts can show. Calendar is the Clip First Desk sixth page.</summary>
 public enum DesktopScreen
 {
     Home = 0,
@@ -21,6 +21,7 @@ public enum DesktopScreen
     AutoClip = 2,
     Captions = 3,
     Export = 4,
+    Calendar = 5,
 }
 
 public enum DesktopThemeMode { Dark = 0, Light = 1 }
