@@ -1,0 +1,69 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using CutPro;
+
+namespace CutPro.Desktop;
+
+/// <summary>Headless check that the timeline draws and the program monitor can show a decoded frame.</summary>
+static class EditSelfTest
+{
+    public static int Run()
+    {
+        int fail = 0;
+        void Check(string name, bool ok, string detail = "")
+        {
+            Console.WriteLine((ok ? "  OK  " : "  FAIL ") + name + (detail.Length > 0 ? " · " + detail : ""));
+            if (!ok) fail++;
+        }
+
+        Program.BuildHeadlessApp().SetupWithoutStarting();
+        var shell = new DesktopShell();
+        shell.Load("B", true, startOnEdit: true);
+        var ui = new UiKit(shell, mac: false);
+        var session = EditSession.Sample();
+        var timeline = new TimelineControl(session, ui, slim: false)
+        {
+            Width = 900,
+            Height = 180,
+        };
+        var win = new Window { Width = 920, Height = 220, Content = timeline };
+        win.Show();
+        var bmp = win.CaptureRenderedFrame();
+        Check("timeline renders a frame", bmp != null && bmp.PixelSize.Width > 100, bmp == null ? "no frame" : $"{bmp.PixelSize.Width}x{bmp.PixelSize.Height}");
+        if (bmp != null)
+        {
+            var path = Path.Combine(Path.GetTempPath(), "vedit-timeline-selftest.png");
+            bmp.Save(path, PngBitmapEncoderOptions.Default);
+            Check("timeline frame is not empty", new FileInfo(path).Length > 800, path);
+        }
+        win.Close();
+
+        var ff = FfmpegLocator.Find().Ffmpeg;
+        if (ff == null)
+        {
+            Check("program monitor skipped (no ffmpeg)", true);
+        }
+        else
+        {
+            var mp4 = Path.Combine(Path.GetTempPath(), "vedit-monitor-" + Guid.NewGuid().ToString("N") + ".mp4");
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(ff) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                foreach (var a in new[] { "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0xC9A227:s=320x180:d=0.4:r=30", "-pix_fmt", "yuv420p", mp4 })
+                    psi.ArgumentList.Add(a);
+                using (var p = System.Diagnostics.Process.Start(psi)!) { p.StandardError.ReadToEnd(); p.WaitForExit(); }
+                session.Clips[0].Path = mp4;
+                session.Clips[0].MediaDuration = 0.4;
+                session.Seek(0.1);
+                var frame = FrameGrab.Bgra(mp4, 0.1, 160, 90);
+                Check("program monitor decodes the clip under the playhead", frame is { Length: 160 * 90 * 4 });
+            }
+            finally { try { File.Delete(mp4); } catch { } }
+        }
+
+        Console.WriteLine(fail == 0 ? "EDIT SELFTEST PASSED" : $"EDIT SELFTEST {fail} FAILED");
+        return fail == 0 ? 0 : 1;
+    }
+}

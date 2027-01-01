@@ -14,6 +14,8 @@ public partial class MainWindow : Window
     readonly DesktopSettings settings;
     readonly bool macChrome;
     readonly bool screenshotMode;
+    readonly EditSession edit = EditSession.Sample();
+    readonly PlaybackEngine playback;
     UiKit ui = null!;
 
     public MainWindow() : this(DesktopSettings.Load(), forceMac: null, screenshot: false) { }
@@ -23,6 +25,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         this.settings = settings;
         screenshotMode = screenshot;
+        playback = new PlaybackEngine(edit);
+        playback.Tick += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (playback.Playing) edit.Seek(playback.Time);
+        });
+        Closed += (_, _) => playback.Dispose();
+        if (!screenshot) TryAttachPreviewMedia();
         macChrome = forceMac ?? OperatingSystem.IsMacOS();
         shell.Load(settings.Layout, settings.LayoutChosen || screenshot, startOnEdit: false);
         shell.SetTheme(settings.Theme);
@@ -444,10 +453,10 @@ public partial class MainWindow : Window
         var script = ui.Pane(scriptBody);
         Grid.SetColumn(script, 0);
         var vp = new DockPanel();
-        var tr = ui.Transport();
+        var tr = TransportBar();
         DockPanel.SetDock(tr, Dock.Bottom);
         vp.Children.Add(tr);
-        vp.Children.Add(ui.Viewer(0, true, false));
+        vp.Children.Add(Monitor(0, true, false));
         var viewer = ui.Pane(vp);
         var right = new DockPanel { Margin = new Thickness(16, 0, 0, 0) };
         if (!shell.Compact)
@@ -491,32 +500,70 @@ public partial class MainWindow : Window
         var hd = ui.Hd("Timeline", ui.T("Show full timeline", 12, ui.Text2));
         DockPanel.SetDock(hd, Dock.Top);
         body.Children.Add(hd);
-        var track = new Canvas { Height = 26, Margin = new Thickness(6) };
-        void Clip(double l, double w, string title, bool sel)
-        {
-            var label = ui.T(title, 10, Brushes.White);
-            label.TextWrapping = TextWrapping.NoWrap;
-            var b = new Border
-            {
-                Width = 900 * w,
-                Height = 26,
-                Background = ui.B("#3D5A8A"),
-                CornerRadius = new CornerRadius(3),
-                BorderBrush = sel ? ui.Gold : Brushes.Transparent,
-                BorderThickness = new Thickness(sel ? 2 : 0),
-                Child = label,
-                ClipToBounds = true,
-                Padding = new Thickness(6, 2, 0, 0),
-            };
-            Canvas.SetLeft(b, 900 * l);
-            track.Children.Add(b);
-        }
-        Clip(0, 0.22, "Grace in the Storm", false);
-        Clip(0.223, 0.15, "B-roll sanctuary", true);
-        Clip(0.376, 0.30, "Grace in the Storm", false);
-        Clip(0.679, 0.20, "Closing prayer", false);
-        body.Children.Add(track);
+        body.Children.Add(new TimelineControl(edit, ui, slim: true) { Height = 36, Margin = new Thickness(6) });
         return body;
+    }
+
+    Control Monitor(int scene, bool cap, bool vertical)
+    {
+        var fallback = ui.Viewer(scene, cap, vertical);
+        return new ProgramMonitor(edit, playback, fallback);
+    }
+
+    Control TransportBar()
+    {
+        var row = ui.Transport();
+        if (row is Border { Child: DockPanel dock })
+        {
+            var clock = dock.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text?.StartsWith("00:") == true);
+            if (clock != null) clock.Text = Timecode(edit.Time);
+            var play = dock.Children.OfType<StackPanel>().FirstOrDefault()?.Children.OfType<Border>().FirstOrDefault();
+            if (play != null)
+            {
+                play.PointerPressed += (_, _) =>
+                {
+                    playback.Toggle();
+                    if (!playback.Playing) edit.Seek(edit.Time);
+                };
+            }
+        }
+        return row;
+    }
+
+    static string Timecode(double t)
+    {
+        int frames = Math.Max(0, (int)Math.Round(t * 30));
+        int ff = frames % 30;
+        int s = frames / 30;
+        return $"{s / 3600:00}:{(s / 60) % 60:00}:{s % 60:00}:{ff:00}";
+    }
+
+    void TryAttachPreviewMedia()
+    {
+        try
+        {
+            var ff = FfmpegLocator.Find().Ffmpeg;
+            if (ff == null) return;
+            var dir = Path.Combine(Path.GetTempPath(), "vedit-preview");
+            Directory.CreateDirectory(dir);
+            var mp4 = Path.Combine(dir, "grace.mp4");
+            if (!File.Exists(mp4) || new FileInfo(mp4).Length < 100)
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(ff) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+                foreach (var a in new[] { "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x3D5A8A:s=640x360:d=2:r=30", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2", "-shortest", "-pix_fmt", "yuv420p", mp4 })
+                    psi.ArgumentList.Add(a);
+                using var p = System.Diagnostics.Process.Start(psi);
+                p?.StandardError.ReadToEnd();
+                p?.WaitForExit(20000);
+            }
+            if (!File.Exists(mp4)) return;
+            foreach (var clip in edit.Clips)
+            {
+                clip.Path = mp4;
+                clip.MediaDuration = 2;
+            }
+        }
+        catch { /* preview stays on the placeholder */ }
     }
 
     Control BuildBClip()
@@ -798,11 +845,11 @@ public partial class MainWindow : Window
         var d = new DockPanel();
         var hd = ui.Hd("Source · B-roll sanctuary");
         DockPanel.SetDock(hd, Dock.Top);
-        var tr = ui.Transport();
+        var tr = TransportBar();
         DockPanel.SetDock(tr, Dock.Bottom);
         d.Children.Add(hd);
         d.Children.Add(tr);
-        d.Children.Add(ui.Viewer(1, false, false));
+        d.Children.Add(Monitor(1, false, false));
         return d;
     }
 
@@ -811,11 +858,11 @@ public partial class MainWindow : Window
         var d = new DockPanel();
         var hd = ui.Hd("Program · Grace in the Storm");
         DockPanel.SetDock(hd, Dock.Top);
-        var tr = ui.Transport();
+        var tr = TransportBar();
         DockPanel.SetDock(tr, Dock.Bottom);
         d.Children.Add(hd);
         d.Children.Add(tr);
-        d.Children.Add(ui.Viewer(0, true, false));
+        d.Children.Add(Monitor(0, true, false));
         return d;
     }
 
@@ -841,8 +888,7 @@ public partial class MainWindow : Window
 
     Control FullTimeline(bool magnetic)
     {
-        var d = new DockPanel { Background = ui.B(ui.Mode == DesktopThemeMode.Dark ? "#080808" : ui.P.Surface) };
-        return SlimTimeline();
+        return new TimelineControl(edit, ui, slim: false);
     }
 
     Control BuildAClip()
@@ -1115,6 +1161,31 @@ public partial class MainWindow : Window
     void OnKey(object? sender, KeyEventArgs e)
     {
         bool cmd = macChrome ? e.KeyModifiers.HasFlag(KeyModifiers.Meta) : e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (e.Key == Key.Space)
+        {
+            playback.Toggle();
+            e.Handled = true;
+            return;
+        }
+        if (cmd && e.Key == Key.Z)
+        {
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) edit.Redo();
+            else edit.Undo();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Delete && edit.SelectedId is { } id)
+        {
+            edit.RippleDelete(id);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.S && shell.Screen == DesktopScreen.Edit)
+        {
+            edit.Split(edit.Time);
+            e.Handled = true;
+            return;
+        }
         if (!cmd) return;
         int n = e.Key switch
         {

@@ -11,7 +11,12 @@ static class Program
     public static int Main(string[] args)
     {
         if (args.Any(a => a is "--selftest" or "--core-check"))
-            return CutPro.CoreSelfTest.Run();
+        {
+            int core = CutPro.CoreSelfTest.Run();
+            if (args.Contains("--core-check")) return core;
+            int ui = EditSelfTest.Run();
+            return core == 0 && ui == 0 ? 0 : 1;
+        }
 
         if (args.Length >= 1 && args[0] == "--layoutshot")
         {
