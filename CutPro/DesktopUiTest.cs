@@ -88,7 +88,7 @@ static class DesktopUiTest
                 if (!upload.IsCompleted) { check("YouTube sign-in checks timed out", false); return; }
                 var lines = File.Exists(Path.Combine(dir, "uploadtest.txt")) ? File.ReadAllLines(Path.Combine(dir, "uploadtest.txt")) : [];
                 foreach (var line in lines.Where(l => l.StartsWith("FAIL") || l.Contains("stale state") || l.Contains("access_denied") || l.Contains("second YouTube Connect")))
-                    check(line.StartsWith("PASS") ? line[5..] : line, line.StartsWith("PASS"));
+                    check(line.Length > 5 ? line[5..] : line, line.StartsWith("PASS"));
                 check("YouTube sign-in and upload checks pass", upload.Result == 0 && lines.Any(l => l.Contains("stale state")) && lines.Any(l => l.Contains("access_denied")));
             });
         }

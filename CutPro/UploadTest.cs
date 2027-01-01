@@ -301,18 +301,23 @@ public static class UploadTest
 
         try
         {
-            string? denied = null;
             var opened = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var page = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             Accounts.OpenBrowser = url =>
             {
                 opened.TrySetResult(url);
                 var q = HttpUtility.ParseQueryString(new Uri(url).Query);
-                _ = Task.Run(async () => { denied = await browser.GetStringAsync($"{q["redirect_uri"]}?error=access_denied&state={Uri.EscapeDataString(q["state"]!)}"); });
+                _ = Task.Run(async () =>
+                {
+                    try { page.TrySetResult(await browser.GetStringAsync($"{q["redirect_uri"]}?error=access_denied&state={Uri.EscapeDataString(q["state"]!)}")); }
+                    catch (Exception ex) { page.TrySetException(ex); }
+                });
             };
             string? err = null;
             try { await Accounts.ConnectAsync(yt, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15)); }
             catch (Exception ex) { err = ex.Message; }
-            Check(err?.Contains("Test users") == true && err.Contains("Audience") && denied?.Contains("Test users") == true,
+            string denied = await page.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Check(err?.Contains("Test users") == true && err.Contains("Audience") && denied.Contains("Test users"),
                   $"YouTube access_denied asks to add the account under Test users ({err})");
         }
         catch (Exception ex) { Check(false, "YouTube access_denied: " + ex.Message); }
