@@ -32,13 +32,15 @@ public sealed partial class PreviewHost : Grid
         caption.FontAttributes = FontAttributes.Bold;
         caption.FontSize = 16;
         caption.TextColor = ThemeService.C("#FFFFFF");
-        caption.Shadow = new Shadow { Brush = Colors.Black, Offset = new Point(0, 1), Radius = 4, Opacity = 0.8f };
+        // MAUI Label shadows crash Android when the preview is resized:
+        // IllegalArgumentException: Bitmap not large enough to support new configuration.
         Children.Add(title);
         Children.Add(caption);
         SizeChanged += (_, _) =>
         {
             PlaceOverlays();
             EmbedNative();
+
         };
         Loaded += (_, _) => StartTick();
         Unloaded += (_, _) => tick?.Stop();

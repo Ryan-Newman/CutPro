@@ -71,15 +71,16 @@ public sealed partial class PreviewHost
     void Embed()
     {
         if (view == null) return;
-        // Rebuild re-parents PreviewHost. Adding PlayerView while it still belongs
-        // to the previous handler throws IllegalStateException and kills the process.
-        if (view.Parent is ViewGroup oldParent)
-            oldParent.RemoveView(view);
         var group = HostGroup();
         if (group == null) return;
-        bool attached = view.Parent != group;
-        if (attached)
+        // Rebuild re-parents PreviewHost. Adding PlayerView while it still belongs
+        // to the previous handler throws IllegalStateException and kills the process.
+        // Leave it attached when it is already in the current host, or the TextureView
+        // surface is destroyed and the decoder never delivers a first frame.
+        if (view.Parent != group)
         {
+            if (view.Parent is ViewGroup oldParent)
+                oldParent.RemoveView(view);
             // Only clear the preview surface. The PreviewHost grid also owns the title and caption views.
             if (surface.Handler?.PlatformView == group)
                 group.RemoveAllViews();
@@ -112,23 +113,18 @@ public sealed partial class PreviewHost
             h = (int)Math.Max(2, Math.Round(Math.Max(Height, surface.Height) * density));
         }
         if (w < 2 || h < 2) return;
-        view.LayoutParameters = new ViewGroup.LayoutParams(w, h);
-        view.Layout(0, 0, w, h);
+        if (view.LayoutParameters == null || view.LayoutParameters.Width != w || view.LayoutParameters.Height != h)
+            view.LayoutParameters = new ViewGroup.LayoutParams(w, h);
         if (view.Parent != group)
         {
             if (view.Parent is ViewGroup oldParent) oldParent.RemoveView(view);
             group.AddView(view, new ViewGroup.LayoutParams(w, h));
         }
-        // Re-parenting recreates the TextureView surface. A paused player stays black until it draws again.
-        if (exo != null && !wantPlay && !sawFrame)
-        {
-            exo.SeekTo((long)(pendingSeek * 1000));
-            exo.PlayWhenReady = true;
-        }
+        var surfaceView = view.VideoSurfaceView;
         try
         {
             File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "preview-debug.txt"),
-                $"host={Width:0}x{Height:0} surface={surface.Width:0}x{surface.Height:0} group={group.Width}x{group.Height} player={view.Width}x{view.Height} parent={view.Parent?.GetType().Name} frame={sawFrame}");
+                $"host={Width:0}x{Height:0} surface={surface.Width:0}x{surface.Height:0} group={group.Width}x{group.Height} player={view.Width}x{view.Height} video={surfaceView?.GetType().Name} {surfaceView?.Width}x{surfaceView?.Height} parent={view.Parent?.GetType().Name} frame={sawFrame} play={exo?.PlayWhenReady}");
         }
         catch { }
     }
