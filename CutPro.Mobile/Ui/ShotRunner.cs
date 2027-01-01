@@ -103,19 +103,15 @@ public static class ShotRunner
             {
                 File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
             }
-            await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1400 : 900);
+            await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
             try
             {
-                // Android can hand back the previous screen on the first capture after navigation.
-                _ = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
-                await Task.Delay(350);
-                var shot = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
-                if (shot != null)
+                // Android can hand back an earlier screen until the new layout has painted twice.
+                byte[]? stable = await CaptureStableAsync();
+                if (stable != null)
                 {
-                    await using var src = await shot.OpenReadAsync();
                     string path = Path.Combine(OutDir, $"{prefix}_{name}.png");
-                    await using var dst = File.Create(path);
-                    await src.CopyToAsync(dst);
+                    await File.WriteAllBytesAsync(path, stable);
                 }
             }
             catch (Exception ex)
@@ -124,6 +120,25 @@ public static class ShotRunner
             }
         }
         File.WriteAllText(Path.Combine(OutDir, $"{prefix}_DONE"), "ok");
+    }
+
+    static async Task<byte[]?> CaptureStableAsync()
+    {
+        byte[]? previous = null;
+        for (int i = 0; i < 8; i++)
+        {
+            var shot = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
+            if (shot == null) continue;
+            await using var src = await shot.OpenReadAsync();
+            using var ms = new MemoryStream();
+            await src.CopyToAsync(ms);
+            byte[] current = ms.ToArray();
+            if (previous != null && previous.AsSpan().SequenceEqual(current))
+                return current;
+            previous = current;
+            await Task.Delay(400);
+        }
+        return previous;
     }
 }
 

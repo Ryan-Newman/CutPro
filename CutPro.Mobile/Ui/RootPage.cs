@@ -292,6 +292,8 @@ public sealed partial class RootPage : ContentPage
     View EditorC()
     {
         var pal = ThemeService.Pal;
+        preview.ShowTitle = true;
+        preview.FillFrame = false;
         preview.HeightRequest = 220;
         preview.HorizontalOptions = LayoutOptions.Fill;
         preview.VerticalOptions = LayoutOptions.Fill;
@@ -308,6 +310,8 @@ public sealed partial class RootPage : ContentPage
     View EditorB()
     {
         var pal = ThemeService.Pal;
+        preview.ShowTitle = true;
+        preview.FillFrame = false;
         preview.HeightRequest = 180;
         preview.Bind(Vm.Project, Vm.Time, Vm.Playing);
         var stack = Col(pal);
@@ -336,6 +340,8 @@ public sealed partial class RootPage : ContentPage
     View BuildTimelineEditor()
     {
         var pal = ThemeService.Pal;
+        preview.ShowTitle = true;
+        preview.FillFrame = false;
         preview.HeightRequest = 200;
         preview.Bind(Vm.Project, Vm.Time, Vm.Playing);
         timeline.Bind(Vm);
@@ -508,15 +514,43 @@ public sealed partial class RootPage : ContentPage
     {
         var pal = ThemeService.Pal;
         var s = Vm.CurrentShort() ?? Vm.Project.Shorts.First();
-        var g = new Grid { BackgroundColor = ThemeService.C("#000000") };
-        g.Add(Thumb(Vm.FeedIndex, -1, -1));
-        preview.Bind(Vm.Project, Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35), true);
-        g.Add(preview);
-        var top = TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl($"{Vm.FeedIndex + 1} of {Vm.Project.Shorts.Count}", 13, 700, "#FFFFFF"), IconBtn("grid", () => { Vm.ShowGrid = true; Rebuild(); }));
+        var g = new Grid { BackgroundColor = ThemeService.C("#3B2A1A") };
+        // The results mockup is a full-bleed clip frame. The editor player stays off this screen:
+        // stretched to the feed it paints a black surface on Android and hides the frame.
+        ImageSource frameSource = SampleMedia.Poster(Vm.FeedIndex);
+        if (!string.IsNullOrEmpty(s.ThumbnailPath) && File.Exists(s.ThumbnailPath))
+            frameSource = ImageSource.FromFile(s.ThumbnailPath);
+        g.Add(new Image
+        {
+            Source = frameSource,
+            Aspect = Aspect.AspectFill,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Fill,
+            BackgroundColor = ThemeService.C("#3B2A1A"),
+        });
+        double feedTime = Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35);
+        var caption = new Label
+        {
+            Text = PreviewHost.CaptionLine(Vm.Project, feedTime),
+            TextColor = Colors.White,
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Start,
+        };
+        g.Add(caption);
+        g.SizeChanged += (_, _) =>
+        {
+            if (g.Height > 1)
+                caption.Margin = new Thickness(16, g.Height * 0.42, 16, 0);
+        };
+        var top = TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home), "#FFFFFF"), Lbl($"{Vm.FeedIndex + 1} of {Vm.Project.Shorts.Count}", 13, 700, "#FFFFFF"), IconBtn("grid", () => { Vm.ShowGrid = true; Rebuild(); }, "#FFFFFF"));
+        top.VerticalOptions = LayoutOptions.Start;
         g.Add(top);
         var actions = new VerticalStackLayout
         {
-            VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(8, 10, 10, 10), Spacing = 18,
+            VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(8, 72, 10, 10), Spacing = 18,
             Children =
             {
                 FeedAct("heart", "Like", s.Liked, () => { Vm.LikeCurrent(); Haptics.Play(HapticKind.Like); }),
@@ -534,7 +568,7 @@ public sealed partial class RootPage : ContentPage
             {
                 new HorizontalStackLayout { Spacing = 8, Children = { Ring(s.Score / 100.0, 44, s.Score.ToString(), onVideo: true), Lbl(s.Title, 17, 800, "#FFFFFF") } },
                 Lbl($"{Fmt(s.Duration)} · from {Timecode(s.Start)}", 11, 500, "#FFFFFF"),
-                Chips(new[] { $"Hook {s.Hook}", $"Flow {s.Flow}", $"Value {s.Value}" }, -1),
+                Chips(new[] { $"Hook {s.Hook}", $"Flow {s.Flow}", $"Value {s.Value}" }, -1, onVideo: true),
                 Lbl(s.Reason, 13, 400, "#FFFFFF"),
             }
         };
@@ -1059,9 +1093,9 @@ public sealed partial class RootPage : ContentPage
         return b;
     }
 
-    View IconBtn(string name, Action click)
+    View IconBtn(string name, Action click, string? hex = null)
     {
-        var v = Icon(name, ThemeService.Pal.Text, 18);
+        var v = Icon(name, hex ?? ThemeService.Pal.Text, 18);
         var tap = new TapGestureRecognizer(); tap.Tapped += (_, _) => click();
         v.GestureRecognizers.Add(tap);
         SemanticProperties.SetDescription(v, name);
@@ -1085,7 +1119,7 @@ public sealed partial class RootPage : ContentPage
         g.Add(a, 0); g.Add(b, 1); return g;
     }
 
-    View Chips(string[] items, int on, Action<int>? pick = null)
+    View Chips(string[] items, int on, Action<int>? pick = null, bool onVideo = false)
     {
         var pal = ThemeService.Pal;
         var row = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
@@ -1097,11 +1131,11 @@ public sealed partial class RootPage : ContentPage
             {
                 Padding = new Thickness(9, 4),
                 Margin = 3,
-                BackgroundColor = ThemeService.C(sel ? pal.Gold : pal.Raised),
-                Stroke = ThemeService.C(sel ? pal.Gold : pal.Border),
-                StrokeThickness = 1,
+                BackgroundColor = onVideo ? Color.FromRgba(255, 255, 255, 41) : ThemeService.C(sel ? pal.Gold : pal.Raised),
+                Stroke = onVideo ? Colors.Transparent : ThemeService.C(sel ? pal.Gold : pal.Border),
+                StrokeThickness = onVideo ? 0 : 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 999 },
-                Content = Lbl(items[i], 13, 600, sel ? pal.OnGold : pal.Text),
+                Content = Lbl(items[i], 13, 600, onVideo ? "#FFFFFF" : sel ? pal.OnGold : pal.Text),
             };
             if (pick != null)
             {
@@ -1416,16 +1450,22 @@ public sealed partial class RootPage : ContentPage
 
     View FeedAct(string icon, string label, bool on, Action click)
     {
+        // BoxView picks up the implicit style BackgroundColor, which paints a square behind the circle.
         var circle = new Border
         {
             WidthRequest = 40,
             HeightRequest = 40,
             BackgroundColor = Color.FromRgba(0, 0, 0, 0.45),
             StrokeThickness = 0,
+            Stroke = Colors.Transparent,
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 },
             HorizontalOptions = LayoutOptions.Center,
-            Content = Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18),
+            Padding = 0,
         };
+        var glyph = Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18);
+        glyph.HorizontalOptions = LayoutOptions.Center;
+        glyph.VerticalOptions = LayoutOptions.Center;
+        circle.Content = glyph;
         var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 4, WidthRequest = 52 };
         col.Add(circle);
         col.Add(Lbl(label, 11, 600, "#FFFFFF"));

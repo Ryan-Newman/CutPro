@@ -12,6 +12,8 @@ public sealed partial class PreviewHost : Grid
     readonly Label title = new() { HorizontalTextAlignment = TextAlignment.Center, FontFamily = DesignTokens.WordmarkFont };
     string? loaded;
     IDispatcherTimer? tick;
+    public bool ShowTitle { get; set; } = true;
+    public bool FillFrame { get; set; }
 
     public PreviewHost()
     {
@@ -99,9 +101,11 @@ public sealed partial class PreviewHost : Grid
         }
 
         var t = project.Titles.FirstOrDefault(x => time >= x.Start && time < x.Start + x.Duration);
-        title.Text = t?.Text ?? "";
+        title.IsVisible = ShowTitle;
+        title.Text = ShowTitle ? t?.Text ?? "" : "";
         caption.Text = CaptionText(project, time);
         PlaceOverlays();
+        ApplyFillNative();
     }
 
     static string CaptionText(MobileProject project, double time)
@@ -119,6 +123,8 @@ public sealed partial class PreviewHost : Grid
         }
         return preset.Id == "outline-viral" ? cue.Text.ToUpperInvariant() : cue.Text;
     }
+
+    public static string CaptionLine(MobileProject project, double time) => CaptionText(project, time);
 
     public void TogglePlay()
     {
@@ -144,6 +150,7 @@ public sealed partial class PreviewHost : Grid
     public partial double CurrentNative();
     public partial void EmbedNative();
     public partial void ShowPausedFrameNative(string path, double seconds);
+    public partial void ApplyFillNative();
 
 #if !IOS && !ANDROID
     public partial void AttachNative(string path, double seconds, bool playing) { }
@@ -153,5 +160,6 @@ public sealed partial class PreviewHost : Grid
     public partial double CurrentNative() => -1;
     public partial void EmbedNative() { }
     public partial void ShowPausedFrameNative(string path, double seconds) { }
+    public partial void ApplyFillNative() { }
 #endif
 }

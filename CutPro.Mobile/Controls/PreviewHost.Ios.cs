@@ -17,6 +17,7 @@ public sealed partial class PreviewHost
         player?.Pause();
         player = new AVPlayer(NSUrl.FromFilename(path));
         controller = new AVPlayerViewController { Player = player, ShowsPlaybackControls = false };
+        ApplyFillNative();
         surface.HandlerChanged += OnHandler;
         surface.Content = new ContentView(); // placeholder; native view attached below
         if (surface.Handler?.PlatformView is UIView host)
@@ -48,6 +49,12 @@ public sealed partial class PreviewHost
     }
 
     public partial void ShowPausedFrameNative(string path, double seconds) { }
+
+    public partial void ApplyFillNative()
+    {
+        if (controller == null) return;
+        controller.VideoGravity = FillFrame ? AVLayerVideoGravity.ResizeAspectFill : AVLayerVideoGravity.ResizeAspect;
+    }
 
     public partial void PlayNative() => player?.Play();
     public partial void PauseNative() => player?.Pause();
