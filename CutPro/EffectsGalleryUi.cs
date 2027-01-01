@@ -480,21 +480,8 @@ public partial class MainWindow
     {
         var g = new Grid { Width = w, Height = h, ClipToBounds = true };
         g.Children.Add(new Image { Source = ClipStill(w, h), Stretch = Stretch.UniformToFill });
-        g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(40, 0, 0, 0), Color.FromArgb(210, 0, 0, 0), 90) });
-        var verse = new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 28, 22, 0) };
-        verse.Children.Add(new TextBlock
-        {
-            Text = pack.HeroArt == "series" ? "Grace in the Storm" : "Peace, be still.",
-            FontFamily = new FontFamily(EffectsTokens.DisplayFont), FontSize = 28, FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.White, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
-        });
-        verse.Children.Add(new TextBlock
-        {
-            Text = pack.HeroArt == "series" ? "A SERIES IN MARK" : "MARK 4:39 · KJV",
-            FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Gb(EffectsTokens.VGold),
-            TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 8, 0, 0),
-        });
-        g.Children.Add(verse);
+        g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(30, 0, 0, 0), Color.FromArgb(220, 0, 0, 0), 90) });
+        _ = pack;
         return g;
     }
 
