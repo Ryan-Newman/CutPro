@@ -11,19 +11,29 @@ public static class LibPreview
     const double TileW = 220, TileH = 124;
     /// <summary>Current draw size (tile vs Program). UI-thread only.</summary>
     static double W = TileW, H = TileH;
+    static bool playBadge = true;
     static ImageSource? shotA, shotB;
     static string? contextKey;
     static WriteableBitmap? scrubWa, scrubWb;
 
     /// <summary>Bind preview footage to the editor selection / playhead clip (and the next clip on the same track).
     /// Prefers scrub-cache frames so the Program sample looks like real footage.</summary>
-    public static void Bind(Editor ed)
+    public static void Bind(Editor ed) => Bind(ed, footageOnly: false);
+
+    /// <summary>Card Gallery previews stay on the picture clip, even when a title or overlay is selected.</summary>
+    public static void BindFootage(Editor ed) => Bind(ed, footageOnly: true);
+
+    static void Bind(Editor ed, bool footageOnly)
     {
-        var c = ed.Selected ?? ed.Clips
-            .Where(x => x.Kind is ClipKind.Video or ClipKind.Image && x.Start <= ed.Time && ed.Time < x.End)
+        bool Picture(Clip x) => x.Kind is ClipKind.Video or ClipKind.Image;
+        var c = !footageOnly && ed.Selected is { } sel && (!footageOnly) ? sel : null;
+        if (footageOnly && c != null && !Picture(c)) c = null;
+        c ??= ed.Selected is { } selected && Picture(selected) ? selected : null;
+        c ??= ed.Clips
+            .Where(x => Picture(x) && x.Start <= ed.Time && ed.Time < x.End)
             .OrderByDescending(x => x.Track).FirstOrDefault()
-            ?? ed.Clips.FirstOrDefault(x => x.Kind is ClipKind.Video or ClipKind.Image);
-        string key = c == null ? "" : c.Id + "|" + ed.Time.ToString("0.###") + "|" + (ed.MediaOf(c)?.Path ?? "");
+            ?? ed.Clips.FirstOrDefault(Picture);
+        string key = (footageOnly ? "f|" : "") + (c == null ? "" : c.Id + "|" + ed.Time.ToString("0.###") + "|" + (ed.MediaOf(c)?.Path ?? ""));
         if (key == contextKey && shotA != null) return;
         contextKey = key;
         shotA = shotB = null;
@@ -84,11 +94,14 @@ public static class LibPreview
     public static ImageSource Frame(LibItem item, double q) => Frame(item, q, TileW, TileH);
 
     /// <summary>Draw a preview frame at an explicit size (tile or Program monitor).</summary>
-    public static ImageSource Frame(LibItem item, double q, double w, double h)
+    public static ImageSource Frame(LibItem item, double q, double w, double h) => Frame(item, q, w, h, badge: true);
+
+    public static ImageSource Frame(LibItem item, double q, double w, double h, bool badge)
     {
         q = Math.Clamp(q, 0, 1);
         double ow = W, oh = H;
-        W = Math.Max(8, w); H = Math.Max(8, h);
+        bool ob = playBadge;
+        W = Math.Max(8, w); H = Math.Max(8, h); playBadge = badge;
         try
         {
             return item.Kind switch
@@ -100,10 +113,10 @@ public static class LibPreview
                 _ => TransitionFrame(Transitions.VideoDefs[0], q),
             };
         }
-        finally { W = ow; H = oh; }
+        finally { W = ow; H = oh; playBadge = ob; }
     }
 
-    public static void Animate(System.Windows.Controls.Image target, LibItem item, Func<bool> alive, double w = TileW, double h = TileH)
+    public static void Animate(System.Windows.Controls.Image target, LibItem item, Func<bool> alive, double w = TileW, double h = TileH, bool badge = true)
     {
         double t0 = Environment.TickCount64 / 1000.0;
         EventHandler? tick = null;
@@ -112,12 +125,12 @@ public static class LibPreview
             if (!alive())
             {
                 CompositionTarget.Rendering -= tick;
-                target.Source = Frame(item, 0.45, w, h);
+                target.Source = Frame(item, 0.45, w, h, badge);
                 return;
             }
             double u = (Environment.TickCount64 / 1000.0 - t0) % 1.35 / 1.35;
             double q = u < 0.5 ? 2 * u * u : 1 - Math.Pow(-2 * u + 2, 2) / 2;
-            target.Source = Frame(item, q, w, h);
+            target.Source = Frame(item, q, w, h, badge);
         };
         CompositionTarget.Rendering += tick;
     }
@@ -274,7 +287,7 @@ public static class LibPreview
                 }
             }
             // Play badge only on small tiles — Program sample stays clean
-            if (W <= TileW * 1.5)
+            if (playBadge && W <= TileW * 1.5)
             {
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)), null, new Point(W - 22, H - 22), 12, 12);
                 var play = new StreamGeometry();

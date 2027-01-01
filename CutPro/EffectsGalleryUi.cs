@@ -137,7 +137,7 @@ public partial class MainWindow
     {
         if (effectsGallery == null) return;
         var p = GalPal();
-        LibPreview.Bind(ed);
+        LibPreview.BindFootage(ed);
         bool spread = galleryCat == EffectsCat.Packs || galleryInspector || galleryStates;
         effectsGallery.Background = galleryInspector ? Brushes.Transparent : Gb(p.Bg);
         PlaceGallery();
@@ -394,7 +394,7 @@ public partial class MainWindow
     UIElement CardArt(EffectsItem it, double w, double h)
     {
         if (it.Cat == EffectsCat.Sfx) return WaveArt(w, h);
-        LibPreview.Bind(ed);
+        LibPreview.BindFootage(ed);
         var img = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill, Tag = "fx-preview" };
         img.Source = PreviewSource(it, w, h, 0.45);
         return img;
@@ -405,7 +405,7 @@ public partial class MainWindow
         if (it.Engine == EffectsEngine.Overlay) return OverlayPreview(it, w, h);
         if (it.Engine == EffectsEngine.ColorLook) return ColorLookPreview(it, w, h);
         var lib = LibOf(it);
-        if (lib != null) return LibPreview.Frame(lib, q, w, h);
+        if (lib != null) return LibPreview.Frame(lib, q, w, h, badge: false);
         return ClipStill(w, h);
     }
 
@@ -423,7 +423,7 @@ public partial class MainWindow
     ImageSource ClipStill(double w, double h)
     {
         var dissolve = Library.All.First(x => x.Kind == LibKind.Transition && x.TransKind != null);
-        return LibPreview.Frame(dissolve, 0, w, h);
+        return LibPreview.Frame(dissolve, 0, w, h, badge: false);
     }
 
     ImageSource ColorLookPreview(EffectsItem it, double w, double h)
@@ -480,8 +480,8 @@ public partial class MainWindow
     {
         var g = new Grid { Width = w, Height = h, ClipToBounds = true };
         g.Children.Add(new Image { Source = ClipStill(w, h), Stretch = Stretch.UniformToFill });
-        g.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(140, 13, 11, 8)) });
-        var verse = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24, 0, 24, 48) };
+        g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(40, 0, 0, 0), Color.FromArgb(210, 0, 0, 0), 90) });
+        var verse = new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(22, 28, 22, 0) };
         verse.Children.Add(new TextBlock
         {
             Text = pack.HeroArt == "series" ? "Grace in the Storm" : "Peace, be still.",
@@ -517,7 +517,7 @@ public partial class MainWindow
         {
             PreviewGalleryItem(it, 0.4);
             if (!ReduceMotion() && FindPreview(card) is Image preview && LibOf(it) is { } lib)
-                LibPreview.Animate(preview, lib, () => card.IsMouseOver, Math.Max(8, preview.Width), Math.Max(8, preview.Height));
+                LibPreview.Animate(preview, lib, () => card.IsMouseOver, Math.Max(8, preview.Width), Math.Max(8, preview.Height), badge: false);
         }
     }
 
