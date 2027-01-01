@@ -68,6 +68,12 @@ public sealed partial class PreviewHost
 
     public partial void EmbedNative() => Embed();
 
+    public partial void ApplyFillNative()
+    {
+        if (view == null) return;
+        view.ResizeMode = FillFrame ? 4 : 0; // 4 = zoom/fill, 0 = fit
+    }
+
     void Embed()
     {
         if (view == null) return;

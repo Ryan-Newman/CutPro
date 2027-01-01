@@ -292,6 +292,8 @@ public sealed partial class RootPage : ContentPage
     View EditorC()
     {
         var pal = ThemeService.Pal;
+        preview.ShowTitle = true;
+        preview.FillFrame = false;
         preview.HeightRequest = 220;
         preview.HorizontalOptions = LayoutOptions.Fill;
         preview.VerticalOptions = LayoutOptions.Fill;
@@ -308,6 +310,8 @@ public sealed partial class RootPage : ContentPage
     View EditorB()
     {
         var pal = ThemeService.Pal;
+        preview.ShowTitle = true;
+        preview.FillFrame = false;
         preview.HeightRequest = 180;
         preview.Bind(Vm.Project, Vm.Time, Vm.Playing);
         var stack = Col(pal);
@@ -336,6 +340,8 @@ public sealed partial class RootPage : ContentPage
     View BuildTimelineEditor()
     {
         var pal = ThemeService.Pal;
+        preview.ShowTitle = true;
+        preview.FillFrame = false;
         preview.HeightRequest = 200;
         preview.Bind(Vm.Project, Vm.Time, Vm.Playing);
         timeline.Bind(Vm);
@@ -509,14 +515,25 @@ public sealed partial class RootPage : ContentPage
         var pal = ThemeService.Pal;
         var s = Vm.CurrentShort() ?? Vm.Project.Shorts.First();
         var g = new Grid { BackgroundColor = ThemeService.C("#000000") };
-        g.Add(Thumb(Vm.FeedIndex, -1, -1));
+        var frame = Thumb(Vm.FeedIndex, -1, -1);
+        frame.HorizontalOptions = LayoutOptions.Fill;
+        frame.VerticalOptions = LayoutOptions.Fill;
+        g.Add(frame);
+        // The editor leaves a fixed preview height on this reused view. The feed is full-bleed.
+        preview.HeightRequest = -1;
+        preview.MinimumHeightRequest = -1;
+        preview.HorizontalOptions = LayoutOptions.Fill;
+        preview.VerticalOptions = LayoutOptions.Fill;
+        preview.ShowTitle = false;
+        preview.FillFrame = true;
         preview.Bind(Vm.Project, Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35), true);
         g.Add(preview);
         var top = TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl($"{Vm.FeedIndex + 1} of {Vm.Project.Shorts.Count}", 13, 700, "#FFFFFF"), IconBtn("grid", () => { Vm.ShowGrid = true; Rebuild(); }));
+        top.VerticalOptions = LayoutOptions.Start;
         g.Add(top);
         var actions = new VerticalStackLayout
         {
-            VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(8, 10, 10, 10), Spacing = 18,
+            VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(8, 72, 10, 10), Spacing = 18,
             Children =
             {
                 FeedAct("heart", "Like", s.Liked, () => { Vm.LikeCurrent(); Haptics.Play(HapticKind.Like); }),
@@ -1416,16 +1433,25 @@ public sealed partial class RootPage : ContentPage
 
     View FeedAct(string icon, string label, bool on, Action click)
     {
-        var circle = new Border
+        var circle = new Grid
         {
             WidthRequest = 40,
             HeightRequest = 40,
-            BackgroundColor = Color.FromRgba(0, 0, 0, 0.45),
-            StrokeThickness = 0,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 },
             HorizontalOptions = LayoutOptions.Center,
-            Content = Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18),
         };
+        circle.Add(new BoxView
+        {
+            WidthRequest = 40,
+            HeightRequest = 40,
+            CornerRadius = 20,
+            Color = Color.FromRgba(0, 0, 0, 0.45),
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center,
+        });
+        var glyph = Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18);
+        glyph.HorizontalOptions = LayoutOptions.Center;
+        glyph.VerticalOptions = LayoutOptions.Center;
+        circle.Add(glyph);
         var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 4, WidthRequest = 52 };
         col.Add(circle);
         col.Add(Lbl(label, 11, 600, "#FFFFFF"));
