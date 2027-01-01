@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Capture V-Edit redesign screenshots on iOS simulators.
+# Prefers iPhone SE and a Pro Max. iOS 26 cannot boot the original iPhone SE,
+# so the compact fallback is iPhone 16e / 17e / iPhone 17.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT="${1:-$ROOT/artifacts/ios-shots}"
+APP="$(find "$ROOT/CutPro.Mobile/bin" -type d -name 'CutPro.Mobile.app' | head -1)"
+if [[ -z "$APP" ]]; then echo "CutPro.Mobile.app not found"; exit 1; fi
+mkdir -p "$OUT"
+
+is_udid() { [[ "$1" =~ ^[A-F0-9-]{36}$ ]]; }
+
+pick_device() {
+  local want="$1"
+  local line udid
+  line="$(xcrun simctl list devices available | grep -F "$want" | grep -v 'Pro' | tail -1 || true)"
+  udid="$(printf '%s\n' "$line" | sed -nE 's/.*\(([A-F0-9-]{36})\).*/\1/p')"
+  if is_udid "$udid"; then printf '%s\n' "$udid"; fi
+}
+
+pick_promax() {
+  local line udid
+  line="$(xcrun simctl list devices available | grep -F 'Pro Max' | tail -1 || true)"
+  udid="$(printf '%s\n' "$line" | sed -nE 's/.*\(([A-F0-9-]{36})\).*/\1/p')"
+  if is_udid "$udid"; then printf '%s\n' "$udid"; fi
+}
+
+device_name() {
+  local udid="$1"
+  xcrun simctl list devices available | grep -F "$udid" | sed -E 's/^[[:space:]]*//; s/ \(.*//'
+}
+
+latest_runtime() {
+  xcrun simctl list runtimes available | awk '/iOS/{print $NF}' | tail -1
+}
+
+try_create_se() {
+  local runtime type created
+  runtime="$(latest_runtime)"
+  # Prefer SE 3rd generation; the 1st-generation type is incompatible with iOS 26.
+  for type in \
+    com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation \
+    com.apple.CoreSimulator.SimDeviceType.iPhone-SE--3rd-generation- \
+    com.apple.CoreSimulator.SimDeviceType.iPhone-SE-2nd-generation
+  do
+    if xcrun simctl list devicetypes | grep -Fq "$type"; then
+      echo "Trying to create $type on $runtime" >&2
+      created="$(xcrun simctl create "iPhone SE" "$type" "$runtime" 2>/tmp/se-create.err || true)"
+      if is_udid "$created"; then printf '%s\n' "$created"; return; fi
+      cat /tmp/se-create.err >&2 || true
+    fi
+  done
+}
+
+SE="$(pick_device 'iPhone SE')"
+COMPACT_LABEL="se"
+if ! is_udid "$SE"; then
+  SE="$(try_create_se || true)"
+fi
+if ! is_udid "$SE"; then
+  SE="$(pick_device 'iPhone 16e')"
+  if ! is_udid "$SE"; then SE="$(pick_device 'iPhone 17e')"; fi
+  if ! is_udid "$SE"; then SE="$(pick_device 'iPhone 17')"; fi
+  COMPACT_LABEL="compact"
+  echo "No bootable iPhone SE on this runner; using compact device $(device_name "$SE")"
+fi
+PRO="$(pick_promax)"
+if ! is_udid "$SE"; then echo "No compact iPhone simulator"; xcrun simctl list devices available; exit 1; fi
+if ! is_udid "$PRO"; then echo "No Pro Max simulator"; xcrun simctl list devices available; exit 1; fi
+
+{
+  echo "compact_label=$COMPACT_LABEL"
+  echo "compact_udid=$SE"
+  echo "compact_name=$(device_name "$SE")"
+  echo "promax_udid=$PRO"
+  echo "promax_name=$(device_name "$PRO")"
+} | tee "$OUT/devices.txt"
+
+run_one() {
+  local udid="$1" size="$2" layout="$3" mode="$4"
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b
+  xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
+  xcrun simctl install "$udid" "$APP"
+  SIMCTL_CHILD_VEDIT_SHOTS=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE="$mode" \
+    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_SHOTS 1 -VEDIT_LAYOUT "$layout" -VEDIT_MODE "$mode" || true
+  local dest=""
+  dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
+  local shots=""
+  for i in $(seq 1 45); do
+    if [[ -f "$dest/Library/shots/${layout}_${mode}_DONE" || -f "$dest/Documents/shots/${layout}_${mode}_DONE" || -f "$dest/Library/Application Support/shots/${layout}_${mode}_DONE" ]]; then
+      break
+    fi
+    sleep 2
+  done
+  for cand in "$dest/Library/shots" "$dest/Documents/shots" "$dest/Library/Application Support/shots"; do
+    if [[ -d "$cand" ]]; then shots="$cand"; break; fi
+  done
+  mkdir -p "$OUT/$size/$layout/$mode"
+  if [[ -n "$shots" ]]; then
+    cp -R "$shots/." "$OUT/$size/$layout/$mode/" || true
+  fi
+  xcrun simctl io "$udid" screenshot "$OUT/$size/$layout/$mode/_framebuffer.png" || true
+  xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
+}
+
+for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
+  size="${size_udid%%:*}"
+  udid="${size_udid##*:}"
+  for layout in C A B; do
+    for mode in dark light; do
+      echo "shots $size $layout $mode on $(device_name "$udid")"
+      run_one "$udid" "$size" "$layout" "$mode"
+    done
+  done
+  xcrun simctl shutdown "$udid" 2>/dev/null || true
+done
+
+count="$(find "$OUT" -name '*.png' | wc -l | tr -d ' ')"
+echo "Wrote $count screenshots under $OUT"
+if [[ "$count" -lt 8 ]]; then
+  echo "Too few screenshots captured"
+  find "$OUT" -type f | head -50
+  exit 1
+fi

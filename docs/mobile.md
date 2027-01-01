@@ -2,7 +2,7 @@
 
 First mobile MVP of V-Edit. The shipping desktop editor stays Windows WPF (`CutPro`). Mobile is a **.NET MAUI** app (`CutPro.Mobile`) that shares portable edit logic in `CutPro.Core`.
 
-Default look: **Black & Gold**, same brand palette as the desktop theme.
+Default look: **Clip First** (Direction C) in **Black & Gold** dark. Studio Rail (A) and Guided Steps (B) are free alternative layouts in Settings. Light mode is available for every layout.
 
 The app is free and local-first: media is copied into app storage, edits stay on the device, and Whisper captions (when used) run on-device after an optional model download.
 
@@ -63,7 +63,7 @@ If ffmpeg is on PATH (developer machine), `PlatformExport` will use it so titles
 
 ## What is stubbed or partial
 
-- Live video playback (preview is the current thumbnail, not a scrubbable player)
+- Title/caption burn-in on the platform exporters (preview draws karaoke overlays live)
 - Burning titles/captions on the **platform** exporters (the Core ffmpeg plan does this; Media3 currently concat/trim; iOS composition applies 9:16/16:9 crop and can mix music)
 - Multi-track, effects, Lumetri, masks, publishing uploads
 - Store signing identities (placeholders only)
@@ -215,7 +215,7 @@ iOS: `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`.
 
 1. Finish iOS on a Mac: simulator run, `AVAssetReader` PCM, Core Animation titles/captions, 9:16 crop in the composition.
 2. Media3 effects on Android: `Presentation` crop for 9:16, overlay titles/captions, mix a second audio sequence for music.
-3. Real preview player (`MediaElement` or platform `VideoView` / `AVPlayer`).
+3. Keep the live preview players (iOS AVPlayer, Android Media3 ExoPlayer) in sync with multi-clip timelines.
 4. Bump ONNX Runtime for 16 KB pages; add NNAPI/CoreML if captions feel slow.
 5. Play internal testing + TestFlight.
 6. Only then consider an LGPL ffmpeg build if platform exporters cannot match desktop titles.
@@ -224,6 +224,6 @@ iOS: `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`.
 
 | Path | Role |
 |---|---|
-| `CutPro.Core/Mobile/` | Timeline, reframe, captions, ffmpeg plan, self-test |
-| `CutPro.Mobile/` | MAUI UI, Whisper, Android Media3, iOS AVFoundation |
+| `CutPro.Core/Mobile/` | Timeline, reframe, captions, tokens, layout store, Auto Clip, transcript edits, view models, self-test |
+| `CutPro.Mobile/` | MAUI UI (A/B/C), Whisper, Android Media3 / ExoPlayer, iOS AVFoundation / AVPlayer |
 | `docs/mobile.md` | This file |

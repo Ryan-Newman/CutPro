@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Clip First dark defaults. ThemeService overwrites every key when layout or mode changes. -->
+    <Color x:Key="Bg">#000000</Color>
+    <Color x:Key="Surface">#121212</Color>
+    <Color x:Key="Raised">#1E1C18</Color>
+    <Color x:Key="Border">#34302A</Color>
+    <Color x:Key="Text">#FFFFFF</Color>
+    <Color x:Key="Text2">#ABA59B</Color>
+    <Color x:Key="Gold">#FFD25A</Color>
+    <Color x:Key="GoldText">#FFD25A</Color>
+    <Color x:Key="OnGold">#140F00</Color>
+    <Color x:Key="Success">#6EE7A0</Color>
+    <Color x:Key="Warning">#FFB347</Color>
+    <Color x:Key="Danger">#FF6B6B</Color>
+    <Color x:Key="Info">#7FD1FF</Color>
+    <Color x:Key="VideoWhite">#FFFFFF</Color>
+    <Color x:Key="VideoGold">#FFD25A</Color>
+    <Color x:Key="VideoInk">#0B0B0B</Color>
+    <Color x:Key="PreviewBlack">#000000</Color>
+    <Color x:Key="Scrim">#66000000</Color>
+
+    <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}"/>
+    <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource Raised}"/>
+    <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource Gold}"/>
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource Text}"/>
+
+    <x:Double x:Key="ScreenMargin">16</x:Double>
+    <x:Double x:Key="RadiusClip">12</x:Double>
+    <x:Double x:Key="RadiusControl">12</x:Double>
+    <x:Double x:Key="RadiusCard">16</x:Double>
+    <x:Double x:Key="RadiusSheet">22</x:Double>
+    <x:Double x:Key="PrimaryButtonHeight">44</x:Double>
+    <x:Double x:Key="TrackHeight">34</x:Double>
+    <x:Double x:Key="MinTouch">44</x:Double>
+    <x:Double x:Key="Space0">4</x:Double>
+    <x:Double x:Key="Space1">8</x:Double>
+    <x:Double x:Key="Space2">12</x:Double>
+    <x:Double x:Key="Space3">20</x:Double>
+    <x:Double x:Key="Space4">28</x:Double>
+    <x:String x:Key="FontUi">InterRegular</x:String>
+    <x:String x:Key="FontUiBold">InterBold</x:String>
+    <x:String x:Key="FontWordmark">VEditDisplay</x:String>
+
+    <!-- Aliases so existing implicit styles keep compiling. -->
+    <Color x:Key="Primary">#FFD25A</Color>
+    <Color x:Key="PrimaryDark">#FFD25A</Color>
+    <Color x:Key="PrimaryDarkText">#140F00</Color>
+    <Color x:Key="Secondary">#1E1C18</Color>
+    <Color x:Key="SecondaryDarkText">#FFFFFF</Color>
+    <Color x:Key="Tertiary">#FFD25A</Color>
+    <Color x:Key="White">#FFFFFF</Color>
+    <Color x:Key="Black">#000000</Color>
+    <Color x:Key="Magenta">#FFD25A</Color>
+    <Color x:Key="MidnightBlue">#121212</Color>
+    <Color x:Key="OffBlack">#121212</Color>
+    <Color x:Key="Gray100">#FFFFFF</Color>
+    <Color x:Key="Gray200">#ABA59B</Color>
+    <Color x:Key="Gray300">#ABA59B</Color>
+    <Color x:Key="Gray400">#ABA59B</Color>
+    <Color x:Key="Gray500">#34302A</Color>
+    <Color x:Key="Gray600">#34302A</Color>
+    <Color x:Key="Gray900">#121212</Color>
+    <Color x:Key="Gray950">#000000</Color>
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}"/>
+    <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Secondary}"/>
+    <SolidColorBrush x:Key="TertiaryBrush" Color="{StaticResource Tertiary}"/>
+    <SolidColorBrush x:Key="WhiteBrush" Color="{StaticResource White}"/>
+    <SolidColorBrush x:Key="BlackBrush" Color="{StaticResource Black}"/>
+    <SolidColorBrush x:Key="Gray100Brush" Color="{StaticResource Gray100}"/>
+    <SolidColorBrush x:Key="Gray200Brush" Color="{StaticResource Gray200}"/>
+    <SolidColorBrush x:Key="Gray300Brush" Color="{StaticResource Gray300}"/>
+    <SolidColorBrush x:Key="Gray400Brush" Color="{StaticResource Gray400}"/>
+    <SolidColorBrush x:Key="Gray500Brush" Color="{StaticResource Gray500}"/>
+    <SolidColorBrush x:Key="Gray600Brush" Color="{StaticResource Gray600}"/>
+    <SolidColorBrush x:Key="Gray900Brush" Color="{StaticResource Gray900}"/>
+    <SolidColorBrush x:Key="Gray950Brush" Color="{StaticResource Gray950}"/>
+</ResourceDictionary>

@@ -36,6 +36,11 @@
 	<string>V-Edit saves exported videos to your library.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>V-Edit can use the microphone if you record a voice-over in a later version.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+		<string>fetch</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<!-- iOS 27 requires the scene lifecycle for apps built with the iOS 27 SDK.
