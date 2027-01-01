@@ -50,6 +50,11 @@ static class EffectsScenario
         main.OpenEffectsGallery();
         ShortsUiTest.Pump(120);
         check("gallery shows Transitions cards", main.EffectsGalleryForTest is { IsVisible: true });
+        check("transition cards preview the clip, not a placeholder shape", main.GalleryPreviewIsClipForTest());
+        main.ShowPackForTest("scripture-essentials");
+        ShortsUiTest.Pump(80);
+        check("pack hero FREE badge stays a chip, not a bar across the picture", main.GalleryHeroBadgeFitsForTest());
+        main.OpenEffectsGallery(EffectsCat.Trans);
 
         var ed = main.EditorForTest;
         EnsureTwoClips(main);
@@ -167,9 +172,10 @@ static class EffectsScenario
         main.WindowState = WindowState.Normal;
         main.Left = work.Left;
         main.Top = work.Top;
-        main.Width = Math.Min(1440, Math.Max(900, work.Width));
-        main.Height = Math.Min(900, Math.Max(640, work.Height));
-        ShortsUiTest.Pump(120);
+        main.Width = 1440;
+        main.Height = 900;
+        main.UpdateLayout();
+        ShortsUiTest.Pump(160);
         PackStore.ForgetDownloadsForTest();
         foreach (var theme in new[] { "Black & Gold", "Light Theme" })
         {
@@ -206,9 +212,16 @@ static class EffectsScenario
         try
         {
             main.UpdateLayout();
-            int w = Math.Max(1, (int)main.ActualWidth), h = Math.Max(1, (int)main.ActualHeight);
-            var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-            bmp.Render(main);
+            // CI runners are often narrower than the 1440×900 Direction B canvas. Arrange the
+            // window content at that size so the gallery and monitor can be compared with the mockup.
+            const int shotW = 1440, shotH = 900;
+            FrameworkElement root = main.Content as FrameworkElement ?? main;
+            root.Measure(new Size(shotW, shotH));
+            root.Arrange(new Rect(0, 0, shotW, shotH));
+            root.UpdateLayout();
+            var bmp = new RenderTargetBitmap(shotW, shotH, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(root);
+            main.UpdateLayout();
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using var fs = File.Create(path);

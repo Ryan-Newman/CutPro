@@ -48,6 +48,65 @@ public partial class MainWindow
     internal void ShowGalleryStatesForTest() { galleryStates = true; galleryInspector = false; galleryQuery = "baptism water"; RebuildGallery(); }
     internal void ClearGalleryAppliedForTest() { galleryApplied = null; galleryToast = null; }
 
+    internal bool GalleryPreviewIsClipForTest()
+    {
+        if (effectsGallery == null) return false;
+        if (FindPreview(effectsGallery) is not Image img || img.Source == null || img.Tag as string != "fx-preview") return false;
+        return PreviewHasPicture(img.Source);
+    }
+
+    internal bool GalleryHeroBadgeFitsForTest()
+    {
+        if (effectsGallery == null) return false;
+        double widest = 0;
+        int n = 0;
+        CollectFreeBadges(effectsGallery, ref widest, ref n);
+        return n > 0 && widest > 8 && widest < 72;
+    }
+
+    static void CollectFreeBadges(DependencyObject root, ref double widest, ref int n)
+    {
+        if (root is Border b && b.Child is TextBlock tb && tb.Text == "FREE" && b.ActualWidth > 0)
+        {
+            n++;
+            widest = Math.Max(widest, b.ActualWidth);
+        }
+        int c = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < c; i++)
+            CollectFreeBadges(VisualTreeHelper.GetChild(root, i), ref widest, ref n);
+    }
+
+    static bool PreviewHasPicture(ImageSource source)
+    {
+        const int w = 48, h = 28;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+            dc.DrawImage(source, new Rect(0, 0, w, h));
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        var px = new byte[w * h * 4];
+        rtb.CopyPixels(px, w * 4, 0);
+        var colors = new HashSet<int>();
+        int fallback = 0;
+        for (int i = 0; i < px.Length; i += 4)
+        {
+            int b = px[i], g = px[i + 1], r = px[i + 2];
+            colors.Add((r >> 3) << 10 | (g >> 3) << 5 | (b >> 3));
+            // The old empty-footage fallback was a flat blue field, not a clip or sample frame.
+            if (Math.Abs(r - 55) < 8 && Math.Abs(g - 110) < 8 && Math.Abs(b - 190) < 8) fallback++;
+        }
+        return colors.Count >= 8 && fallback < w * h / 3;
+    }
+
+    static Image? FindPreview(DependencyObject root)
+    {
+        if (root is Image img && img.Tag as string == "fx-preview") return img;
+        int n = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+            if (FindPreview(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
+    }
+
     internal void ToggleEffectsGallery()
     {
         if (EffectsGalleryOpen) CloseEffectsGallery();
@@ -122,6 +181,7 @@ public partial class MainWindow
     {
         if (effectsGallery == null) return;
         var p = GalPal();
+        LibPreview.BindFootage(ed);
         bool spread = galleryCat == EffectsCat.Packs || galleryInspector || galleryStates;
         effectsGallery.Background = galleryInspector ? Brushes.Transparent : Gb(p.Bg);
         PlaceGallery();
@@ -377,37 +437,91 @@ public partial class MainWindow
 
     UIElement CardArt(EffectsItem it, double w, double h)
     {
-        if (it.Engine == EffectsEngine.Overlay)
-            return new Image { Source = OverlayGen.Poster(it, (int)w, (int)h), Stretch = Stretch.Fill, Width = w, Height = h };
-        var g = new Grid { Width = w, Height = h, Background = new LinearGradientBrush(Color.FromRgb(0x3B, 0x2A, 0x1A), Color.FromRgb(7, 7, 7), 160) };
-        if (it.Cat == EffectsCat.Sfx)
+        if (it.Cat == EffectsCat.Sfx) return WaveArt(w, h);
+        LibPreview.BindFootage(ed);
+        var img = new Image { Width = w, Height = h, Stretch = Stretch.UniformToFill, Tag = "fx-preview" };
+        img.Source = PreviewSource(it, w, h, 0.45);
+        return img;
+    }
+
+    ImageSource PreviewSource(EffectsItem it, double w, double h, double q)
+    {
+        if (it.Engine == EffectsEngine.Overlay) return OverlayPreview(it, w, h);
+        if (it.Engine == EffectsEngine.ColorLook) return ColorLookPreview(it, w, h);
+        var lib = LibOf(it);
+        if (lib != null) return LibPreview.Frame(lib, q, w, h, badge: false);
+        return ClipStill(w, h);
+    }
+
+    static LibItem? LibOf(EffectsItem it) => it.Engine switch
+    {
+        EffectsEngine.Transition => Library.All.FirstOrDefault(x => x.Kind == LibKind.Transition && (x.Name == it.Name || x.TransKind == it.EngineId))
+            ?? new LibItem { Name = it.Name, Kind = LibKind.Transition, TransKind = it.EngineId, Dur = it.Dur },
+        EffectsEngine.Graphic => Library.All.FirstOrDefault(x => x.Kind == LibKind.Graphic && (x.Graphic == it.EngineId || x.Name == it.Name))
+            ?? new LibItem { Name = it.Name, Kind = LibKind.Graphic, Graphic = it.EngineId },
+        EffectsEngine.Look => Library.All.FirstOrDefault(x => x.Kind == LibKind.Look && (x.Name == it.EngineId || x.Name == it.Name)),
+        EffectsEngine.Sound => Library.All.FirstOrDefault(x => x.Kind == LibKind.Sound && x.Name.StartsWith(it.Name, StringComparison.OrdinalIgnoreCase)),
+        _ => null,
+    };
+
+    ImageSource ClipStill(double w, double h) => LibPreview.FootageStill(w, h);
+
+    ImageSource ColorLookPreview(EffectsItem it, double w, double h)
+    {
+        var g = new DrawingGroup();
+        using (var dc = g.Open())
         {
-            g.Background = new LinearGradientBrush(Color.FromRgb(0x1E, 0x1A, 0x12), Color.FromRgb(0x0B, 0x09, 0x06), 160);
-            var wave = new Polyline { Stroke = Gb(EffectsTokens.VGold), StrokeThickness = 1.2, Margin = new Thickness(8, 18, 8, 18) };
-            for (int i = 0; i < 32; i++)
+            var frame = new Rect(0, 0, w, h);
+            dc.DrawImage(ClipStill(w, h), frame);
+            Color wash = it.EngineId switch
             {
-                double x = 8 + i * (w - 16) / 31;
-                double a = 8 + 10 * Math.Abs(Math.Sin(i * 0.61) * Math.Cos(i * 0.19));
-                wave.Points.Add(new Point(x, h / 2 - a));
-            }
-            g.Children.Add(wave);
+                "Black & White" => Color.FromArgb(150, 40, 40, 40),
+                "Teal & Orange" => Color.FromArgb(70, 20, 90, 110),
+                "Golden Hour" => Color.FromArgb(70, 220, 140, 40),
+                "Warm Film" => Color.FromArgb(60, 180, 90, 40),
+                _ => Color.FromArgb(55, 30, 30, 40),
+            };
+            dc.DrawRectangle(new SolidColorBrush(wash), null, frame);
         }
-        else if (it.Cat == EffectsCat.Titles)
+        g.Freeze();
+        var img = new DrawingImage(g); img.Freeze();
+        return img;
+    }
+
+    ImageSource OverlayPreview(EffectsItem it, double w, double h)
+    {
+        var g = new DrawingGroup();
+        using (var dc = g.Open())
         {
-            g.Children.Add(new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(210, 13, 11, 8)),
-                Margin = new Thickness(8, h * 0.55, 28, 8),
-                Child = new TextBlock { Text = it.VerseRef ?? it.Name, Foreground = Brushes.White, FontSize = 9, Margin = new Thickness(6, 3, 6, 3), TextTrimming = TextTrimming.CharacterEllipsis },
-            });
+            var frame = new Rect(0, 0, w, h);
+            dc.DrawImage(ClipStill(w, h), frame);
+            dc.DrawImage(OverlayGen.Poster(it, Math.Max(8, (int)w), Math.Max(8, (int)h)), frame);
         }
-        else if (it.Art is "leak" or "burn" or "leakOv")
-            g.Children.Add(new Ellipse { Width = w * 0.7, Height = h * 0.7, Fill = new SolidColorBrush(Color.FromArgb(160, 255, 180, 60)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top });
-        else if (it.Art == "page")
-            g.Children.Add(new Border { Width = w * 0.42, HorizontalAlignment = HorizontalAlignment.Right, Background = new LinearGradientBrush(Color.FromRgb(0xE8, 0xDC, 0xC0), Color.FromRgb(0xC9, 0xB4, 0x8A), 100) });
-        else if (it.Art is "zoom" or "push")
-            g.Children.Add(new Border { Margin = new Thickness(w * 0.18), BorderBrush = Brushes.White, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(2) });
-        g.Children.Add(new Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(Color.FromArgb(120, 233, 217, 188)), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
+        g.Freeze();
+        var img = new DrawingImage(g); img.Freeze();
+        return img;
+    }
+
+    static UIElement WaveArt(double w, double h)
+    {
+        var g = new Grid { Width = w, Height = h, Background = new LinearGradientBrush(Color.FromRgb(0x1E, 0x1A, 0x12), Color.FromRgb(0x0B, 0x09, 0x06), 160) };
+        var wave = new Polyline { Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0xD2, 0x5A)), StrokeThickness = 1.2, Margin = new Thickness(8, 18, 8, 18) };
+        for (int i = 0; i < 32; i++)
+        {
+            double x = 8 + i * (w - 16) / 31;
+            double a = 8 + 10 * Math.Abs(Math.Sin(i * 0.61) * Math.Cos(i * 0.19));
+            wave.Points.Add(new Point(x, h / 2 - a));
+        }
+        g.Children.Add(wave);
+        return g;
+    }
+
+    UIElement PackHeroArt(PackManifest pack, double w, double h)
+    {
+        var g = new Grid { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+        g.Children.Add(new Image { Source = ClipStill(w, h), Stretch = Stretch.UniformToFill });
+        g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(40, 0, 0, 0), Color.FromArgb(210, 0, 0, 0), 90) });
+        _ = pack;
         return g;
     }
 
@@ -426,7 +540,12 @@ public partial class MainWindow
             card.RenderTransform = Transform.Identity;
             card.Effect = null;
         }
-        if (on) PreviewGalleryItem(it, 0.4);
+        if (on)
+        {
+            PreviewGalleryItem(it, 0.4);
+            if (!ReduceMotion() && FindPreview(card) is Image preview && LibOf(it) is { } lib)
+                LibPreview.Animate(preview, lib, () => card.IsMouseOver, Math.Max(8, preview.Width), Math.Max(8, preview.Height), badge: false);
+        }
     }
 
     void ScrubCard(EffectsItem it, double u)
@@ -617,7 +736,7 @@ public partial class MainWindow
 
         var hero = new Border { Height = 250, CornerRadius = new CornerRadius(14), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 12) };
         var heroGrid = new Grid();
-        heroGrid.Children.Add(CardArt(EffectsCatalog.InPack(pack.Id).FirstOrDefault() ?? EffectsCatalog.BuiltIn[0], 800, 250));
+        heroGrid.Children.Add(PackHeroArt(pack, 960, 250));
         heroGrid.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(220, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 0) });
         var heroText = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(22, 0, 22, 20) };
         heroText.Children.Add(Badge(p, "FREE", p.Success));
@@ -894,6 +1013,7 @@ public partial class MainWindow
     Border Badge(EffectsPalette p, string text, string color) => new()
     {
         Height = 16, CornerRadius = new CornerRadius(EffectsTokens.BadgeRadius), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(0, 0, 4, 0),
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         Background = new SolidColorBrush(Color.FromArgb(200, 13, 11, 8)),
         Child = new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Gb(color == p.Success ? "#7ED29A" : "#FFF8E7"), VerticalAlignment = VerticalAlignment.Center },
     };

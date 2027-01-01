@@ -11,19 +11,29 @@ public static class LibPreview
     const double TileW = 220, TileH = 124;
     /// <summary>Current draw size (tile vs Program). UI-thread only.</summary>
     static double W = TileW, H = TileH;
+    static bool playBadge = true;
     static ImageSource? shotA, shotB;
     static string? contextKey;
     static WriteableBitmap? scrubWa, scrubWb;
 
     /// <summary>Bind preview footage to the editor selection / playhead clip (and the next clip on the same track).
     /// Prefers scrub-cache frames so the Program sample looks like real footage.</summary>
-    public static void Bind(Editor ed)
+    public static void Bind(Editor ed) => Bind(ed, footageOnly: false);
+
+    /// <summary>Card Gallery previews stay on the picture clip, even when a title or overlay is selected.</summary>
+    public static void BindFootage(Editor ed) => Bind(ed, footageOnly: true);
+
+    static void Bind(Editor ed, bool footageOnly)
     {
-        var c = ed.Selected ?? ed.Clips
-            .Where(x => x.Kind is ClipKind.Video or ClipKind.Image && x.Start <= ed.Time && ed.Time < x.End)
+        bool Picture(Clip x) => x.Kind is ClipKind.Video or ClipKind.Image;
+        var c = !footageOnly && ed.Selected is { } sel && (!footageOnly) ? sel : null;
+        if (footageOnly && c != null && !Picture(c)) c = null;
+        c ??= ed.Selected is { } selected && Picture(selected) ? selected : null;
+        c ??= ed.Clips
+            .Where(x => Picture(x) && x.Start <= ed.Time && ed.Time < x.End)
             .OrderByDescending(x => x.Track).FirstOrDefault()
-            ?? ed.Clips.FirstOrDefault(x => x.Kind is ClipKind.Video or ClipKind.Image);
-        string key = c == null ? "" : c.Id + "|" + ed.Time.ToString("0.###") + "|" + (ed.MediaOf(c)?.Path ?? "");
+            ?? ed.Clips.FirstOrDefault(Picture);
+        string key = (footageOnly ? "f|" : "") + (c == null ? "" : c.Id + "|" + ed.Time.ToString("0.###") + "|" + (ed.MediaOf(c)?.Path ?? ""));
         if (key == contextKey && shotA != null) return;
         contextKey = key;
         shotA = shotB = null;
@@ -84,11 +94,14 @@ public static class LibPreview
     public static ImageSource Frame(LibItem item, double q) => Frame(item, q, TileW, TileH);
 
     /// <summary>Draw a preview frame at an explicit size (tile or Program monitor).</summary>
-    public static ImageSource Frame(LibItem item, double q, double w, double h)
+    public static ImageSource Frame(LibItem item, double q, double w, double h) => Frame(item, q, w, h, badge: true);
+
+    public static ImageSource Frame(LibItem item, double q, double w, double h, bool badge)
     {
         q = Math.Clamp(q, 0, 1);
         double ow = W, oh = H;
-        W = Math.Max(8, w); H = Math.Max(8, h);
+        bool ob = playBadge;
+        W = Math.Max(8, w); H = Math.Max(8, h); playBadge = badge;
         try
         {
             return item.Kind switch
@@ -100,10 +113,10 @@ public static class LibPreview
                 _ => TransitionFrame(Transitions.VideoDefs[0], q),
             };
         }
-        finally { W = ow; H = oh; }
+        finally { W = ow; H = oh; playBadge = ob; }
     }
 
-    public static void Animate(System.Windows.Controls.Image target, LibItem item, Func<bool> alive, double w = TileW, double h = TileH)
+    public static void Animate(System.Windows.Controls.Image target, LibItem item, Func<bool> alive, double w = TileW, double h = TileH, bool badge = true)
     {
         double t0 = Environment.TickCount64 / 1000.0;
         EventHandler? tick = null;
@@ -112,24 +125,51 @@ public static class LibPreview
             if (!alive())
             {
                 CompositionTarget.Rendering -= tick;
-                target.Source = Frame(item, 0.45, w, h);
+                target.Source = Frame(item, 0.45, w, h, badge);
                 return;
             }
             double u = (Environment.TickCount64 / 1000.0 - t0) % 1.35 / 1.35;
             double q = u < 0.5 ? 2 * u * u : 1 - Math.Pow(-2 * u + 2, 2) / 2;
-            target.Source = Frame(item, q, w, h);
+            target.Source = Frame(item, q, w, h, badge);
         };
         CompositionTarget.Rendering += tick;
     }
 
-    static Brush BrushA() => shotA != null
-        ? new ImageBrush(shotA) { Stretch = Stretch.UniformToFill }
-        : new SolidColorBrush(Color.FromRgb(55, 110, 190));
-    static Brush BrushB() => shotB != null
-        ? new ImageBrush(shotB) { Stretch = Stretch.UniformToFill }
-        : shotA != null
-            ? new ImageBrush(shotA) { Stretch = Stretch.UniformToFill }
-            : new SolidColorBrush(Color.FromRgb(235, 165, 55));
+    static Brush BrushA() => new ImageBrush(shotA ?? SampleStill(false)) { Stretch = Stretch.UniformToFill };
+    static Brush BrushB() => new ImageBrush(shotB ?? shotA ?? SampleStill(true)) { Stretch = Stretch.UniformToFill };
+
+    /// <summary>Clean picture of the bound clip, or the sample frame when the timeline has no picture.</summary>
+    public static ImageSource FootageStill(double w, double h)
+    {
+        var g = new DrawingGroup();
+        using (var dc = g.Open())
+            dc.DrawRectangle(BrushA(), null, new Rect(0, 0, Math.Max(8, w), Math.Max(8, h)));
+        g.Freeze();
+        var img = new DrawingImage(g); img.Freeze();
+        return img;
+    }
+
+    static ImageSource? sampleA, sampleB;
+    static ImageSource SampleStill(bool alt)
+    {
+        if (alt && sampleB != null) return sampleB;
+        if (!alt && sampleA != null) return sampleA;
+        var g = new DrawingGroup();
+        using (var dc = g.Open())
+        {
+            var sky = alt ? Color.FromRgb(92, 78, 64) : Color.FromRgb(74, 96, 112);
+            var wall = alt ? Color.FromRgb(168, 132, 92) : Color.FromRgb(186, 154, 112);
+            dc.DrawRectangle(new SolidColorBrush(sky), null, new Rect(0, 0, 320, 180));
+            dc.DrawRectangle(new SolidColorBrush(wall), null, new Rect(0, 78, 320, 102));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(48, 36, 28)), null, new Rect(0, 148, 320, 32));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(232, 196, 140)), null, new Point(alt ? 210 : 118, 52), 22, 22);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(62, 48, 38)), null, new Rect(alt ? 36 : 188, 96, 54, 52));
+        }
+        g.Freeze();
+        var img = new DrawingImage(g); img.Freeze();
+        if (alt) sampleB = img; else sampleA = img;
+        return img;
+    }
 
     static DrawingImage TransitionFrame(Transitions.Def d, double q)
     {
@@ -274,7 +314,7 @@ public static class LibPreview
                 }
             }
             // Play badge only on small tiles — Program sample stays clean
-            if (W <= TileW * 1.5)
+            if (playBadge && W <= TileW * 1.5)
             {
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)), null, new Point(W - 22, H - 22), 12, 12);
                 var play = new StreamGeometry();
@@ -375,7 +415,7 @@ public static class LibPreview
     /// <summary>MotionDuck-style title tile: real graphic drawn on pure black, lightly animated on hover.</summary>
     static ImageSource GraphicFrame(LibItem item, double q)
     {
-        string key = (item.Graphic ?? item.Name) + "|" + (int)W + "x" + (int)H;
+        string key = (item.Graphic ?? item.Name) + "|" + (int)W + "x" + (int)H + "|" + (contextKey ?? "") + "|" + (shotA == null ? "sample" : "clip");
         if (!graphicCache.TryGetValue(key, out var still))
         {
             still = RenderGraphicStill(item, W, H);
@@ -414,12 +454,8 @@ public static class LibPreview
                 var dv = new DrawingVisual();
                 using (var dc = dv.RenderOpen())
                 {
-                    dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, tw, th));
-                    double pad = Math.Min(tw, th) * 0.06;
-                    double sx = (tw - pad * 2) / rw, sy = (th - pad * 2) / rh;
-                    double s = Math.Min(sx, sy);
-                    double dw = rw * s, dh = rh * s;
-                    dc.DrawImage(bmp, new Rect((tw - dw) / 2, (th - dh) / 2, dw, dh));
+                    dc.DrawRectangle(BrushA(), null, new Rect(0, 0, tw, th));
+                    dc.DrawImage(bmp, new Rect(0, 0, tw, th));
                 }
                 var rtb = new RenderTargetBitmap(Math.Max(1, (int)tw), Math.Max(1, (int)th), 96, 96, PixelFormats.Pbgra32);
                 rtb.Render(dv);
