@@ -1,8 +1,8 @@
 using AVFoundation;
-using CoreAnimation;
+using CoreFoundation;
 using CoreGraphics;
+using CoreImage;
 using CoreMedia;
-using CoreText;
 using CutPro;
 using Foundation;
 using UIKit;
@@ -101,20 +101,6 @@ public static partial class PlatformExport
         if (File.Exists(outputPath)) File.Delete(outputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
-        var instruction = new AVMutableVideoCompositionInstruction
-        {
-            TimeRange = new CMTimeRange { Start = CMTime.Zero, Duration = composition.Duration },
-        };
-        if (layer != null)
-            instruction.LayerInstructions = new AVVideoCompositionLayerInstruction[] { layer };
-
-        var videoComposition = new AVMutableVideoComposition
-        {
-            RenderSize = render,
-            FrameDuration = new CMTime(1, (int)Math.Max(1, Math.Round(project.Fps))),
-            Instructions = new AVVideoCompositionInstruction[] { instruction },
-        };
-
         progress?.Report(0.1);
         var preset = AVAssetExportSessionPreset.Preset1280x720.GetConstant()!;
         if (project.Vertical) preset = AVAssetExportSessionPreset.HighestQuality.GetConstant()!;
@@ -123,8 +109,7 @@ public static partial class PlatformExport
         exporter.OutputUrl = NSUrl.FromFilename(outputPath);
         exporter.OutputFileType = AVFileTypes.Mpeg4.GetConstant()!;
         exporter.ShouldOptimizeForNetworkUse = true;
-        BurnText(project, videoComposition, render);
-        exporter.VideoComposition = videoComposition;
+        exporter.VideoComposition = BurnComposition(project, composition, render);
 
         await ExportSessionAsync(exporter);
         if (exporter.Status != AVAssetExportSessionStatus.Completed)
@@ -224,83 +209,95 @@ public static partial class PlatformExport
         return tcs.Task;
     }
 
-    static void BurnText(MobileProject project, AVMutableVideoComposition videoComposition, CGSize render)
+    static AVMutableVideoComposition BurnComposition(MobileProject project, AVMutableComposition composition, CGSize render)
     {
-        var parent = new CALayer { Frame = new CGRect(0, 0, render.Width, render.Height) };
-        var videoLayer = new CALayer { Frame = parent.Frame };
-        parent.AddSublayer(videoLayer);
+        var videoComposition = AVMutableVideoComposition.GetVideoComposition(composition, request =>
+        {
+            try
+            {
+                double pan = MobileTimeline.At(project, request.CompositionTime.Seconds)?.clip.Pan ?? 0;
+                var frame = FitFrame(request.SourceImage, render, pan);
+                var overlay = OverlayImage(project, request.CompositionTime.Seconds, render);
+                if (overlay != null)
+                    frame = overlay.ImageByCompositingOverImage(frame);
+                request.Finish(frame, null);
+            }
+            catch (Exception ex)
+            {
+                request.Finish(new NSError(new NSString("CutPro.Mobile"), 1, new NSDictionary(NSError.LocalizedDescriptionKey, new NSString(ex.Message))));
+            }
+        });
+        videoComposition.RenderSize = render;
+        videoComposition.FrameDuration = new CMTime(1, (int)Math.Max(1, Math.Round(project.Fps)));
+        return videoComposition;
+    }
 
+    static CIImage FitFrame(CIImage source, CGSize render, double pan)
+    {
+        var extent = source.Extent;
+        if (extent.Width < 2 || extent.Height < 2) return source;
+        nfloat scale = (nfloat)Math.Max(render.Width / extent.Width, render.Height / extent.Height);
+        var scaled = source.ImageByApplyingTransform(CGAffineTransform.MakeScale(scale, scale));
+        var box = scaled.Extent;
+        nfloat maxX = (nfloat)Math.Max(0, box.Width - render.Width);
+        nfloat x = box.X + maxX * (nfloat)(0.5 + pan / 200.0);
+        var crop = new CGRect(
+            x,
+            box.Y + (box.Height - render.Height) / 2,
+            render.Width,
+            render.Height);
+        return scaled.ImageByCroppingToRect(crop)
+            .ImageByApplyingTransform(CGAffineTransform.MakeTranslation(-crop.X, -crop.Y));
+    }
+
+    static CIImage? OverlayImage(MobileProject project, double time, CGSize render)
+    {
+        var lines = new List<(string text, bool title, bool gold)>();
         foreach (var title in project.Titles)
-            parent.AddSublayer(TextLayer(title.Text, title.Start, title.Start + title.Duration, render, title: title.Role != "caption", gold: true));
-
+        {
+            if (time >= title.Start && time < title.Start + title.Duration && !string.IsNullOrWhiteSpace(title.Text))
+                lines.Add((title.Text, title.Role != "caption", true));
+        }
         if (project.BurnCaptions)
         {
             foreach (var cap in project.Captions)
-                parent.AddSublayer(TextLayer(cap.Text, cap.Start, cap.End, render, title: false, gold: false));
-        }
-
-        videoComposition.AnimationTool = AVVideoCompositionCoreAnimationTool.FromLayer(parent, videoLayer);
-    }
-
-    static CALayer TextLayer(string text, double start, double end, CGSize render, bool title, bool gold)
-    {
-        // AVFoundation's animation tool uses a bottom-left origin.
-        // Rasterize with UIKit so the export does not depend on CATextLayer drawing off-screen.
-        nfloat height = title ? 90 : 120;
-        nfloat y = title ? render.Height - height - 80 : 140;
-        var size = new CGSize(render.Width - 72, height);
-        var format = new UIGraphicsImageRendererFormat { Opaque = false, Scale = 2 };
-        var renderer = new UIGraphicsImageRenderer(size, format);
-        var image = renderer.CreateImage(_ =>
-        {
-            var style = new NSMutableParagraphStyle { Alignment = UITextAlignment.Center };
-            var attrs = new UIStringAttributes
             {
-                Font = UIFont.BoldSystemFontOfSize(title ? 52 : 44),
-                ForegroundColor = gold ? UIColor.FromRGB(0.94f, 0.82f, 0.35f) : UIColor.White,
-                ParagraphStyle = style,
-            };
-            new NSString(text ?? "").DrawString(new CGRect(0, 18, size.Width, size.Height - 18), attrs);
-        });
-        var layer = new CALayer
+                if (time >= cap.Start && time < cap.End && !string.IsNullOrWhiteSpace(cap.Text))
+                    lines.Add((cap.Text, false, false));
+            }
+        }
+        if (lines.Count == 0) return null;
+
+        UIImage? image = null;
+        void Draw()
         {
-            Contents = image.CGImage,
-            Frame = new CGRect(36, y, size.Width, size.Height),
-            ContentsGravity = CALayer.GravityResizeAspect,
-            ContentsScale = 2,
-            Opacity = 1,
-        };
-        layer.AddAnimation(OpacityAnim(start, end), "burn");
-        return layer;
-    }
+            var format = new UIGraphicsImageRendererFormat { Opaque = false, Scale = 1 };
+            var renderer = new UIGraphicsImageRenderer(render, format);
+            image = renderer.CreateImage(_ =>
+            {
+                foreach (var line in lines)
+                {
+                    nfloat height = line.title ? 90 : 120;
+                    // UIKit origin is top-left.
+                    nfloat y = line.title ? 80 : render.Height - height - 140;
+                    var style = new NSMutableParagraphStyle { Alignment = UITextAlignment.Center };
+                    var attrs = new UIStringAttributes
+                    {
+                        Font = UIFont.BoldSystemFontOfSize(line.title ? 52 : 44),
+                        ForegroundColor = line.gold ? UIColor.FromRGB(0.94f, 0.82f, 0.35f) : UIColor.White,
+                        ParagraphStyle = style,
+                    };
+                    new NSString(line.text).DrawString(new CGRect(36, y, render.Width - 72, height), attrs);
+                }
+            });
+        }
+        if (NSThread.Current.IsMainThread)
+            Draw();
+        else
+            DispatchQueue.MainQueue.DispatchSync(Draw);
 
-    static CAAnimation OpacityAnim(double start, double end)
-    {
-        var show = CABasicAnimation.FromKeyPath("opacity");
-        show.From = NSNumber.FromFloat(0);
-        show.To = NSNumber.FromFloat(1);
-        show.BeginTime = 1e-100 + Math.Max(0, start);
-        show.Duration = 0.01;
-        show.FillMode = CAFillMode.Forwards;
-        show.RemovedOnCompletion = false;
-
-        var hide = CABasicAnimation.FromKeyPath("opacity");
-        hide.From = NSNumber.FromFloat(1);
-        hide.To = NSNumber.FromFloat(0);
-        hide.BeginTime = 1e-100 + Math.Max(start + 0.05, end);
-        hide.Duration = 0.01;
-        hide.FillMode = CAFillMode.Forwards;
-        hide.RemovedOnCompletion = false;
-
-        var group = new CAAnimationGroup
-        {
-            Animations = new[] { show, hide },
-            Duration = Math.Max(end, start) + 1,
-            BeginTime = 1e-100,
-            FillMode = CAFillMode.Forwards,
-            RemovedOnCompletion = false,
-        };
-        return group;
+        if (image?.CGImage == null) return null;
+        return CIImage.FromCGImage(image.CGImage);
     }
 
     static CGAffineTransform CoverTransform(AVAssetTrack track, CGSize render, double pan)

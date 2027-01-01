@@ -49,12 +49,12 @@ echo "activity=$ACT" | tee "$OUT/devices.txt"
 
 app_has() {
   local path="$1"
-  adb shell run-as app.vedit.mobile sh -c "test -f '$path' && echo YES" 2>/dev/null | tr -d '\r' | grep -q YES
+  adb shell run-as app.vedit.mobile ls "$path" 2>/dev/null | tr -d '\r' | grep -q .
 }
 
 find_app_file() {
   local name="$1"
-  adb shell run-as app.vedit.mobile sh -c "find . -name '$name' 2>/dev/null | head -5" | tr -d '\r'
+  adb shell run-as app.vedit.mobile find . -name "$name" 2>/dev/null | tr -d '\r' | head -5
 }
 
 dump_crash() {
@@ -66,7 +66,13 @@ dump_crash() {
 }
 
 dump_debug() {
-  adb shell run-as app.vedit.mobile sh -c 'pwd; ls -la; ls -la files; find . -maxdepth 4 -type f | head -80' > "$OUT/app-files.txt" 2>&1 || true
+  {
+    adb shell run-as app.vedit.mobile pwd
+    adb shell run-as app.vedit.mobile ls -la
+    adb shell run-as app.vedit.mobile ls -la files
+    adb shell run-as app.vedit.mobile ls -la files/shots
+    adb shell run-as app.vedit.mobile ls -la files/export-check
+  } > "$OUT/app-files.txt" 2>&1 || true
   dump_crash "$OUT"
 }
 

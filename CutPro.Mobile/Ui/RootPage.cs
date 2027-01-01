@@ -70,6 +70,10 @@ public sealed partial class RootPage : ContentPage
             or AppScreen.ClipSetup or AppScreen.Processing or AppScreen.Results or AppScreen.Captions or AppScreen.Export;
         tabs.IsVisible = !hideTabs && !Vm.SheetOpen;
         tabs.Content = BuildTabs();
+        // Preview and timeline are reused across screens. Android throws if MAUI
+        // adds them to a new parent while the previous layout still owns them.
+        Detach(preview);
+        Detach(timeline);
         body.Content = Vm.Screen switch
         {
             AppScreen.Picker => BuildPicker(),
@@ -89,6 +93,22 @@ public sealed partial class RootPage : ContentPage
         sheet.IsVisible = Vm.SheetOpen;
         sheet.Content = Vm.SheetOpen ? BuildSheet() : null;
         SemanticProperties.SetDescription(this, $"V-Edit {DesignTokens.LayoutName(Vm.Layout)}");
+    }
+
+    static void Detach(View view)
+    {
+        switch (view.Parent)
+        {
+            case Layout layout:
+                layout.Remove(view);
+                break;
+            case ContentView host when host.Content == view:
+                host.Content = null;
+                break;
+            case Border border when border.Content == view:
+                border.Content = null;
+                break;
+        }
     }
 
     View BuildHome() => Vm.Layout switch
@@ -1174,9 +1194,9 @@ public sealed partial class RootPage : ContentPage
         stack.Add(frame);
         var title = Lbl(s.Title, 13, 600, pal.Text);
         title.MaxLines = 2;
-        title.LineBreakMode = LineBreakMode.WordWrap;
+        title.LineBreakMode = LineBreakMode.TailTruncation;
         title.WidthRequest = cardW;
-        title.HeightRequest = 36;
+        title.HeightRequest = 40;
         stack.Add(title);
         SemanticProperties.SetDescription(stack, $"Score {s.Score}: Hook {s.Hook}, Flow {s.Flow}, Value {s.Value}");
         return stack;
