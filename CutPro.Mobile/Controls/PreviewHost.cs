@@ -124,6 +124,8 @@ public sealed partial class PreviewHost : Grid
         return preset.Id == "outline-viral" ? cue.Text.ToUpperInvariant() : cue.Text;
     }
 
+    public static string CaptionLine(MobileProject project, double time) => CaptionText(project, time);
+
     public void TogglePlay()
     {
         PlayNative();

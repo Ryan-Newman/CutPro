@@ -514,21 +514,38 @@ public sealed partial class RootPage : ContentPage
     {
         var pal = ThemeService.Pal;
         var s = Vm.CurrentShort() ?? Vm.Project.Shorts.First();
-        var g = new Grid { BackgroundColor = ThemeService.C("#000000") };
-        var frame = Thumb(Vm.FeedIndex, -1, -1);
-        frame.HorizontalOptions = LayoutOptions.Fill;
-        frame.VerticalOptions = LayoutOptions.Fill;
-        g.Add(frame);
-        // The editor leaves a fixed preview height on this reused view. The feed is full-bleed.
-        preview.HeightRequest = -1;
-        preview.MinimumHeightRequest = -1;
-        preview.HorizontalOptions = LayoutOptions.Fill;
-        preview.VerticalOptions = LayoutOptions.Fill;
-        preview.ShowTitle = false;
-        preview.FillFrame = true;
-        preview.Bind(Vm.Project, Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35), true);
-        g.Add(preview);
-        var top = TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl($"{Vm.FeedIndex + 1} of {Vm.Project.Shorts.Count}", 13, 700, "#FFFFFF"), IconBtn("grid", () => { Vm.ShowGrid = true; Rebuild(); }));
+        var g = new Grid { BackgroundColor = ThemeService.C("#3B2A1A") };
+        // The results mockup is a full-bleed clip frame. The editor player stays off this screen:
+        // stretched to the feed it paints a black surface on Android and hides the frame.
+        ImageSource frameSource = SampleMedia.Poster(Vm.FeedIndex);
+        if (!string.IsNullOrEmpty(s.ThumbnailPath) && File.Exists(s.ThumbnailPath))
+            frameSource = ImageSource.FromFile(s.ThumbnailPath);
+        g.Add(new Image
+        {
+            Source = frameSource,
+            Aspect = Aspect.AspectFill,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Fill,
+            BackgroundColor = ThemeService.C("#3B2A1A"),
+        });
+        double feedTime = Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35);
+        var caption = new Label
+        {
+            Text = PreviewHost.CaptionLine(Vm.Project, feedTime),
+            TextColor = Colors.White,
+            FontSize = 16,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Start,
+        };
+        g.Add(caption);
+        g.SizeChanged += (_, _) =>
+        {
+            if (g.Height > 1)
+                caption.Margin = new Thickness(16, g.Height * 0.42, 16, 0);
+        };
+        var top = TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home), "#FFFFFF"), Lbl($"{Vm.FeedIndex + 1} of {Vm.Project.Shorts.Count}", 13, 700, "#FFFFFF"), IconBtn("grid", () => { Vm.ShowGrid = true; Rebuild(); }, "#FFFFFF"));
         top.VerticalOptions = LayoutOptions.Start;
         g.Add(top);
         var actions = new VerticalStackLayout
@@ -1076,9 +1093,9 @@ public sealed partial class RootPage : ContentPage
         return b;
     }
 
-    View IconBtn(string name, Action click)
+    View IconBtn(string name, Action click, string? hex = null)
     {
-        var v = Icon(name, ThemeService.Pal.Text, 18);
+        var v = Icon(name, hex ?? ThemeService.Pal.Text, 18);
         var tap = new TapGestureRecognizer(); tap.Tapped += (_, _) => click();
         v.GestureRecognizers.Add(tap);
         SemanticProperties.SetDescription(v, name);
