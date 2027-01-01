@@ -50,6 +50,7 @@ static class EffectsScenario
         main.OpenEffectsGallery();
         ShortsUiTest.Pump(120);
         check("gallery shows Transitions cards", main.EffectsGalleryForTest is { IsVisible: true });
+        check("transition cards preview the clip, not a placeholder shape", main.GalleryPreviewIsClipForTest());
 
         var ed = main.EditorForTest;
         EnsureTwoClips(main);
@@ -167,8 +168,8 @@ static class EffectsScenario
         main.WindowState = WindowState.Normal;
         main.Left = work.Left;
         main.Top = work.Top;
-        main.Width = Math.Min(1440, Math.Max(900, work.Width));
-        main.Height = Math.Min(900, Math.Max(640, work.Height));
+        main.Width = 1440;
+        main.Height = 900;
         ShortsUiTest.Pump(120);
         PackStore.ForgetDownloadsForTest();
         foreach (var theme in new[] { "Black & Gold", "Light Theme" })
