@@ -56,7 +56,7 @@ public static class Platforms
             Auth: new("https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token",
                       "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube"),
             DevPortal: "https://console.cloud.google.com/apis/credentials",
-            Setup: "Google Cloud console → create a project → enable \"YouTube Data API v3\" → OAuth consent screen (add yourself as a test user) → Credentials → Create OAuth client ID → Desktop app. Paste the Client ID and Client secret here.",
+            Setup: "Google Cloud console → create a project → enable \"YouTube Data API v3\" → OAuth consent screen → Audience: choose External → add yourself under Test users → Credentials → Create OAuth client ID → Desktop app. Paste the Client ID and Client secret here. While the app stays in Testing, Google expires the sign-in after 7 days, so Connect again after that.",
             Notes: "Videos uploaded by apps that Google hasn't audited are locked to Private until the app passes an audit. More than 15 hashtags makes YouTube ignore them all."),
 
         new("tiktok", "TikTok", "#FF25F4EE", "",

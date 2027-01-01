@@ -78,6 +78,19 @@ static class DesktopUiTest
                 if (inventory.IsFaulted) check("inventory checks faulted: " + inventory.Exception?.GetBaseException(), false);
                 else if (!inventory.IsCompleted) check("inventory checks timed out", false);
             });
+            Section(check, "youtube sign-in", () =>
+            {
+                var dir = Path.Combine(Path.GetTempPath(), "vedit-upload-selftest");
+                try { Directory.Delete(dir, true); } catch { }
+                var upload = UploadTest.Run(dir);
+                ShortsUiTest.Wait(() => upload.IsCompleted, 180_000);
+                if (upload.IsFaulted) { check("YouTube sign-in checks faulted: " + upload.Exception?.GetBaseException(), false); return; }
+                if (!upload.IsCompleted) { check("YouTube sign-in checks timed out", false); return; }
+                var lines = File.Exists(Path.Combine(dir, "uploadtest.txt")) ? File.ReadAllLines(Path.Combine(dir, "uploadtest.txt")) : [];
+                foreach (var line in lines.Where(l => l.StartsWith("FAIL") || l.Contains("stale state") || l.Contains("access_denied") || l.Contains("second YouTube Connect")))
+                    check(line.StartsWith("PASS") ? line[5..] : line, line.StartsWith("PASS"));
+                check("YouTube sign-in and upload checks pass", upload.Result == 0 && lines.Any(l => l.Contains("stale state")) && lines.Any(l => l.Contains("access_denied")));
+            });
         }
         finally
         {

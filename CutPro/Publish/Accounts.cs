@@ -66,6 +66,24 @@ public static class Accounts
 
     // ---------------- OAuth ----------------
     static string B64Url(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    static readonly object SignInLock = new();
+    static CancellationTokenSource? activeSignIn;
+    static TaskCompletionSource? activeSignInStopped;
+
+    /// <summary>Stops a sign-in that is still waiting for the browser, and waits until its loopback listener has released the port.</summary>
+    static async Task ReplaceActiveSignInAsync()
+    {
+        CancellationTokenSource? previous;
+        Task? stopped;
+        lock (SignInLock)
+        {
+            previous = activeSignIn;
+            stopped = activeSignInStopped?.Task;
+        }
+        if (previous == null) return;
+        try { previous.Cancel(); } catch (ObjectDisposedException) { }
+        if (stopped != null) await stopped.WaitAsync(TimeSpan.FromSeconds(5));
+    }
 
     /// <summary>Opens the platform's sign-in page and waits (up to 5 minutes) for the redirect. Then stores the tokens and
     /// fetches the account details the uploads need.</summary>
@@ -86,9 +104,30 @@ public static class Accounts
         if (pkce) { q.Add(("code_challenge", challenge)); q.Add(("code_challenge_method", "S256")); }
         if (auth.AuthorizeUrl.Contains("google.com")) { q.Add(("access_type", "offline")); q.Add(("prompt", "consent")); }
         string url = auth.AuthorizeUrl + "?" + string.Join("&", q.Select(x => $"{x.Item1}={Uri.EscapeDataString(x.Item2)}"));
-        var wait = WaitForCodeAsync(state, ct);
-        OpenBrowser(url);
-        string code = await wait;
+        await ReplaceActiveSignInAsync();
+        var listen = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (SignInLock) { activeSignIn = listen; activeSignInStopped = stopped; }
+        string code;
+        try
+        {
+            var wait = WaitForCodeAsync(state, listen.Token);
+            OpenBrowser(url);
+            code = await wait;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new InvalidOperationException("Sign-in was cancelled because Connect was started again.");
+        }
+        finally
+        {
+            lock (SignInLock)
+            {
+                if (activeSignIn == listen) { activeSignIn = null; activeSignInStopped = null; }
+            }
+            listen.Dispose();
+            stopped.TrySetResult();
+        }
         // code → tokens
         var form = new List<KeyValuePair<string, string>>
         {
@@ -147,11 +186,13 @@ public static class Accounts
         catch { /* keep the short-lived token */ }
     }
 
-    /// <summary>One-shot loopback HTTP listener for the OAuth redirect (IPv4 + IPv6 loopback; no admin rights, no firewall prompt).</summary>
+    /// <summary>Loopback HTTP listener for the OAuth redirect (IPv4 + IPv6 loopback; no admin rights, no firewall prompt).
+    /// A callback with no code, or with a state from an earlier attempt, is ignored and the listener keeps waiting.</summary>
     static async Task<string> WaitForCodeAsync(string state, CancellationToken ct)
     {
-        var l4 = new TcpListener(IPAddress.Loopback, Port); var l6 = new TcpListener(IPAddress.IPv6Loopback, Port);
-        l4.Start(); try { l6.Start(); } catch { l6 = null!; }
+        var l4 = StartLoopback(IPAddress.Loopback);
+        TcpListener? l6 = null;
+        try { l6 = StartLoopback(IPAddress.IPv6Loopback); } catch (SocketException) { }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromMinutes(5));
         try
         {
@@ -165,19 +206,51 @@ public static class Accounts
                 string line = Encoding.ASCII.GetString(buf, 0, n).Split("\r\n")[0];            // GET /callback?code=…&state=… HTTP/1.1
                 string path = line.Split(' ').ElementAtOrDefault(1) ?? "";
                 var qs = System.Web.HttpUtility.ParseQueryString(new Uri("http://x" + path).Query);
-                bool ok = qs["code"] is { Length: > 0 } && qs["state"] == state;
-                string msg = ok ? "Connected. You can close this tab and go back to CutPro."
-                                : $"Sign-in didn't finish: {WebUtility.HtmlEncode(qs["error_description"] ?? qs["error"] ?? "no code returned")}";
-                string html = $"<!doctype html><meta charset=utf-8><title>CutPro</title><body style=\"font-family:Segoe UI;background:#1f1f1f;color:#ddd;display:grid;place-items:center;height:90vh\"><h2>{msg}</h2>";
+                bool callback = path.StartsWith("/callback", StringComparison.Ordinal);
+                bool stateMatches = qs["state"] == state;
+                bool ok = callback && qs["code"] is { Length: > 0 } && stateMatches;
+                bool denied = callback && stateMatches && qs["error"] is { Length: > 0 };
+                string msg = ok ? "Connected. You can close this tab and go back to V-Edit."
+                    : denied ? WebUtility.HtmlEncode(SignInError(qs["error"], qs["error_description"]))
+                    : "This sign-in link is from an earlier attempt. Go back to V-Edit and finish in the newest tab.";
+                string html = $"<!doctype html><meta charset=utf-8><title>V-Edit</title><body style=\"font-family:Segoe UI;background:#1f1f1f;color:#ddd;display:grid;place-items:center;height:90vh\"><h2>{msg}</h2>";
                 var resp = Encoding.UTF8.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {Encoding.UTF8.GetByteCount(html)}\r\nConnection: close\r\n\r\n{html}");
                 await stream.WriteAsync(resp, timeout.Token);
-                if (!path.StartsWith("/callback")) continue;                                  // e.g. /favicon.ico
+                if (!callback) continue;                                                     // e.g. /favicon.ico
                 if (ok) return qs["code"]!;
-                throw new Exception("Sign-in didn't finish: " + (qs["error_description"] ?? qs["error"] ?? "no code returned"));
+                if (denied) throw new Exception(SignInError(qs["error"], qs["error_description"]));
+                // No code and no error, or a state from an older tab: keep listening until the matching redirect or the timeout.
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException("Sign-in timed out (5 minutes)."); }
         finally { l4.Stop(); l6?.Stop(); }
+    }
+
+    static TcpListener StartLoopback(IPAddress address)
+    {
+        SocketException? last = null;
+        for (int i = 0; i < 20; i++)
+        {
+            var listener = new TcpListener(address, Port);
+            try { listener.Start(); return listener; }
+            catch (SocketException ex)
+            {
+                last = ex;
+                listener.Stop();
+                Thread.Sleep(50);
+            }
+        }
+        throw last ?? new SocketException();
+    }
+
+    /// <summary>Plain guidance for an OAuth error that belongs to this sign-in attempt.</summary>
+    internal static string SignInError(string? error, string? description)
+    {
+        if (string.Equals(error, "access_denied", StringComparison.OrdinalIgnoreCase))
+            return "Add this Google account under Test users in Google Cloud > Audience, then Connect again.";
+        if (!string.IsNullOrWhiteSpace(description)) return "Sign-in didn't finish: " + description;
+        if (!string.IsNullOrWhiteSpace(error)) return "Sign-in didn't finish: " + error;
+        return "Sign-in didn't finish.";
     }
 }
 

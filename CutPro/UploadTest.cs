@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -60,7 +61,10 @@ public static class UploadTest
                               && (p.Auth.BasicAuthToken ? tokReq.Header("Authorization")?.StartsWith("Basic ") == true : form["client_secret"] == a.ClientSecret)
                               && a.Connected && a.UserName != null;
                     if (p.Id == "tiktok") ok &= q["code_challenge"]!.Length == 64 && q["code_challenge"]!.All(Uri.IsHexDigit) && a.Extra.GetValueOrDefault("privacyOptions") == "PUBLIC_TO_EVERYONE,SELF_ONLY";
-                    if (p.Id == "youtube") ok &= q["access_type"] == "offline";
+                    if (p.Id == "youtube") ok &= q["access_type"] == "offline" && q["prompt"] == "consent"
+                              && q["redirect_uri"] == "http://127.0.0.1:53682/callback"
+                              && tokReq.Method == "POST" && tokReq.Url.Contains("oauth2.googleapis.com/token")
+                              && form["code_verifier"]?.Length > 40 && form["client_id"] == a.ClientId && form["client_secret"] == a.ClientSecret;
                     if (meta) ok &= a.AccessToken == "long-lived" && mock.Log.Any(r => r.Query.Contains("fb_exchange_token"));
                     if (p.Id == "instagram") ok &= a.Extra.GetValueOrDefault("igUserId") == "IG1";
                     if (p.Id == "facebook") ok &= a.Defaults.GetValueOrDefault("page") == "PAGE1" && a.Extra.GetValueOrDefault("pageToken:PAGE1") == "page-token";
@@ -74,6 +78,8 @@ public static class UploadTest
             Accounts.Reload();
             Check(Accounts.All.Count >= 8 && Accounts.Get("youtube").AccessToken == "tok-youtube" && !File.ReadAllText(Path.Combine(dir, "accounts.dat"), Encoding.Latin1).Contains("tok-youtube"),
                   "accounts saved encrypted (DPAPI) and read back");
+
+            await CheckYouTubeCallbacks((ok, what) => Check(ok, what), mock, browser);
 
             // ---- uploads ----
             async Task<(string? url, string? err)> Up(string id, Dictionary<string, string> v)
@@ -252,6 +258,87 @@ public static class UploadTest
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(Path.Combine(dir, "uploadtest.txt"), log);
         return fails == 0 ? 0 : 1;
+    }
+
+    /// <summary>Stale callback, empty callback, access_denied, and a second Connect while the first listener is still waiting.</summary>
+    static async Task CheckYouTubeCallbacks(Action<bool, string> Check, MockApi mock, HttpClient browser)
+    {
+        var yt = Platforms.Get("youtube");
+        var account = Accounts.Get("youtube");
+        account.ClientId = "client-youtube"; account.ClientSecret = "secret-youtube";
+
+        async Task<string> OpenAndWait(Func<System.Collections.Specialized.NameValueCollection, string, Task> browserSteps) // state and redirect from the newest Connect
+        {
+            var opened = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Accounts.OpenBrowser = url =>
+            {
+                opened.TrySetResult(url);
+                var q = HttpUtility.ParseQueryString(new Uri(url).Query);
+                _ = Task.Run(() => browserSteps(q, q["redirect_uri"]!));
+            };
+            mock.Clear();
+            var connect = Accounts.ConnectAsync(yt, CancellationToken.None);
+            string auth = await opened.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await connect.WaitAsync(TimeSpan.FromSeconds(15));
+            return auth;
+        }
+
+        try
+        {
+            string? stalePage = null, emptyPage = null;
+            await OpenAndWait(async (q, redirect) =>
+            {
+                await Task.Delay(40);
+                stalePage = await browser.GetStringAsync($"{redirect}?code=old-code&state=earlier-attempt");
+                emptyPage = await browser.GetStringAsync(redirect);
+                await browser.GetStringAsync($"{redirect}?code=code-youtube&state={Uri.EscapeDataString(q["state"]!)}");
+            });
+            Check(stalePage?.Contains("earlier attempt") == true && stalePage.Contains("V-Edit") && !stalePage.Contains("CutPro")
+                  && emptyPage?.Contains("earlier attempt") == true && Accounts.Get("youtube").AccessToken == "tok-youtube",
+                  "YouTube sign-in ignores a stale state and an empty callback, then accepts the matching redirect");
+        }
+        catch (Exception ex) { Check(false, "YouTube stale/empty callback: " + ex.Message); }
+
+        try
+        {
+            string? denied = null;
+            var opened = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Accounts.OpenBrowser = url =>
+            {
+                opened.TrySetResult(url);
+                var q = HttpUtility.ParseQueryString(new Uri(url).Query);
+                _ = Task.Run(async () => { denied = await browser.GetStringAsync($"{q["redirect_uri"]}?error=access_denied&state={Uri.EscapeDataString(q["state"]!)}"); });
+            };
+            string? err = null;
+            try { await Accounts.ConnectAsync(yt, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15)); }
+            catch (Exception ex) { err = ex.Message; }
+            Check(err?.Contains("Test users") == true && err.Contains("Audience") && denied?.Contains("Test users") == true,
+                  $"YouTube access_denied asks to add the account under Test users ({err})");
+        }
+        catch (Exception ex) { Check(false, "YouTube access_denied: " + ex.Message); }
+
+        try
+        {
+            var firstOpened = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Accounts.OpenBrowser = url => firstOpened.TrySetResult(url);
+            var first = Accounts.ConnectAsync(yt, CancellationToken.None);
+            await firstOpened.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            string? secondErr = null;
+            Accounts.OpenBrowser = url =>
+            {
+                var q = HttpUtility.ParseQueryString(new Uri(url).Query);
+                _ = Task.Run(async () => await browser.GetStringAsync($"{q["redirect_uri"]}?code=code-youtube&state={Uri.EscapeDataString(q["state"]!)}"));
+            };
+            mock.Clear();
+            try { await Accounts.ConnectAsync(yt, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15)); }
+            catch (Exception ex) { secondErr = ex.Message; }
+            string? firstErr = null;
+            try { await first.WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (Exception ex) { firstErr = ex.Message; }
+            Check(secondErr == null && firstErr?.Contains("started again") == true && Accounts.Get("youtube").Connected,
+                  $"a second YouTube Connect cancels the first listener and finishes ({secondErr ?? "connected"}; first: {firstErr})");
+        }
+        catch (Exception ex) { Check(false, "YouTube second Connect: " + ex.Message); }
     }
 
     /// <summary>Minimal HTTP/1.1 server on 127.0.0.1 (TcpListener: no admin rights / URL reservation) answering like each API.</summary>
