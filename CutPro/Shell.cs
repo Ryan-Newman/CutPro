@@ -211,6 +211,7 @@ public partial class MainWindow
                     MI($"Apply Video Transition ({Transitions.DefaultVideo})", "Ctrl+D", () => ApplyTransitions(true, false)),
                     MI($"Apply Audio Transition ({Transitions.DefaultAudio})", "Ctrl+Shift+D", () => ApplyTransitions(false, true)),
                     MI("Apply Default Transitions to Selection", "Shift+D", () => ApplyTransitions(true, true)),
+                    MI("Effects…", K("view.effects"), ToggleEffectsGallery),
                     MI("Library…", "", () => ShowSideView("Effects")), "-",
                     MI("Speed/Duration…", "Ctrl+R", () => SpeedDialog(), enabled: ed.Sel.Count > 0),
                     MI("Add Frame Hold", "", () => FrameHold(false), enabled: HoldTarget() != null),

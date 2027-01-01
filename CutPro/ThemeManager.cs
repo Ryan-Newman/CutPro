@@ -409,6 +409,8 @@ public class AppSettings
     public bool LayoutChosen { get; set; }
     /// <summary>Starred library item ids (Effects pack favorites).</summary>
     public List<string>? LibraryFavorites { get; set; }
+    /// <summary>Recently applied Card Gallery item ids, newest first.</summary>
+    public List<string>? LibraryRecents { get; set; }
     /// <summary>Custom theme creator state (<see cref="CustomTheme"/>).</summary>
     public CustomThemeState? CustomTheme { get; set; }
     /// <summary>Colour working space: 0 = Rec.709, 1 = ACEScct, 2 = ACEScg, 3 = ACES2065-1 (<see cref="Ocio"/>).</summary>

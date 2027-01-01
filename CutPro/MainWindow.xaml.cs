@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         ready = true;
         InitShell();
         InitLayout();
+        InitEffectsGallery();
         InitObjects();
         InitKeyframes();
         InitSequence();

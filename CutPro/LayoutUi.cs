@@ -232,6 +232,7 @@ public partial class MainWindow
                 steps.Children.Add(new Border { Width = LayoutCompact ? 10 : 22, Height = 1.5, Background = Brush(i < active ? p.Gold : p.Border), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) });
         }
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(EffectsEntryButton(p));
         if (!LayoutCompact)
             right.Children.Add(LayoutBtn(p, "Back", false, () => ShowDesktopScreen(DesktopTokens.ScreenOfStep(Math.Max(0, active - 1)))));
         right.Children.Add(LayoutBtn(p, LayoutScreen == DesktopScreen.Export ? "Export" : "Next", true, () =>
@@ -251,6 +252,7 @@ public partial class MainWindow
         if (!LayoutCompact)
             layoutTools.Children.Add(new TextBlock { Text = ProjectTitleLine(), Foreground = Brush(p.Text2), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) });
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(EffectsEntryButton(p));
         right.Children.Add(LayoutBtn(p, LayoutCompact ? "Search" : "Search or run a command", false, () => OpenPalette()));
         right.Children.Add(LayoutBtn(p, "Export", true, () => Export_Click(this, new RoutedEventArgs())));
         DockPanel.SetDock(right, Dock.Right);
@@ -272,6 +274,7 @@ public partial class MainWindow
             if (segs.Length > 0) layoutTools.Children.Add(Segmented(p, segs));
         }
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(EffectsEntryButton(p));
         right.Children.Add(LayoutBtn(p, LayoutCompact ? "Search" : "Search or run a command", false, () => OpenPalette()));
         right.Children.Add(LayoutBtn(p, LayoutScreen == DesktopScreen.AutoClip ? "Export 3" : "Export", true, () => Export_Click(this, new RoutedEventArgs())));
         DockPanel.SetDock(right, Dock.Right);
@@ -381,6 +384,7 @@ public partial class MainWindow
         ];
         foreach (var (screen, label, go) in items)
             stack.Children.Add(NavBtn(p, label, rail, screen != null && LayoutScreen == screen, go));
+        stack.Children.Add(NavBtn(p, "Effects", rail, EffectsGalleryOpen, () => OpenEffectsGallery()));
         if (!rail)
         {
             stack.Children.Add(new TextBlock { Text = "Library", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush(p.Text2), Margin = new Thickness(10, 16, 0, 6) });
@@ -875,7 +879,7 @@ public partial class MainWindow
     UIElement FeatureLinks(DesktopPalette p)
     {
         var wrap = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-        wrap.Children.Add(LayoutBtn(p, "Effects", false, () => { ShowDesktopScreen(DesktopScreen.Edit); ShowSideView("Effects"); }));
+        wrap.Children.Add(LayoutBtn(p, "Effects", false, () => OpenEffectsGallery()));
         wrap.Children.Add(LayoutBtn(p, "Auto reframe", false, () => { ShowDesktopScreen(DesktopScreen.Edit); SetTask("Auto reframe is on the Program monitor.", 2000); }));
         wrap.Children.Add(LayoutBtn(p, "Updates", false, () => _ = UpdateCheck.CheckFromMenuAsync(this)));
         wrap.Children.Add(LayoutBtn(p, "Settings", false, () => ShowSideView("Settings")));

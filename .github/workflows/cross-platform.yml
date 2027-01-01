@@ -135,6 +135,9 @@ jobs:
           $shots = Join-Path $env:RUNNER_TEMP "autoclip-shots"
           New-Item -ItemType Directory -Force -Path $shots | Out-Null
           $env:CUTPRO_AUTOCLIP_SHOTS = $shots
+          $fx = Join-Path $env:RUNNER_TEMP "effects-shots"
+          New-Item -ItemType Directory -Force -Path $fx | Out-Null
+          $env:CUTPRO_EFFECTS_SHOTS = $fx
           $env:CUTPRO_THEME = "Black & Gold"
           $out = Join-Path $env:RUNNER_TEMP "selftest.txt"
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--selftest", $out) -PassThru
@@ -150,4 +153,11 @@ jobs:
         with:
           name: autoclip-black-gold
           path: ${{ runner.temp }}/autoclip-shots
+          if-no-files-found: warn
+      - name: Upload Effects Card Gallery screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: effects-card-gallery
+          path: ${{ runner.temp }}/effects-shots
           if-no-files-found: warn
