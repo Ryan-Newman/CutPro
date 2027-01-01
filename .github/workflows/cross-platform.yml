@@ -77,6 +77,7 @@ jobs:
           if-no-files-found: warn
       - name: Capture Android emulator screenshots
         continue-on-error: true
+        timeout-minutes: 12
         run: |
           echo "KVM check:"; ls -l /dev/kvm || true
           sudo chmod 666 /dev/kvm || true

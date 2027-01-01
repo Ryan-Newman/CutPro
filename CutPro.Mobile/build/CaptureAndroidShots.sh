@@ -25,12 +25,20 @@ yes | sdkmanager --sdk_root="$SDK" "emulator" "platform-tools" "system-images;an
 set -o pipefail
 echo no | avdmanager create avd -n vedit -k "system-images;android-34;google_apis;x86_64" --force >/tmp/android-avd.log
 "$SDK/emulator/emulator" -avd vedit -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/android-emu.log 2>&1 &
-adb wait-for-device
-for i in $(seq 1 90); do
+if ! timeout 90 adb wait-for-device; then
+  echo "emulator did not appear" | tee "$OUT/SKIPPED.txt"
+  exit 0
+fi
+for i in $(seq 1 60); do
   boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   [[ "$boot" == "1" ]] && break
   sleep 2
 done
+if [[ "${boot:-}" != "1" ]]; then
+  echo "emulator did not finish booting" | tee "$OUT/SKIPPED.txt"
+  adb emu kill || true
+  exit 0
+fi
 adb install -r "$APK"
 
 ACT="$(adb shell cmd package resolve-activity --brief app.vedit.mobile | tail -1 | tr -d '\r')"

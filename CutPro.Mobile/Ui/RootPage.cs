@@ -941,7 +941,7 @@ public sealed partial class RootPage : ContentPage
         BackgroundColor = ThemeService.C(pal.Bg),
     };
 
-    static ScrollView Scroll(View v) => new() { Content = v };
+    static ScrollView Scroll(View v) => new() { Content = v, Padding = new Thickness(0, 0, 0, 12) };
     static ColumnDefinition Star() => new(GridLength.Star);
     static ColumnDefinition AutoCol() => new(GridLength.Auto);
     static RowDefinition Auto() => new(GridLength.Auto);
@@ -968,7 +968,9 @@ public sealed partial class RootPage : ContentPage
     View TopBar(View left, View? title = null, View? right = null)
     {
         var g = new Grid { ColumnDefinitions = { AutoCol(), Star(), AutoCol() }, Padding = new Thickness(0, 4, 0, 8) };
-        g.Add(left, 0); if (title != null) { title.HorizontalOptions = LayoutOptions.Center; g.Add(title, 1); } if (right != null) g.Add(right, 2);
+        g.Add(left, 0);
+        if (title != null) { title.HorizontalOptions = LayoutOptions.Center; g.Add(title, 1); }
+        if (right != null) { right.HorizontalOptions = LayoutOptions.End; g.Add(right, 2); }
         return g;
     }
 
@@ -1005,7 +1007,7 @@ public sealed partial class RootPage : ContentPage
     View GoldPill(string text, Action click)
     {
         var pal = ThemeService.Pal;
-        var b = new Button { Text = text, BackgroundColor = ThemeService.C(pal.Gold), TextColor = ThemeService.C(pal.OnGold), CornerRadius = 999, HeightRequest = 32, FontSize = 13, FontAttributes = FontAttributes.Bold, Padding = new Thickness(10, 0) };
+        var b = new Button { Text = text, BackgroundColor = ThemeService.C(pal.Gold), TextColor = ThemeService.C(pal.OnGold), CornerRadius = 16, HeightRequest = 36, MinimumWidthRequest = 72, FontSize = 13, FontAttributes = FontAttributes.Bold, Padding = new Thickness(12, 0) };
         b.Clicked += (_, _) => click();
         return b;
     }
