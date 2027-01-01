@@ -51,11 +51,14 @@ public static partial class ExportCheck
             await PlatformExport.ExportAsync(project, output, null);
             string frame = Path.Combine(OutDir, "frame.png");
             var pixels = await GrabFrameAsync(output, 1.0, frame);
-            bool title = BrightBand(pixels.Rgba, pixels.Width, pixels.Height, 0.08, 0.32);
-            bool caption = BrightBand(pixels.Rgba, pixels.Width, pixels.Height, 0.68, 0.95);
+            // Look where the mockup and editor preview place the overlays, not a shifted export position.
+            double titleY = PeakBrightY(pixels.Rgba, pixels.Width, pixels.Height, 0.06, 0.28);
+            double captionY = PeakBrightY(pixels.Rgba, pixels.Width, pixels.Height, 0.52, 0.76);
+            bool title = titleY >= OverlayLayout.TitleTop - 0.03 && titleY <= OverlayLayout.TitleTop + 0.08;
+            bool caption = captionY >= OverlayLayout.CaptionTop - 0.03 && captionY <= OverlayLayout.CaptionTop + 0.10;
             string line = title && caption
-                ? $"PASS title={title} caption={caption} {pixels.Width}x{pixels.Height}"
-                : $"FAIL title={title} caption={caption} {pixels.Width}x{pixels.Height}";
+                ? $"PASS title={title} caption={caption} {pixels.Width}x{pixels.Height} titleY={titleY:0.000} captionY={captionY:0.000}"
+                : $"FAIL title={title} caption={caption} {pixels.Width}x{pixels.Height} titleY={titleY:0.000} captionY={captionY:0.000}";
             File.WriteAllText(result, line);
         }
         catch (Exception ex)
@@ -66,21 +69,28 @@ public static partial class ExportCheck
 
     public readonly record struct FramePixels(byte[] Rgba, int Width, int Height);
 
-    static bool BrightBand(byte[] rgba, int w, int h, double y0, double y1)
+    static double PeakBrightY(byte[] rgba, int w, int h, double y0, double y1)
     {
         int top = Math.Clamp((int)(h * y0), 0, h - 1);
         int bot = Math.Clamp((int)(h * y1), top + 1, h);
-        int bright = 0;
+        int bestY = top;
+        int best = 0;
         for (int y = top; y < bot; y++)
         {
+            int bright = 0;
             for (int x = 0; x < w; x++)
             {
                 int i = (y * w + x) * 4;
                 int lum = (rgba[i] * 3 + rgba[i + 1] * 6 + rgba[i + 2]) / 10;
                 if (lum >= 180) bright++;
             }
+            if (bright > best)
+            {
+                best = bright;
+                bestY = y;
+            }
         }
-        return bright >= 40;
+        return best < 8 ? -1 : bestY / (double)h;
     }
 
     private static partial Task<FramePixels> GrabFrameAsync(string video, double seconds, string pngPath);

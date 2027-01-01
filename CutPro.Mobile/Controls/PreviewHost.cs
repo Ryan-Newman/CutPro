@@ -16,23 +16,37 @@ public sealed partial class PreviewHost : Grid
     public PreviewHost()
     {
         BackgroundColor = ThemeService.C("#000000");
+        surface.HorizontalOptions = LayoutOptions.Fill;
+        surface.VerticalOptions = LayoutOptions.Fill;
+        // An empty ContentView can measure to zero, which leaves the native player with no surface.
+        surface.Content = new ContentView();
         Children.Add(surface);
         Children.Add(fallback);
         title.TextColor = ThemeService.C(DesignTokens.PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Dark).Gold);
         title.FontSize = 18;
         title.FontAttributes = FontAttributes.Bold;
         title.VerticalOptions = LayoutOptions.Start;
-        title.Margin = new Thickness(12, 24);
-        caption.VerticalOptions = LayoutOptions.End;
-        caption.Margin = new Thickness(16, 0, 16, 28);
+        title.HorizontalOptions = LayoutOptions.Fill;
+        caption.VerticalOptions = LayoutOptions.Start;
+        caption.HorizontalOptions = LayoutOptions.Fill;
         caption.FontAttributes = FontAttributes.Bold;
         caption.FontSize = 16;
         caption.TextColor = ThemeService.C("#FFFFFF");
         caption.Shadow = new Shadow { Brush = Colors.Black, Offset = new Point(0, 1), Radius = 4, Opacity = 0.8f };
         Children.Add(title);
         Children.Add(caption);
+        SizeChanged += (_, _) => PlaceOverlays();
         Loaded += (_, _) => StartTick();
         Unloaded += (_, _) => tick?.Stop();
+        PlaceOverlays();
+    }
+
+    void PlaceOverlays()
+    {
+        double h = Height > 1 ? Height : HeightRequest;
+        if (h < 2) return;
+        title.Margin = new Thickness(12, h * OverlayLayout.TitleTop, 12, 0);
+        caption.Margin = new Thickness(16, h * OverlayLayout.CaptionTop, 16, 0);
     }
 
     public void Bind(MobileProject project, double time, bool playing)
@@ -56,6 +70,7 @@ public sealed partial class PreviewHost : Grid
             {
                 if (playing) PlayNative(); else PauseNative();
                 if (!playing) SeekNative(local);
+                EmbedNative();
             }
         }
         else
@@ -74,6 +89,7 @@ public sealed partial class PreviewHost : Grid
         var t = project.Titles.FirstOrDefault(x => time >= x.Start && time < x.Start + x.Duration);
         title.Text = t?.Text ?? "";
         caption.Text = CaptionText(project, time);
+        PlaceOverlays();
     }
 
     static string CaptionText(MobileProject project, double time)
@@ -114,6 +130,7 @@ public sealed partial class PreviewHost : Grid
     public partial void PauseNative();
     public partial void SeekNative(double seconds);
     public partial double CurrentNative();
+    public partial void EmbedNative();
 
 #if !IOS && !ANDROID
     public partial void AttachNative(string path, double seconds, bool playing) { }
@@ -121,5 +138,6 @@ public sealed partial class PreviewHost : Grid
     public partial void PauseNative() { }
     public partial void SeekNative(double seconds) { }
     public partial double CurrentNative() => -1;
+    public partial void EmbedNative() { }
 #endif
 }

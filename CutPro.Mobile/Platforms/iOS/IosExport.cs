@@ -278,8 +278,8 @@ public static partial class PlatformExport
                 foreach (var line in lines)
                 {
                     nfloat height = line.title ? 90 : 120;
-                    // UIKit origin is top-left. Keep the title inside the export-check band.
-                    nfloat y = line.title ? render.Height * 0.14f : render.Height * 0.76f;
+                    // Same placement as the editor preview and the mockup: title at 12% of height, captions at 62%.
+                    nfloat y = render.Height * (nfloat)(line.title ? OverlayLayout.TitleTop : OverlayLayout.CaptionTop);
                     var style = new NSMutableParagraphStyle { Alignment = UITextAlignment.Center };
                     var attrs = new UIStringAttributes
                     {

@@ -172,6 +172,30 @@ if [[ "$count" -lt 8 ]]; then
   find "$OUT" -type f | head -40
   exit 1
 fi
+
+# Editor live preview must show the sample video, not a black player surface.
+python3 - "$OUT" <<'PY' || echo "Android editor preview is black" | tee -a "$OUT/FAILED.txt"
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+shots = sorted(root.glob("*/*/*editor.png"))
+if not shots:
+    print("no editor screenshots")
+    sys.exit(1)
+failed = False
+for shot in shots:
+    # Sample the video picture above the caption band. A black PlayerView stays near Y=16.
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(shot),
+        "-vf", "crop=iw*0.28:ih*0.07:iw*0.36:ih*0.16,scale=32:16,format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "-",
+    ])
+    yavg = (sum(raw) / len(raw)) if raw else 0
+    print(f"{shot.relative_to(root)} previewRGB={yavg:.1f}")
+    if yavg < 28:
+        failed = True
+if failed:
+    sys.exit(1)
+PY
 if [[ -f "$OUT/FAILED.txt" ]]; then
   echo "Android capture reported failures:"
   cat "$OUT/FAILED.txt"

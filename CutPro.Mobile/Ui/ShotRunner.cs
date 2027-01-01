@@ -94,6 +94,8 @@ public static class ShotRunner
             }
             try
             {
+                if (screen == AppScreen.Editor)
+                    RootPage.Vm.Time = 1.0;
                 RootPage.Vm.Go(screen);
                 page.Rebuild();
             }
@@ -101,7 +103,7 @@ public static class ShotRunner
             {
                 File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
             }
-            await Task.Delay(screen is AppScreen.Editor or AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1400 : 900);
+            await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1400 : 900);
             try
             {
                 // Android can hand back the previous screen on the first capture after navigation.

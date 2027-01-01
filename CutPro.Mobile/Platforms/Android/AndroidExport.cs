@@ -98,8 +98,8 @@ public static partial class PlatformExport
             paint.SetTypeface(Typeface.DefaultBold);
             paint.TextAlign = Android.Graphics.Paint.Align.Center;
             paint.SetShadowLayer(6, 0, 2, Android.Graphics.Color.Black);
-            float y = title ? h * 0.18f : h * 0.82f;
-            canvas.DrawText(text, w / 2f, y, paint);
+            float top = h * (title ? (float)OverlayLayout.TitleTop : (float)OverlayLayout.CaptionTop);
+            canvas.DrawText(text, w / 2f, top - paint.Ascent(), paint);
             return bmp;
         }
     }
