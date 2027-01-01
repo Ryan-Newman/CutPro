@@ -568,7 +568,7 @@ public sealed partial class RootPage : ContentPage
             {
                 new HorizontalStackLayout { Spacing = 8, Children = { Ring(s.Score / 100.0, 44, s.Score.ToString(), onVideo: true), Lbl(s.Title, 17, 800, "#FFFFFF") } },
                 Lbl($"{Fmt(s.Duration)} · from {Timecode(s.Start)}", 11, 500, "#FFFFFF"),
-                Chips(new[] { $"Hook {s.Hook}", $"Flow {s.Flow}", $"Value {s.Value}" }, -1),
+                Chips(new[] { $"Hook {s.Hook}", $"Flow {s.Flow}", $"Value {s.Value}" }, -1, onVideo: true),
                 Lbl(s.Reason, 13, 400, "#FFFFFF"),
             }
         };
@@ -1119,7 +1119,7 @@ public sealed partial class RootPage : ContentPage
         g.Add(a, 0); g.Add(b, 1); return g;
     }
 
-    View Chips(string[] items, int on, Action<int>? pick = null)
+    View Chips(string[] items, int on, Action<int>? pick = null, bool onVideo = false)
     {
         var pal = ThemeService.Pal;
         var row = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
@@ -1131,11 +1131,11 @@ public sealed partial class RootPage : ContentPage
             {
                 Padding = new Thickness(9, 4),
                 Margin = 3,
-                BackgroundColor = ThemeService.C(sel ? pal.Gold : pal.Raised),
-                Stroke = ThemeService.C(sel ? pal.Gold : pal.Border),
-                StrokeThickness = 1,
+                BackgroundColor = onVideo ? Color.FromRgba(255, 255, 255, 41) : ThemeService.C(sel ? pal.Gold : pal.Raised),
+                Stroke = onVideo ? Colors.Transparent : ThemeService.C(sel ? pal.Gold : pal.Border),
+                StrokeThickness = onVideo ? 0 : 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 999 },
-                Content = Lbl(items[i], 13, 600, sel ? pal.OnGold : pal.Text),
+                Content = Lbl(items[i], 13, 600, onVideo ? "#FFFFFF" : sel ? pal.OnGold : pal.Text),
             };
             if (pick != null)
             {
@@ -1450,25 +1450,22 @@ public sealed partial class RootPage : ContentPage
 
     View FeedAct(string icon, string label, bool on, Action click)
     {
-        var circle = new Grid
+        // BoxView picks up the implicit style BackgroundColor, which paints a square behind the circle.
+        var circle = new Border
         {
             WidthRequest = 40,
             HeightRequest = 40,
+            BackgroundColor = Color.FromRgba(0, 0, 0, 0.45),
+            StrokeThickness = 0,
+            Stroke = Colors.Transparent,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 },
             HorizontalOptions = LayoutOptions.Center,
+            Padding = 0,
         };
-        circle.Add(new BoxView
-        {
-            WidthRequest = 40,
-            HeightRequest = 40,
-            CornerRadius = 20,
-            Color = Color.FromRgba(0, 0, 0, 0.45),
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-        });
         var glyph = Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18);
         glyph.HorizontalOptions = LayoutOptions.Center;
         glyph.VerticalOptions = LayoutOptions.Center;
-        circle.Add(glyph);
+        circle.Content = glyph;
         var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 4, WidthRequest = 52 };
         col.Add(circle);
         col.Add(Lbl(label, 11, 600, "#FFFFFF"));
