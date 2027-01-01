@@ -51,7 +51,51 @@ public partial class MainWindow
     internal bool GalleryPreviewIsClipForTest()
     {
         if (effectsGallery == null) return false;
-        return FindPreview(effectsGallery) is Image img && img.Source != null && img.Tag as string == "fx-preview";
+        if (FindPreview(effectsGallery) is not Image img || img.Source == null || img.Tag as string != "fx-preview") return false;
+        return PreviewHasPicture(img.Source);
+    }
+
+    internal bool GalleryHeroBadgeFitsForTest()
+    {
+        if (effectsGallery == null) return false;
+        double widest = 0;
+        int n = 0;
+        CollectFreeBadges(effectsGallery, ref widest, ref n);
+        return n > 0 && widest > 8 && widest < 72;
+    }
+
+    static void CollectFreeBadges(DependencyObject root, ref double widest, ref int n)
+    {
+        if (root is Border b && b.Child is TextBlock tb && tb.Text == "FREE" && b.ActualWidth > 0)
+        {
+            n++;
+            widest = Math.Max(widest, b.ActualWidth);
+        }
+        int c = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < c; i++)
+            CollectFreeBadges(VisualTreeHelper.GetChild(root, i), ref widest, ref n);
+    }
+
+    static bool PreviewHasPicture(ImageSource source)
+    {
+        const int w = 48, h = 28;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+            dc.DrawImage(source, new Rect(0, 0, w, h));
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        var px = new byte[w * h * 4];
+        rtb.CopyPixels(px, w * 4, 0);
+        var colors = new HashSet<int>();
+        int fallback = 0;
+        for (int i = 0; i < px.Length; i += 4)
+        {
+            int b = px[i], g = px[i + 1], r = px[i + 2];
+            colors.Add((r >> 3) << 10 | (g >> 3) << 5 | (b >> 3));
+            // The old empty-footage fallback was a flat blue field, not a clip or sample frame.
+            if (Math.Abs(r - 55) < 8 && Math.Abs(g - 110) < 8 && Math.Abs(b - 190) < 8) fallback++;
+        }
+        return colors.Count >= 8 && fallback < w * h / 3;
     }
 
     static Image? FindPreview(DependencyObject root)
@@ -420,11 +464,7 @@ public partial class MainWindow
         _ => null,
     };
 
-    ImageSource ClipStill(double w, double h)
-    {
-        var dissolve = Library.All.First(x => x.Kind == LibKind.Transition && x.TransKind != null);
-        return LibPreview.Frame(dissolve, 0, w, h, badge: false);
-    }
+    ImageSource ClipStill(double w, double h) => LibPreview.FootageStill(w, h);
 
     ImageSource ColorLookPreview(EffectsItem it, double w, double h)
     {
@@ -478,9 +518,9 @@ public partial class MainWindow
 
     UIElement PackHeroArt(PackManifest pack, double w, double h)
     {
-        var g = new Grid { Width = w, Height = h, ClipToBounds = true };
+        var g = new Grid { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
         g.Children.Add(new Image { Source = ClipStill(w, h), Stretch = Stretch.UniformToFill });
-        g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(30, 0, 0, 0), Color.FromArgb(220, 0, 0, 0), 90) });
+        g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(40, 0, 0, 0), Color.FromArgb(210, 0, 0, 0), 90) });
         _ = pack;
         return g;
     }
@@ -696,7 +736,7 @@ public partial class MainWindow
 
         var hero = new Border { Height = 250, CornerRadius = new CornerRadius(14), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 12) };
         var heroGrid = new Grid();
-        heroGrid.Children.Add(PackHeroArt(pack, 800, 250));
+        heroGrid.Children.Add(PackHeroArt(pack, 960, 250));
         heroGrid.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(220, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 0) });
         var heroText = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(22, 0, 22, 20) };
         heroText.Children.Add(Badge(p, "FREE", p.Success));
@@ -973,6 +1013,7 @@ public partial class MainWindow
     Border Badge(EffectsPalette p, string text, string color) => new()
     {
         Height = 16, CornerRadius = new CornerRadius(EffectsTokens.BadgeRadius), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(0, 0, 4, 0),
+        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         Background = new SolidColorBrush(Color.FromArgb(200, 13, 11, 8)),
         Child = new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Gb(color == p.Success ? "#7ED29A" : "#FFF8E7"), VerticalAlignment = VerticalAlignment.Center },
     };

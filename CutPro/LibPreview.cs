@@ -135,14 +135,41 @@ public static class LibPreview
         CompositionTarget.Rendering += tick;
     }
 
-    static Brush BrushA() => shotA != null
-        ? new ImageBrush(shotA) { Stretch = Stretch.UniformToFill }
-        : new SolidColorBrush(Color.FromRgb(55, 110, 190));
-    static Brush BrushB() => shotB != null
-        ? new ImageBrush(shotB) { Stretch = Stretch.UniformToFill }
-        : shotA != null
-            ? new ImageBrush(shotA) { Stretch = Stretch.UniformToFill }
-            : new SolidColorBrush(Color.FromRgb(235, 165, 55));
+    static Brush BrushA() => new ImageBrush(shotA ?? SampleStill(false)) { Stretch = Stretch.UniformToFill };
+    static Brush BrushB() => new ImageBrush(shotB ?? shotA ?? SampleStill(true)) { Stretch = Stretch.UniformToFill };
+
+    /// <summary>Clean picture of the bound clip, or the sample frame when the timeline has no picture.</summary>
+    public static ImageSource FootageStill(double w, double h)
+    {
+        var g = new DrawingGroup();
+        using (var dc = g.Open())
+            dc.DrawRectangle(BrushA(), null, new Rect(0, 0, Math.Max(8, w), Math.Max(8, h)));
+        g.Freeze();
+        var img = new DrawingImage(g); img.Freeze();
+        return img;
+    }
+
+    static ImageSource? sampleA, sampleB;
+    static ImageSource SampleStill(bool alt)
+    {
+        if (alt && sampleB != null) return sampleB;
+        if (!alt && sampleA != null) return sampleA;
+        var g = new DrawingGroup();
+        using (var dc = g.Open())
+        {
+            var sky = alt ? Color.FromRgb(92, 78, 64) : Color.FromRgb(74, 96, 112);
+            var wall = alt ? Color.FromRgb(168, 132, 92) : Color.FromRgb(186, 154, 112);
+            dc.DrawRectangle(new SolidColorBrush(sky), null, new Rect(0, 0, 320, 180));
+            dc.DrawRectangle(new SolidColorBrush(wall), null, new Rect(0, 78, 320, 102));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(48, 36, 28)), null, new Rect(0, 148, 320, 32));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(232, 196, 140)), null, new Point(alt ? 210 : 118, 52), 22, 22);
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(62, 48, 38)), null, new Rect(alt ? 36 : 188, 96, 54, 52));
+        }
+        g.Freeze();
+        var img = new DrawingImage(g); img.Freeze();
+        if (alt) sampleB = img; else sampleA = img;
+        return img;
+    }
 
     static DrawingImage TransitionFrame(Transitions.Def d, double q)
     {
@@ -388,7 +415,7 @@ public static class LibPreview
     /// <summary>MotionDuck-style title tile: real graphic drawn on pure black, lightly animated on hover.</summary>
     static ImageSource GraphicFrame(LibItem item, double q)
     {
-        string key = (item.Graphic ?? item.Name) + "|" + (int)W + "x" + (int)H;
+        string key = (item.Graphic ?? item.Name) + "|" + (int)W + "x" + (int)H + "|" + (contextKey ?? "") + "|" + (shotA == null ? "sample" : "clip");
         if (!graphicCache.TryGetValue(key, out var still))
         {
             still = RenderGraphicStill(item, W, H);
@@ -427,12 +454,8 @@ public static class LibPreview
                 var dv = new DrawingVisual();
                 using (var dc = dv.RenderOpen())
                 {
-                    dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, tw, th));
-                    double pad = Math.Min(tw, th) * 0.06;
-                    double sx = (tw - pad * 2) / rw, sy = (th - pad * 2) / rh;
-                    double s = Math.Min(sx, sy);
-                    double dw = rw * s, dh = rh * s;
-                    dc.DrawImage(bmp, new Rect((tw - dw) / 2, (th - dh) / 2, dw, dh));
+                    dc.DrawRectangle(BrushA(), null, new Rect(0, 0, tw, th));
+                    dc.DrawImage(bmp, new Rect(0, 0, tw, th));
                 }
                 var rtb = new RenderTargetBitmap(Math.Max(1, (int)tw), Math.Max(1, (int)th), 96, 96, PixelFormats.Pbgra32);
                 rtb.Render(dv);
