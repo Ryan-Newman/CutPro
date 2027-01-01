@@ -183,7 +183,7 @@ static class EffectsScenario
                 ShortsUiTest.Pump(160);
                 SaveShot(main, Path.Combine(dir, $"B-{name}-{tag}.png"));
             }
-            Shot("Browse", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
+            Shot("Browse", () => { main.ClearGalleryAppliedForTest(); main.OpenEffectsGallery(EffectsCat.Trans); });
             Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsCatalog.BuiltIn.First(i => i.Name == "Scripture lower third"); main.ApplyGalleryItem(t); main.OpenGalleryInspectorForTest(); });
             Shot("Pack", () => { PackStore.ForgetDownloadsForTest(); main.OpenEffectsGallery(EffectsCat.Packs); main.ShowPackForTest("scripture-essentials"); });
             Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); main.ApplyGalleryItem(EffectsCatalog.BuiltIn.First(i => i.Name == "Light Leak Gold")); });

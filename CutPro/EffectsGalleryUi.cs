@@ -46,6 +46,7 @@ public partial class MainWindow
     internal void SearchEffectsForTest(string q) { galleryQuery = q ?? ""; if (EffectsGalleryOpen) RebuildGallery(); }
     internal void OpenGalleryInspectorForTest() { galleryStates = false; galleryInspector = true; RebuildGallery(); }
     internal void ShowGalleryStatesForTest() { galleryStates = true; galleryInspector = false; galleryQuery = "baptism water"; RebuildGallery(); }
+    internal void ClearGalleryAppliedForTest() { galleryApplied = null; galleryToast = null; }
 
     internal void ToggleEffectsGallery()
     {
@@ -95,7 +96,7 @@ public partial class MainWindow
         bool spread = galleryCat == EffectsCat.Packs || galleryInspector || galleryStates;
         effectsGallery.HorizontalAlignment = spread ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         effectsGallery.Width = spread ? double.NaN : EffectsTokens.LibraryWidth + 28;
-        effectsGallery.Margin = new Thickness(0, 0, 0, Math.Max(84, TimelineRowHeight()));
+        effectsGallery.Margin = new Thickness(0, 0, 0, Math.Max(120, TimelineRowHeight() + 36));
     }
 
     double TimelineRowHeight()
@@ -122,9 +123,9 @@ public partial class MainWindow
         if (effectsGallery == null) return;
         var p = GalPal();
         bool spread = galleryCat == EffectsCat.Packs || galleryInspector || galleryStates;
-        effectsGallery.Background = spread ? Brushes.Transparent : Gb(p.Bg);
+        effectsGallery.Background = galleryInspector ? Brushes.Transparent : Gb(p.Bg);
         PlaceGallery();
-        var root = new DockPanel { Background = spread ? Brushes.Transparent : Gb(p.Bg) };
+        var root = new DockPanel { Background = galleryInspector ? Brushes.Transparent : Gb(p.Bg) };
         if (galleryStates)
             root.Children.Add(BuildStatesGrid(p));
         else if (galleryCat == EffectsCat.Packs && galleryPackId != null)
@@ -159,11 +160,12 @@ public partial class MainWindow
             Grid.SetColumn(insp, 4); row.Children.Add(insp);
         }
         ShowPreviewBadge(p);
-        var wrap = new DockPanel { Background = Brushes.Transparent }; 
+        // A Grid keeps the library/inspector row stretched. A DockPanel would shrink the row
+        // to its content as soon as the toast is added, which parked the inspector on the left.
+        var wrap = new Grid { Background = Brushes.Transparent };
         wrap.Children.Add(row);
         if (galleryToast != null)
         {
-            // RebuildGallery replaces the tree; the toast Border is reused and must leave its old parent first.
             if (galleryToast.Parent is Panel old) old.Children.Remove(galleryToast);
             else if (galleryToast.Parent is Decorator dec) dec.Child = null;
             galleryToast.HorizontalAlignment = HorizontalAlignment.Center;
@@ -190,9 +192,10 @@ public partial class MainWindow
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var cat = galleryCat == EffectsCat.Fav ? new EffectsCategory { Label = "Favorites", Short = "Favorites" } : EffectsCatalog.Of(galleryCat);
         var title = new StackPanel { Orientation = Orientation.Horizontal };
-        title.Children.Add(new TextBlock { Text = cat.Label, FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Gb(p.Text), VerticalAlignment = VerticalAlignment.Center });
+        title.Children.Add(new TextBlock { Text = galleryInspector ? cat.Short : cat.Label, FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Gb(p.Text), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         int count = VisibleItems().Count();
-        title.Children.Add(new TextBlock { Text = count.ToString(), FontSize = 12, Foreground = Gb(p.Text2), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        title.Children.Add(new TextBlock { Text = count.ToString(), FontSize = 12, Foreground = Gb(p.Text2), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        DockPanel.SetDock(title, Dock.Left);
         head.Children.Add(title);
         if (galleryInspector)
         {
@@ -592,7 +595,7 @@ public partial class MainWindow
     UIElement BuildPackPage(EffectsPalette p)
     {
         var pack = EffectsCatalog.StarterCatalog.Of(galleryPackId ?? "") ?? EffectsCatalog.StarterCatalog.Packs[1];
-        var row = new Grid();
+        var row = new Grid { Background = Gb(p.Bg) };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.PackAboutWidth) });
@@ -922,7 +925,7 @@ public partial class MainWindow
         var wrap = new WrapPanel();
         for (int i = 0; i < cols * 2; i++)
         {
-            var sk = new Border { Width = cardW, Height = cardW * 9 / 16, CornerRadius = new CornerRadius(12), Background = Gb(p.Raised), Margin = new Thickness(0, 0, 14, 12) };
+            var sk = new Border { Width = cardW, Height = cardW * 9 / 16, CornerRadius = new CornerRadius(12), Background = Gb(p.Border), Margin = new Thickness(0, 0, 14, 12) };
             wrap.Children.Add(sk);
         }
         return wrap;
@@ -941,7 +944,7 @@ public partial class MainWindow
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         row.Children.Add(new TextBlock { Text = label, Width = 100, Foreground = Gb(p.Text2), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
-        var box = new TextBox { Text = val, MinHeight = 30, Background = Gb(p.Raised), Foreground = Gb(p.Text), BorderBrush = Gb(p.Border), Padding = new Thickness(8, 4, 8, 4) };
+        var box = new TextBox { Text = val, MinHeight = label == "Text" ? 52 : 30, TextWrapping = label == "Text" ? TextWrapping.Wrap : TextWrapping.NoWrap, AcceptsReturn = label == "Text", Background = Gb(p.Raised), Foreground = Gb(p.Text), BorderBrush = Gb(p.Border), Padding = new Thickness(8, 4, 8, 4) };
         AutomationProperties.SetName(box, label);
         box.LostFocus += (_, _) => EditGalleryParam(label, box.Text);
         row.Children.Add(box);
@@ -1047,12 +1050,12 @@ public partial class MainWindow
 
     UIElement BuildStatesGrid(EffectsPalette p)
     {
-        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4 };
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4, Background = Gb(p.Bg) };
         grid.Children.Add(StateCell(p, "Empty: no results", EmptyStateBody(p)));
         grid.Children.Add(StateCell(p, "Loading", SkeletonGrid(p, 2, 120)));
         grid.Children.Add(StateCell(p, "Downloading a pack", DownloadState(p)));
         grid.Children.Add(StateCell(p, "Offline", OfflineState(p)));
-        return grid;
+        return new Border { Background = Gb(p.Bg), Padding = new Thickness(4), Child = grid };
     }
 
     UIElement StateCell(EffectsPalette p, string title, UIElement body)
