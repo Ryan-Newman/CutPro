@@ -7,4 +7,15 @@ namespace CutPro.Mobile;
 [Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        // CI screenshot runs pass layout and mode as intent extras.
+        if (Intent?.GetStringExtra("VEDIT_SHOTS") == "1")
+        {
+            Preferences.Default.Set("vedit.shots", true);
+            Preferences.Default.Set("vedit.shotLayout", Intent.GetStringExtra("VEDIT_LAYOUT") ?? "C");
+            Preferences.Default.Set("vedit.shotMode", Intent.GetStringExtra("VEDIT_MODE") ?? "dark");
+        }
+        base.OnCreate(savedInstanceState);
+    }
 }

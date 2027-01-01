@@ -29,6 +29,16 @@ public static class ShotRunner
     {
         var env = Environment.GetEnvironmentVariable(key);
         if (!string.IsNullOrWhiteSpace(env)) return env;
+        if (key == "VEDIT_LAYOUT")
+        {
+            var pref = Preferences.Default.Get("vedit.shotLayout", "");
+            if (!string.IsNullOrWhiteSpace(pref)) return pref;
+        }
+        if (key == "VEDIT_MODE")
+        {
+            var pref = Preferences.Default.Get("vedit.shotMode", "");
+            if (!string.IsNullOrWhiteSpace(pref)) return pref;
+        }
         try
         {
             var args = Environment.GetCommandLineArgs();

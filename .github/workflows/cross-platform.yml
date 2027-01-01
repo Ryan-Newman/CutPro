@@ -75,6 +75,20 @@ jobs:
           name: vedit-android-apk
           path: CutPro.Mobile/bin/Debug/net9.0-android/*Signed.apk
           if-no-files-found: warn
+      - name: Capture Android emulator screenshots
+        continue-on-error: true
+        run: |
+          echo "KVM check:"; ls -l /dev/kvm || true
+          sudo chmod 666 /dev/kvm || true
+          chmod +x CutPro.Mobile/build/CaptureAndroidShots.sh
+          CutPro.Mobile/build/CaptureAndroidShots.sh "$RUNNER_TEMP/android-shots"
+      - name: Upload Android screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vedit-android-shots
+          path: ${{ runner.temp }}/android-shots
+          if-no-files-found: warn
 
   mobile-ios:
     name: Mobile iOS
