@@ -125,6 +125,8 @@ for layout in C A B; do
       sleep 2
     done
     pull_shots "$dest"
+    adb exec-out run-as app.vedit.mobile cat files/preview-debug.txt > "$dest/preview-debug.txt" || true
+    adb logcat -d -t 200 > "$dest/logcat-end.txt" || true
     adb exec-out screencap -p > "$dest/framebuffer.png" || true
     if [[ "$ready" != "1" ]]; then
       echo "shots did not finish for $layout $mode" | tee -a "$OUT/FAILED.txt"
@@ -194,7 +196,9 @@ for shot in shots:
         "-frames:v", "1", "-f", "rawvideo", "-",
     ])
     yavg = (sum(raw) / len(raw)) if raw else 0
-    print(f"{shot.relative_to(root)} previewRGB={yavg:.1f}")
+    debug = shot.parent / "preview-debug.txt"
+    extra = debug.read_text().strip() if debug.exists() else "no-debug"
+    print(f"{shot.relative_to(root)} previewRGB={yavg:.1f} {extra}")
     if yavg < 28:
         failed = True
 if failed:

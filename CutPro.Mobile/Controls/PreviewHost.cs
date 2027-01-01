@@ -35,7 +35,11 @@ public sealed partial class PreviewHost : Grid
         caption.Shadow = new Shadow { Brush = Colors.Black, Offset = new Point(0, 1), Radius = 4, Opacity = 0.8f };
         Children.Add(title);
         Children.Add(caption);
-        SizeChanged += (_, _) => PlaceOverlays();
+        SizeChanged += (_, _) =>
+        {
+            PlaceOverlays();
+            EmbedNative();
+        };
         Loaded += (_, _) => StartTick();
         Unloaded += (_, _) => tick?.Stop();
         PlaceOverlays();
@@ -45,6 +49,11 @@ public sealed partial class PreviewHost : Grid
     {
         double h = Height > 1 ? Height : HeightRequest;
         if (h < 2) return;
+        if (Width > 1)
+        {
+            surface.WidthRequest = Width;
+            surface.HeightRequest = h;
+        }
         title.Margin = new Thickness(12, h * OverlayLayout.TitleTop, 12, 0);
         caption.Margin = new Thickness(16, h * OverlayLayout.CaptionTop, 16, 0);
     }

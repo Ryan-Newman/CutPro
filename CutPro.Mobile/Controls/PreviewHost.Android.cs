@@ -75,26 +75,62 @@ public sealed partial class PreviewHost
         // to the previous handler throws IllegalStateException and kills the process.
         if (view.Parent is ViewGroup oldParent)
             oldParent.RemoveView(view);
-        if (surface.Handler?.PlatformView is ViewGroup group)
+        var group = HostGroup();
+        if (group == null) return;
+        bool attached = view.Parent != group;
+        if (attached)
         {
-            bool attached = view.Parent != group;
-            if (attached)
-            {
+            // Only clear the preview surface. The PreviewHost grid also owns the title and caption views.
+            if (surface.Handler?.PlatformView == group)
                 group.RemoveAllViews();
-                group.AddView(view, new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MatchParent,
-                    ViewGroup.LayoutParams.MatchParent));
-            }
-            view.RequestLayout();
-            group.RequestLayout();
-            // Re-parenting recreates the TextureView surface. A paused player stays black until it draws again.
-            if (attached && exo != null && !wantPlay)
-            {
-                sawFrame = false;
-                exo.SeekTo((long)(pendingSeek * 1000));
-                exo.PlayWhenReady = true;
-            }
+            group.AddView(view, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MatchParent,
+                ViewGroup.LayoutParams.MatchParent));
         }
+        // Logcat showed PlayerView laid out at 0,0-0,0. Size it from the preview host after layout.
+        group.Post(() => SizePlayer(group));
+    }
+
+    ViewGroup? HostGroup()
+    {
+        if (surface.Handler?.PlatformView is ViewGroup surfaceGroup && surfaceGroup.Width > 1 && surfaceGroup.Height > 1)
+            return surfaceGroup;
+        if (Handler?.PlatformView is ViewGroup host && host.Width > 1 && host.Height > 1)
+            return host;
+        return surface.Handler?.PlatformView as ViewGroup ?? Handler?.PlatformView as ViewGroup;
+    }
+
+    void SizePlayer(ViewGroup group)
+    {
+        if (view == null) return;
+        int w = group.Width;
+        int h = group.Height;
+        if (w < 2 || h < 2)
+        {
+            float density = group.Resources?.DisplayMetrics?.Density ?? 1f;
+            w = (int)Math.Max(2, Math.Round(Math.Max(Width, surface.Width) * density));
+            h = (int)Math.Max(2, Math.Round(Math.Max(Height, surface.Height) * density));
+        }
+        if (w < 2 || h < 2) return;
+        view.LayoutParameters = new ViewGroup.LayoutParams(w, h);
+        view.Layout(0, 0, w, h);
+        if (view.Parent != group)
+        {
+            if (view.Parent is ViewGroup oldParent) oldParent.RemoveView(view);
+            group.AddView(view, new ViewGroup.LayoutParams(w, h));
+        }
+        // Re-parenting recreates the TextureView surface. A paused player stays black until it draws again.
+        if (exo != null && !wantPlay && !sawFrame)
+        {
+            exo.SeekTo((long)(pendingSeek * 1000));
+            exo.PlayWhenReady = true;
+        }
+        try
+        {
+            File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "preview-debug.txt"),
+                $"host={Width:0}x{Height:0} surface={surface.Width:0}x{surface.Height:0} group={group.Width}x{group.Height} player={view.Width}x{view.Height} parent={view.Parent?.GetType().Name} frame={sawFrame}");
+        }
+        catch { }
     }
 
     public partial void PlayNative()
