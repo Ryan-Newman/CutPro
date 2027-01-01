@@ -13,6 +13,7 @@ public sealed partial class PreviewHost
     bool handlerHooked;
     bool wantPlay;
     bool primed;
+    bool sawFrame;
     double pendingSeek;
     PlayerListener? listener;
 
@@ -21,6 +22,7 @@ public sealed partial class PreviewHost
         Release();
         wantPlay = playing;
         primed = false;
+        sawFrame = false;
         pendingSeek = seconds;
         var ctx = Platform.CurrentActivity ?? Android.App.Application.Context;
         exo = new ExoPlayerBuilder(ctx).Build();
@@ -45,13 +47,9 @@ public sealed partial class PreviewHost
         exo.SetMediaItem(MediaItem.FromUri(Android.Net.Uri.FromFile(new Java.IO.File(path))));
         exo.Prepare();
         exo.SeekTo((long)(seconds * 1000));
-        // Render the seeked frame even when the editor is paused.
+        // A paused ExoPlayer will not draw onto a surface that attaches later.
+        // Keep decoding until the first frame is on screen, then pause if the editor is paused.
         exo.PlayWhenReady = true;
-        if (!playing)
-            surface.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(1200), () =>
-            {
-                if (!wantPlay) exo?.Pause();
-            });
     }
 
     static PlayerView InflatePlayer(Android.Content.Context ctx)
@@ -79,7 +77,8 @@ public sealed partial class PreviewHost
             oldParent.RemoveView(view);
         if (surface.Handler?.PlatformView is ViewGroup group)
         {
-            if (view.Parent != group)
+            bool attached = view.Parent != group;
+            if (attached)
             {
                 group.RemoveAllViews();
                 group.AddView(view, new ViewGroup.LayoutParams(
@@ -88,6 +87,13 @@ public sealed partial class PreviewHost
             }
             view.RequestLayout();
             group.RequestLayout();
+            // Re-parenting recreates the TextureView surface. A paused player stays black until it draws again.
+            if (attached && exo != null && !wantPlay)
+            {
+                sawFrame = false;
+                exo.SeekTo((long)(pendingSeek * 1000));
+                exo.PlayWhenReady = true;
+            }
         }
     }
 
@@ -100,7 +106,7 @@ public sealed partial class PreviewHost
     public partial void PauseNative()
     {
         wantPlay = false;
-        exo?.Pause();
+        if (sawFrame) exo?.Pause();
     }
 
     public partial void SeekNative(double seconds)
@@ -122,7 +128,7 @@ public sealed partial class PreviewHost
 
     void OnFirstFrame()
     {
-        Embed();
+        sawFrame = true;
         if (!wantPlay) exo?.Pause();
     }
 

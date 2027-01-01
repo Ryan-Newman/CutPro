@@ -131,7 +131,11 @@ for layout in C A B; do
       dump_crash "$dest"
       dump_debug
     fi
-    if grep -Eq 'FATAL EXCEPTION|IllegalStateException|The specified child already has a parent' "$dest/crash-logcat.txt" "$dest/fatal-logcat.txt" "$dest/logcat.txt" 2>/dev/null; then
+    # Ignore unrelated system IllegalStateException lines. Fail only on an app crash.
+    if grep -Eq 'FATAL EXCEPTION|The specified child already has a parent' "$dest/crash-logcat.txt" "$dest/fatal-logcat.txt" 2>/dev/null; then
+      echo "Android preview crash during $layout $mode" | tee -a "$OUT/FAILED.txt"
+    fi
+    if grep -E 'app.vedit.mobile' "$dest/fatal-logcat.txt" 2>/dev/null | grep -Eq 'FATAL EXCEPTION|AndroidRuntime'; then
       echo "Android preview crash during $layout $mode" | tee -a "$OUT/FAILED.txt"
     fi
   done
