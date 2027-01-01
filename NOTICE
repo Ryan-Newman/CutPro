@@ -17,6 +17,14 @@ Copyright (c) Microsoft Corporation
 Licensed under the MIT License
 https://github.com/microsoft/onnxruntime
 
+Microsoft Visual C++ runtime
+----------------------------
+The Windows build copies the Visual C++ 2015-2022 x64 runtime DLLs
+(vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll, msvcp140_1.dll) next to
+CutPro.exe. ONNX Runtime loads those DLLs. They are redistributed under the
+Microsoft Visual C++ Redistributable terms.
+https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+
 WPF / Windows APIs
 ------------------
 Provided by the Windows / .NET desktop stack under Microsoft terms.

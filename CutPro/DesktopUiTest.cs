@@ -40,6 +40,7 @@ static class DesktopUiTest
             check("Black & Gold stays the default theme", ThemeManager.Default == "Black & Gold" && ThemeManager.Current.Name == "Black & Gold");
             check("Guided Script is the default desktop layout", DesktopTokens.DefaultLayout == DesktopLayoutKind.GuidedScript && DesktopTokens.ParseLayout(null) == DesktopLayoutKind.GuidedScript);
 
+            Section(check, "onnx runtime", () => OnnxRuntimeHost.Check(check));
             Section(check, "themes", () => CheckThemes(check));
             Section(check, "layouts", () => CheckDesktopLayouts(main, check));
             Section(check, "home import", () =>

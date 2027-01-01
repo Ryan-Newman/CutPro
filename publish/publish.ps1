@@ -35,6 +35,13 @@ dotnet publish $proj `
     -p:InformationalVersion=$ver `
     -o $OutDir
 
+# The Publish target also copies these. Run it here so a publish folder always contains the runtime
+# onnxruntime.dll needs, even when the target was skipped.
+& (Join-Path $PSScriptRoot "copy-vcredist.ps1") -Destination $OutDir
+foreach ($name in @("onnxruntime.dll", "onnxruntime_providers_shared.dll", "DirectML.dll", "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll")) {
+    if (-not (Test-Path (Join-Path $OutDir $name))) { throw "Publish output is missing $name, which Auto Clip needs on a PC without the Visual C++ redistributable." }
+}
+
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $OutDir "LICENSE.txt") -Force
 Copy-Item (Join-Path $root "NOTICE") (Join-Path $OutDir "NOTICE.txt") -Force
 

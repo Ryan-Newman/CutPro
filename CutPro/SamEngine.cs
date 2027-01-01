@@ -54,19 +54,24 @@ public sealed class SamEngine : IDisposable
 
     public SamEngine(bool preferGpu = true)
     {
+        OnnxRuntimeHost.EnsureLoaded();
         string E(string f) => Path.Combine(ModelDir, f);
         if (preferGpu)
         {
+            SessionOptions? o = null;
             try
             {
-                var o = new SessionOptions { EnableMemoryPattern = false, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
-                o.AppendExecutionProvider_DML(0);
-                enc = new InferenceSession(E(Files[0].file), o);
-                dec = new InferenceSession(E(Files[1].file), new SessionOptions());   // decoder is tiny: CPU avoids GPU round trips
-                Provider = "DirectML (GPU)";
-                return;
+                o = OnnxRuntimeHost.PreferDirectMl(out var provider);
+                if (provider.StartsWith("DirectML", StringComparison.Ordinal))
+                {
+                    enc = new InferenceSession(E(Files[0].file), o);
+                    dec = new InferenceSession(E(Files[1].file), new SessionOptions());   // decoder is tiny: CPU avoids GPU round trips
+                    Provider = provider;
+                    return;
+                }
             }
             catch { enc?.Dispose(); }
+            finally { if (Provider != "DirectML (GPU)") o?.Dispose(); }
         }
         enc = new InferenceSession(E(Files[0].file));
         dec = new InferenceSession(E(Files[1].file));

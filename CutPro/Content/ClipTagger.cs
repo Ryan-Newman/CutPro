@@ -84,6 +84,7 @@ public sealed class ClipTagger : IDisposable
 
     public ClipTagger()
     {
+        OnnxRuntimeHost.EnsureLoaded();
         var so = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL };
         vis = new InferenceSession(ModelStore.PathOf(Files[0].file), so);
         txt = new InferenceSession(ModelStore.PathOf(Files[1].file), so);
