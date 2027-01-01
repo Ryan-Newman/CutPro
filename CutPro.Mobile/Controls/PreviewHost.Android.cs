@@ -27,6 +27,8 @@ public sealed partial class PreviewHost
         }
         Embed();
         MainThread.BeginInvokeOnMainThread(Embed);
+        surface.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(120), Embed);
+        surface.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(400), Embed);
         exo.SetMediaItem(MediaItem.FromUri(Android.Net.Uri.FromFile(new Java.IO.File(path))));
         exo.Prepare();
         exo.SeekTo((long)(seconds * 1000));
@@ -46,6 +48,8 @@ public sealed partial class PreviewHost
             group.AddView(view, new Android.Views.ViewGroup.LayoutParams(
                 Android.Views.ViewGroup.LayoutParams.MatchParent,
                 Android.Views.ViewGroup.LayoutParams.MatchParent));
+            view.RequestLayout();
+            group.RequestLayout();
         }
     }
 

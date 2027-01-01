@@ -293,6 +293,8 @@ public sealed partial class RootPage : ContentPage
     {
         var pal = ThemeService.Pal;
         preview.HeightRequest = 220;
+        preview.HorizontalOptions = LayoutOptions.Fill;
+        preview.VerticalOptions = LayoutOptions.Fill;
         preview.Bind(Vm.Project, Vm.Time, Vm.Playing);
         var g = new Grid { RowDefinitions = { Auto(), new RowDefinition(220), StarRow(), Auto(), Auto() }, BackgroundColor = ThemeService.C(pal.Bg) };
         g.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl($"Clip 1 · {Fmt(Vm.Project.Duration)}", 15, 600, pal.Text), GoldPill("Export", () => Vm.Go(AppScreen.Export))), 0, 0);

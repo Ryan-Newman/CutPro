@@ -278,8 +278,8 @@ public static partial class PlatformExport
                 foreach (var line in lines)
                 {
                     nfloat height = line.title ? 90 : 120;
-                    // UIKit origin is top-left.
-                    nfloat y = line.title ? 80 : render.Height - height - 140;
+                    // UIKit origin is top-left. Keep the title inside the export-check band.
+                    nfloat y = line.title ? render.Height * 0.14f : render.Height * 0.76f;
                     var style = new NSMutableParagraphStyle { Alignment = UITextAlignment.Center };
                     var attrs = new UIStringAttributes
                     {
