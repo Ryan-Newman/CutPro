@@ -7,7 +7,7 @@ public static class AppInfo
     public const string Name = "V-Edit";
     /// <summary>Installed marketing version. Keep this, <c>CutPro.Core.csproj</c> <c>Version</c>, <c>CutPro/CutPro.csproj</c> <c>Version</c>,
     /// and <c>installer/vedit.iss</c> on the same value. <c>website/release.json</c> stays on the last uploaded installer until publish updates it.</summary>
-    public const string Version = "1.0.14";
+    public const string Version = "1.0.15";
     /// <summary>Marketing site root (Help menu / About / download page). The live host is <c>https://v-edit.app</c>.</summary>
     public const string Website = "https://v-edit.app";
     public const string ReleaseUrl = Website + "/release.json";
