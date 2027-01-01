@@ -15,8 +15,8 @@
     <FileDescription>VEdiT</FileDescription>
     <ApplicationIcon>Assets/CutPro.ico</ApplicationIcon>
     <!-- Keep in lockstep with AppInfo.Version, CutPro.Core.csproj, and installer/vedit.iss. website/release.json stays on the last uploaded installer until publish. -->
-    <Version>1.0.11</Version>
-    <InformationalVersion>1.0.11</InformationalVersion>
+    <Version>1.0.12</Version>
+    <InformationalVersion>1.0.12</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CutPro.Core\CutPro.Core.csproj" />
