@@ -225,6 +225,7 @@ public static class EffectsCatalog
 
         foreach (var pack in StarterCatalog.Packs)
         {
+            if (!pack.Builtin && pack.SizeBytes <= 0) pack.SizeBytes = 1_200_000;
             pack.ItemIds = list.Where(i => i.PackId == pack.Id).Select(i => i.Id).ToList();
             pack.Items = pack.ItemIds.Count;
         }

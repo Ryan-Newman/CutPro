@@ -184,10 +184,10 @@ static class EffectsScenario
                 SaveShot(main, Path.Combine(dir, $"B-{name}-{tag}.png"));
             }
             Shot("Browse", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
-            Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsCatalog.BuiltIn.First(i => i.Cat == EffectsCat.Titles); main.ApplyGalleryItem(t); });
+            Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsCatalog.BuiltIn.First(i => i.Name == "Scripture lower third"); main.ApplyGalleryItem(t); main.OpenGalleryInspectorForTest(); });
             Shot("Pack", () => { PackStore.ForgetDownloadsForTest(); main.OpenEffectsGallery(EffectsCat.Packs); main.ShowPackForTest("scripture-essentials"); });
-            Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); });
-            Shot("States", () => { PackStore.ForceOffline = true; main.OpenEffectsGallery(EffectsCat.Trans); main.SearchEffectsForTest("baptism water"); });
+            Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); main.ApplyGalleryItem(EffectsCatalog.BuiltIn.First(i => i.Name == "Light Leak Gold")); });
+            Shot("States", () => { main.OpenEffectsGallery(EffectsCat.Trans); main.ShowGalleryStatesForTest(); });
             PackStore.ForceOffline = false;
         }
         ThemeManager.Apply(ThemeManager.Default);
