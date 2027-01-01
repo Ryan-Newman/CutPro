@@ -134,7 +134,8 @@ if command -v vpk >/dev/null 2>&1 || dotnet tool list -g | grep -q vpk; then
   if [[ "$signed" == 1 ]]; then
     pack_args+=(--signAppIdentity "$identity" --signEntitlements "$root/packaging/macos/V-Edit.entitlements" --keychain "$keychain")
     if [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
-      xcrun notarytool store-credentials vedit-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" >/dev/null
+      # vpk is pointed at the signing keychain, so the notary profile has to live there too.
+      xcrun notarytool store-credentials vedit-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --keychain "$keychain" >/dev/null
       pack_args+=(--notaryProfile vedit-notary)
     fi
   fi
