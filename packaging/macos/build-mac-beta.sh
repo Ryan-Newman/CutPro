@@ -23,13 +23,32 @@ dotnet publish "$root/CutPro.Desktop/CutPro.Desktop.csproj" \
   -o "$publish"
 
 app="$out/stage/V-Edit.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/MonoBundle" "$app/Contents/Resources"
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
-# Keep the bundle version locked to AppInfo.
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$app/Contents/Info.plist"
-cp -R "$publish/." "$app/Contents/MacOS/"
+
+# Contents/MacOS may hold only Mach-O executables and dylibs. Managed assemblies,
+# runtimeconfig/deps JSON, and other data live in Contents/MonoBundle. Relative
+# symlinks keep the .NET host looking beside itself without putting data in MacOS.
+while IFS= read -r -d '' item; do
+  name="$(basename "$item")"
+  if file "$item" | grep -q 'Mach-O'; then
+    cp "$item" "$app/Contents/MacOS/$name"
+  else
+    cp "$item" "$app/Contents/MonoBundle/$name"
+    ln -s "../MonoBundle/$name" "$app/Contents/MacOS/$name"
+  fi
+done < <(find "$publish" -maxdepth 1 -type f -print0)
 chmod +x "$app/Contents/MacOS/CutPro.Desktop"
+
+while IFS= read -r -d '' item; do
+  if ! file "$item" | grep -q 'Mach-O'; then
+    echo "Non Mach-O file left in Contents/MacOS: $item" >&2
+    exit 1
+  fi
+done < <(find "$app/Contents/MacOS" -type f -print0)
+echo "Contents/MacOS contains only Mach-O files."
 
 icon_src="$root/CutPro/Assets/CutPro.ico"
 if [[ -f "$icon_src" ]] && command -v sips >/dev/null && command -v iconutil >/dev/null; then
@@ -42,26 +61,55 @@ if [[ -f "$icon_src" ]] && command -v sips >/dev/null && command -v iconutil >/d
   iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns" || echo "App icon conversion skipped."
 fi
 
+sign_one() {
+  local target="$1"
+  shift
+  codesign --force --options runtime --timestamp \
+    --sign "$identity" \
+    --keychain "$keychain" \
+    "$@" \
+    "$target"
+}
+
 signed=0
+keychain=""
 if [[ -n "${MACOS_CERTIFICATE_P12:-}" && -n "${MACOS_CERTIFICATE_PASSWORD:-}" ]]; then
   keychain="$out/vedit-signing.keychain-db"
   cert="$out/developer-id.p12"
-  echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$cert"
+  # The secret is base64. Strip whitespace so a wrapped LibreSSL export still decodes.
+  printf '%s' "$MACOS_CERTIFICATE_P12" | tr -d '\r\n ' | base64 -D > "$cert"
   security create-keychain -p "${MACOS_KEYCHAIN_PASSWORD:-vedit-ci}" "$keychain"
   security set-keychain-settings -lut 21600 "$keychain"
   security unlock-keychain -p "${MACOS_KEYCHAIN_PASSWORD:-vedit-ci}" "$keychain"
-  security import "$cert" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+  security list-keychains -d user -s "$keychain" $(security list-keychains -d user | sed 's/"//g')
+  security import "$cert" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productsign
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${MACOS_KEYCHAIN_PASSWORD:-vedit-ci}" "$keychain"
-  codesign --force --deep --options runtime --timestamp \
-    --entitlements "$root/packaging/macos/V-Edit.entitlements" \
-    --sign "$identity" \
-    --keychain "$keychain" \
-    "$app"
-  codesign --verify --deep --strict "$app"
+  security find-identity -v -p codesigning "$keychain"
+
+  # Sign nested Mach-O files first. Entitlements belong on the app bundle only.
+  while IFS= read -r -d '' bin; do
+    if [[ "$(basename "$bin")" == "CutPro.Desktop" ]]; then
+      continue
+    fi
+    sign_one "$bin"
+  done < <(find "$app/Contents/MacOS" -type f -print0)
+
+  sign_one "$app" --entitlements "$root/packaging/macos/V-Edit.entitlements"
+  codesign --verify --deep --strict --verbose=2 "$app"
+  codesign -dv --verbose=4 "$app" 2>&1 | sed -n '1,20p'
+  codesign -d --entitlements :- "$app" || true
   signed=1
-  echo "Signed $app as $identity."
+  echo "Signed $app as $identity with the hardened runtime."
 else
   echo "Signing skipped: missing MACOS_CERTIFICATE_P12 or MACOS_CERTIFICATE_PASSWORD."
+fi
+
+if [[ "$signed" == 1 ]]; then
+  zip="$out/V-Edit-${version}-${rid}-notarize.zip"
+  ditto -c -k --keepParent "$app" "$zip"
+  "$root/packaging/macos/notarize.sh" "$zip" "$app"
+else
+  echo "Notarization skipped: the app is not signed."
 fi
 
 dmg="$out/V-Edit-${version}-${rid}.dmg"
@@ -69,19 +117,25 @@ hdiutil create -volname "V-Edit" -srcfolder "$app" -ov -format UDZO "$dmg"
 echo "Wrote $dmg"
 
 if [[ "$signed" == 1 ]]; then
-  "$root/packaging/macos/notarize.sh" "$app"
-  "$root/packaging/macos/notarize.sh" "$dmg"
+  codesign --force --timestamp --sign "$identity" --keychain "$keychain" "$dmg"
+  codesign --verify --strict --verbose=2 "$dmg"
+  "$root/packaging/macos/notarize.sh" "$dmg" "$dmg"
+  echo "spctl app:"
+  spctl -a -vv --type execute "$app"
+  echo "spctl dmg:"
+  spctl -a -vv -t open --context context:primary-signature "$dmg"
 else
-  echo "Notarization skipped: the app is not signed."
+  echo "Gatekeeper check skipped: the app is not signed."
 fi
 
 if command -v vpk >/dev/null 2>&1 || dotnet tool list -g | grep -q vpk; then
   export PATH="$PATH:$HOME/.dotnet/tools"
   pack_args=(pack -u VEdit -v "$version" -p "$publish" -e CutPro.Desktop --packTitle "V-Edit" --packAuthors "Ryan Newman" -o "$out/velopack" -r "$rid" --bundleId app.vedit.desktop)
   if [[ "$signed" == 1 ]]; then
-    pack_args+=(--signAppIdentity "$identity" --signEntitlements "$root/packaging/macos/V-Edit.entitlements")
+    pack_args+=(--signAppIdentity "$identity" --signEntitlements "$root/packaging/macos/V-Edit.entitlements" --keychain "$keychain")
     if [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
-      xcrun notarytool store-credentials vedit-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" >/dev/null
+      # vpk is pointed at the signing keychain, so the notary profile has to live there too.
+      xcrun notarytool store-credentials vedit-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --keychain "$keychain" >/dev/null
       pack_args+=(--notaryProfile vedit-notary)
     fi
   fi
@@ -92,6 +146,5 @@ else
   exit 1
 fi
 
-# ditto keeps the bundle structure in the uploaded zip.
 ditto -c -k --keepParent "$app" "$out/V-Edit-${version}-${rid}.app.zip"
 echo "Mac beta artifacts are in $out"
