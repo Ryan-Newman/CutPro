@@ -42,6 +42,7 @@ public sealed partial class RootPage : ContentPage
         {
             if (built) return;
             built = true;
+            await SampleMedia.EnsureAsync();
             session.LoadLibrary();
             if (ShotRunner.Active) { Vm.SeedSampleLibrary(); ShotRunner.Attach(this); }
             else if (session.Library.Count > 0)
@@ -51,8 +52,11 @@ public sealed partial class RootPage : ContentPage
                 Vm.Project = session.Project;
             }
             else Vm.SeedSampleLibrary();
+            foreach (var project in Vm.Library) AttachSample(project);
+            AttachSample(Vm.Project);
             Rebuild();
             await ShotRunner.RunIfRequested(this);
+            await ExportCheck.RunIfRequested();
         };
     }
 
@@ -103,7 +107,7 @@ public sealed partial class RootPage : ContentPage
         actions.Add(GhostBtn("Files", async () => await ImportFiles()), 1);
         var cardBody = new VerticalStackLayout { Spacing = 8 };
         cardBody.Add(Icon("spark", pal.GoldText, 22));
-        cardBody.Add(Lbl(Vm.Plain ? "Turn Sunday's sermon into Shorts" : "Turn a sermon into Shorts", 22, 700, pal.Text));
+        cardBody.Add(Lbl(Vm.Plain ? "Turn Sunday's sermon into Shorts" : "Turn a sermon into Shorts", Compact ? 18 : 22, 700, pal.Text));
         cardBody.Add(Lbl("Pick a long video. V-Edit finds the best moments, captions them and frames the speaker, all on this phone.", 15, 400, pal.Text2));
         cardBody.Add(actions);
         var card = new Border
@@ -122,7 +126,7 @@ public sealed partial class RootPage : ContentPage
         stack.Add(RowBetween(Lbl("Latest Shorts", 17, 700, pal.Text), Link("All " + Vm.Project.Shorts.Count, () => Vm.Go(AppScreen.Results))));
         var row = new HorizontalStackLayout { Spacing = 8 };
         foreach (var s in Vm.Project.Shorts.Take(3).Select((c, i) => (c, i)))
-            row.Add(ScoreCard(s.c, s.i, 74, 124));
+            row.Add(ScoreCard(s.c, s.i, 74, Compact ? 78 : 124));
         stack.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = row });
         return Scroll(stack);
     }
@@ -483,13 +487,13 @@ public sealed partial class RootPage : ContentPage
         var s = Vm.CurrentShort() ?? Vm.Project.Shorts.First();
         var g = new Grid { BackgroundColor = ThemeService.C("#000000") };
         g.Add(Thumb(Vm.FeedIndex, -1, -1));
-        preview.Bind(Vm.Project, s.Start, true);
+        preview.Bind(Vm.Project, Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35), true);
         g.Add(preview);
         var top = TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl($"{Vm.FeedIndex + 1} of {Vm.Project.Shorts.Count}", 13, 700, "#FFFFFF"), IconBtn("grid", () => { Vm.ShowGrid = true; Rebuild(); }));
         g.Add(top);
         var actions = new VerticalStackLayout
         {
-            VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End, Margin = 10, Spacing = 12,
+            VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(8, 10, 10, 10), Spacing = 18,
             Children =
             {
                 FeedAct("heart", "Like", s.Liked, () => { Vm.LikeCurrent(); Haptics.Play(HapticKind.Like); }),
@@ -505,7 +509,7 @@ public sealed partial class RootPage : ContentPage
             Background = new LinearGradientBrush(new GradientStopCollection { new(Colors.Transparent, 0), new(Color.FromRgba(0, 0, 0, 0.85), 1) }, new Point(0, 0), new Point(0, 1)),
             Children =
             {
-                new HorizontalStackLayout { Spacing = 8, Children = { Ring(s.Score / 100.0, 44, s.Score.ToString()), Lbl(s.Title, 17, 800, "#FFFFFF") } },
+                new HorizontalStackLayout { Spacing = 8, Children = { Ring(s.Score / 100.0, 44, s.Score.ToString(), onVideo: true), Lbl(s.Title, 17, 800, "#FFFFFF") } },
                 Lbl($"{Fmt(s.Duration)} · from {Timecode(s.Start)}", 11, 500, "#FFFFFF"),
                 Chips(new[] { $"Hook {s.Hook}", $"Flow {s.Flow}", $"Value {s.Value}" }, -1),
                 Lbl(s.Reason, 13, 400, "#FFFFFF"),
@@ -533,10 +537,14 @@ public sealed partial class RootPage : ContentPage
         if (Vm.Layout == MobileLayoutKind.ClipFirst)
         {
             box.Add(Seg(new[] { "Presets", "Highlight", "Position", "Lines" }, 0));
-            var car = new HorizontalStackLayout { Spacing = 6 };
+            var car = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Start };
             for (int i = 0; i < DesignTokens.CaptionPresets.Length; i++)
-                car.Add(PresetTile(i, carousel: true));
-            box.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = car });
+            {
+                var tile = PresetTile(i, carousel: true);
+                tile.Margin = new Thickness(0, 0, 6, 6);
+                car.Add(tile);
+            }
+            box.Add(car);
             var colors = new HorizontalStackLayout { Spacing = 8 };
             colors.Add(Lbl("Highlight color", 13, 500, pal.Text2));
             foreach (var hex in DesignTokens.HighlightColors)
@@ -683,9 +691,10 @@ public sealed partial class RootPage : ContentPage
                 item = GoldCircle("plus", () => Vm.Go(AppScreen.Picker));
             else
             {
+                bool on = TabActive(label);
                 var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center };
-                col.Add(Icon(TabIcon(label), pal.GoldText, Vm.Layout == MobileLayoutKind.GuidedSteps ? 22 : 18));
-                col.Add(Lbl(label, Vm.Layout == MobileLayoutKind.GuidedSteps ? 13 : 11, 600, pal.GoldText));
+                col.Add(Icon(TabIcon(label), on ? pal.GoldText : pal.Text2, Vm.Layout == MobileLayoutKind.GuidedSteps ? 22 : 18));
+                col.Add(Lbl(label, Vm.Layout == MobileLayoutKind.GuidedSteps ? 13 : 11, 600, on ? pal.GoldText : pal.Text2));
                 var tap = new TapGestureRecognizer();
                 tap.Tapped += (_, _) => OnTab(label);
                 col.GestureRecognizers.Add(tap);
@@ -1037,22 +1046,7 @@ public sealed partial class RootPage : ContentPage
         return v;
     }
 
-    Label Icon(string name, string hex, double size) => new()
-    {
-        Text = Glyph(name), FontSize = size, TextColor = ThemeService.C(hex),
-        HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center,
-    };
-
-    static string Glyph(string n) => n switch
-    {
-        "plus" => "+", "spark" => "✦", "search" => "⌕", "gear" => "⚙", "x" => "✕",
-        "chevL" => "‹", "play" => "▶", "undo" => "↶", "redo" => "↷", "heart" => "♥",
-        "pencil" => "✎", "share" => "⇧", "grid" => "▦", "cc" => "CC", "crop" => "▢",
-        "wave" => "〰", "scissors" => "✂", "film" => "🎞", "music" => "♪", "layers" => "☰",
-        "home" => "⌂", "cal" => "▦", "user" => "☺", "folder" => "📁", "text" => "T",
-        "book" => "▤", "down" => "↓", "trash" => "⌫", "vol" => "♪",
-        _ => "•",
-    };
+    View Icon(string name, string hex, double size) => new StrokeIcon(name, ThemeService.C(hex), size, fill: name == "heart" && hex == "#FFD25A");
 
     View Link(string text, Action click)
     {
@@ -1125,8 +1119,19 @@ public sealed partial class RootPage : ContentPage
 
     View Thumb(int k, double w, double h)
     {
-        string[] scene = { "#3B2A1A", "#1F2A3A", "#2E2236", "#1E3328", "#3A1F1F", "#2A2A2A" };
-        var box = new BoxView { Color = ThemeService.C(scene[Math.Abs(k) % scene.Length]), CornerRadius = 8 };
+        var img = new Image
+        {
+            Source = SampleMedia.Poster(k),
+            Aspect = Aspect.AspectFill,
+            BackgroundColor = ThemeService.C("#3B2A1A"),
+        };
+        var box = new Border
+        {
+            StrokeThickness = 0,
+            Padding = 0,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = w < 0 && h < 0 ? 0 : 8 },
+            Content = img,
+        };
         if (w > 0) box.WidthRequest = w;
         if (h > 0) box.HeightRequest = h;
         return box;
@@ -1153,7 +1158,11 @@ public sealed partial class RootPage : ContentPage
         var thumb = Thumb(k, w > 0 ? w : -1, h);
         stack.Add(thumb);
         stack.Add(Lbl(s.Score.ToString(), 15, 700, pal.GoldText));
-        stack.Add(Lbl(s.Title, 13, 600, pal.Text));
+        var title = Lbl(s.Title, 13, 600, pal.Text);
+        title.MaxLines = 2;
+        title.LineBreakMode = LineBreakMode.TailTruncation;
+        if (w > 0) title.WidthRequest = w;
+        stack.Add(title);
         SemanticProperties.SetDescription(stack, $"Score {s.Score}: Hook {s.Hook}, Flow {s.Flow}, Value {s.Value}");
         return stack;
     }
@@ -1265,19 +1274,36 @@ public sealed partial class RootPage : ContentPage
         };
     }
 
-    View Ring(double frac, double size, string? label = null)
+    View Ring(double frac, double size, string? label = null, bool onVideo = false)
     {
         var pal = ThemeService.Pal;
-        return new Border
-        {
-            WidthRequest = size, HeightRequest = size,
-            Stroke = ThemeService.C(pal.Gold), StrokeThickness = 6,
-            BackgroundColor = ThemeService.C(pal.Raised),
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = (float)(size / 2) },
-            HorizontalOptions = LayoutOptions.Center,
-            Content = Lbl(label ?? $"{frac * 100:0}%", size * 0.28, 700, pal.Text),
-        };
+        var color = onVideo ? ThemeService.C("#FFD25A") : ThemeService.C(pal.Gold);
+        var track = onVideo ? Color.FromRgba(255, 255, 255, 64) : ThemeService.C(pal.Border);
+        var text = onVideo ? Colors.White : ThemeService.C(pal.Text);
+        return new ScoreRing(frac, size, label ?? $"{frac * 100:0}%", color, track, text, size >= 100 ? 8 : 4);
     }
+
+    static bool Compact => DeviceDisplay.MainDisplayInfo.Height / Math.Max(1, DeviceDisplay.MainDisplayInfo.Density) < 740;
+
+    static void AttachSample(MobileProject project)
+    {
+        foreach (var media in project.Media)
+        {
+            if (string.IsNullOrWhiteSpace(media.Path) || !File.Exists(media.Path))
+                media.Path = SampleMedia.VideoPath;
+        }
+    }
+
+    bool TabActive(string label) => label switch
+    {
+        "Home" or "Make" or "Clips" => Vm.Screen == AppScreen.Home,
+        "Shorts" => Vm.Screen == AppScreen.Results,
+        "Edit" => Vm.Screen is AppScreen.Editor or AppScreen.Timeline,
+        "Calendar" or "Schedule" => Vm.Screen == AppScreen.Calendar,
+        "Projects" => Vm.Screen == AppScreen.Projects,
+        "Settings" or "Me" => Vm.Screen == AppScreen.Settings,
+        _ => false,
+    };
 
     View Bar(double frac)
     {
@@ -1310,7 +1336,7 @@ public sealed partial class RootPage : ContentPage
         bool on = Vm.Project.CaptionPreset == DesignTokens.CaptionPresetIds[i];
         var tile = new Border
         {
-            WidthRequest = carousel ? 72 : -1,
+            WidthRequest = carousel ? 104 : -1,
             Padding = 6,
             Stroke = ThemeService.C(on ? pal.Gold : pal.Border),
             StrokeThickness = on ? 2 : 1,
@@ -1346,8 +1372,18 @@ public sealed partial class RootPage : ContentPage
 
     View FeedAct(string icon, string label, bool on, Action click)
     {
-        var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center };
-        col.Add(Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18));
+        var circle = new Border
+        {
+            WidthRequest = 40,
+            HeightRequest = 40,
+            BackgroundColor = Color.FromRgba(0, 0, 0, 0.45),
+            StrokeThickness = 0,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 },
+            HorizontalOptions = LayoutOptions.Center,
+            Content = Icon(icon, on ? "#FFD25A" : "#FFFFFF", 18),
+        };
+        var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 4, WidthRequest = 52 };
+        col.Add(circle);
         col.Add(Lbl(label, 11, 600, "#FFFFFF"));
         var tap = new TapGestureRecognizer(); tap.Tapped += (_, _) => click();
         col.GestureRecognizers.Add(tap);

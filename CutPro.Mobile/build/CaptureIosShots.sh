@@ -117,6 +117,35 @@ for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 done
 
+# Burn-in check on the Pro Max simulator: export a dark clip and inspect one frame.
+xcrun simctl boot "$PRO" 2>/dev/null || true
+xcrun simctl bootstatus "$PRO" -b
+xcrun simctl uninstall "$PRO" app.vedit.mobile 2>/dev/null || true
+xcrun simctl install "$PRO" "$APP"
+SIMCTL_CHILD_VEDIT_EXPORT_CHECK=1 xcrun simctl launch --terminate-running-process "$PRO" app.vedit.mobile -VEDIT_EXPORT_CHECK 1 || true
+dest="$(xcrun simctl get_app_container "$PRO" app.vedit.mobile data)"
+result=""
+for i in $(seq 1 40); do
+  for cand in "$dest/Documents/export-check/result.txt" "$dest/Library/export-check/result.txt" "$dest/Library/Application Support/export-check/result.txt"; do
+    if [[ -f "$cand" ]]; then result="$cand"; break; fi
+  done
+  [[ -n "$result" ]] && break
+  result="$(find "$dest" -name result.txt -path '*export-check*' | head -1 || true)"
+  [[ -n "$result" ]] && break
+  sleep 2
+done
+mkdir -p "$OUT/export-check"
+if [[ -z "$result" ]]; then
+  echo "iOS export check produced no result" | tee "$OUT/export-check/result.txt"
+  exit 1
+fi
+cp "$result" "$OUT/export-check/result.txt"
+cp "$(dirname "$result")/frame.png" "$OUT/export-check/frame.png" || true
+echo "export check: $(cat "$OUT/export-check/result.txt")"
+grep -q '^PASS' "$OUT/export-check/result.txt"
+xcrun simctl terminate "$PRO" app.vedit.mobile 2>/dev/null || true
+xcrun simctl shutdown "$PRO" 2>/dev/null || true
+
 count="$(find "$OUT" -name '*.png' | wc -l | tr -d ' ')"
 echo "Wrote $count screenshots under $OUT"
 if [[ "$count" -lt 8 ]]; then

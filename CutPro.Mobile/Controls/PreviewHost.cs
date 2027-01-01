@@ -46,6 +46,7 @@ public sealed partial class PreviewHost : Grid
             fallback.IsVisible = false;
             surface.IsVisible = true;
             double local = media == null || hit == null ? 0 : hit.Value.clip.SourceIn + hit.Value.local;
+            local = SampleMedia.MapTime(media!.Path, local);
             if (loaded != media.Path)
             {
                 loaded = media.Path;
@@ -66,8 +67,8 @@ public sealed partial class PreviewHost : Grid
             else if (media != null && media.Kind == MobileMediaKind.Image && File.Exists(media.Path))
                 fallback.Source = ImageSource.FromFile(media.Path);
             else
-                fallback.Source = null;
-            fallback.BackgroundColor = ThemeService.C("#1F2A3A");
+                fallback.Source = SampleMedia.Poster(0);
+            fallback.BackgroundColor = ThemeService.C("#3B2A1A");
         }
 
         var t = project.Titles.FirstOrDefault(x => time >= x.Start && time < x.Start + x.Duration);

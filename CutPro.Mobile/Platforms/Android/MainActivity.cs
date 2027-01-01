@@ -16,6 +16,8 @@ public class MainActivity : MauiAppCompatActivity
             Preferences.Default.Set("vedit.shotLayout", Intent.GetStringExtra("VEDIT_LAYOUT") ?? "C");
             Preferences.Default.Set("vedit.shotMode", Intent.GetStringExtra("VEDIT_MODE") ?? "dark");
         }
+        if (Intent?.GetStringExtra("VEDIT_EXPORT_CHECK") == "1")
+            Preferences.Default.Set("vedit.exportCheck", true);
         base.OnCreate(savedInstanceState);
     }
 }

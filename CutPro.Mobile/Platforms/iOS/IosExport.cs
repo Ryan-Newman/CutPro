@@ -1,8 +1,11 @@
 using AVFoundation;
+using CoreAnimation;
 using CoreGraphics;
 using CoreMedia;
+using CoreText;
 using CutPro;
 using Foundation;
+using UIKit;
 
 namespace CutPro.Mobile;
 
@@ -120,6 +123,7 @@ public static partial class PlatformExport
         exporter.OutputUrl = NSUrl.FromFilename(outputPath);
         exporter.OutputFileType = AVFileTypes.Mpeg4.GetConstant()!;
         exporter.ShouldOptimizeForNetworkUse = true;
+        BurnText(project, videoComposition, render);
         exporter.VideoComposition = videoComposition;
 
         await ExportSessionAsync(exporter);
@@ -218,6 +222,73 @@ public static partial class PlatformExport
         var tcs = new TaskCompletionSource();
         exporter.ExportAsynchronously(() => tcs.TrySetResult());
         return tcs.Task;
+    }
+
+    static void BurnText(MobileProject project, AVMutableVideoComposition videoComposition, CGSize render)
+    {
+        var parent = new CALayer { Frame = new CGRect(0, 0, render.Width, render.Height) };
+        var videoLayer = new CALayer { Frame = parent.Frame };
+        parent.AddSublayer(videoLayer);
+
+        foreach (var title in project.Titles)
+            parent.AddSublayer(TextLayer(title.Text, title.Start, title.Start + title.Duration, render, title: title.Role != "caption", gold: true));
+
+        if (project.BurnCaptions)
+        {
+            foreach (var cap in project.Captions)
+                parent.AddSublayer(TextLayer(cap.Text, cap.Start, cap.End, render, title: false, gold: false));
+        }
+
+        videoComposition.AnimationTool = AVVideoCompositionCoreAnimationTool.FromLayer(parent, videoLayer);
+    }
+
+    static CATextLayer TextLayer(string text, double start, double end, CGSize render, bool title, bool gold)
+    {
+        // AVFoundation's animation tool uses a bottom-left origin.
+        nfloat height = title ? 90 : 120;
+        nfloat y = title ? render.Height - height - 80 : 140;
+        var layer = new CATextLayer
+        {
+            String = new NSString(text ?? ""),
+            FontSize = title ? 52 : 44,
+            ForegroundColor = gold ? new CGColor(0.94f, 0.82f, 0.35f, 1f) : UIColor.White.CGColor,
+            AlignmentMode = CATextLayer.AlignmentCenter,
+            Wrapped = true,
+            Frame = new CGRect(36, y, render.Width - 72, height),
+            Opacity = 0,
+            ContentsScale = 2,
+        };
+        layer.AddAnimation(OpacityAnim(start, end), "burn");
+        return layer;
+    }
+
+    static CAAnimation OpacityAnim(double start, double end)
+    {
+        var show = CABasicAnimation.FromKeyPath("opacity");
+        show.From = NSNumber.FromFloat(0);
+        show.To = NSNumber.FromFloat(1);
+        show.BeginTime = AVCoreAnimation.BeginTimeAtZero + Math.Max(0, start);
+        show.Duration = 0.01;
+        show.FillMode = CAFillMode.Forwards;
+        show.RemovedOnCompletion = false;
+
+        var hide = CABasicAnimation.FromKeyPath("opacity");
+        hide.From = NSNumber.FromFloat(1);
+        hide.To = NSNumber.FromFloat(0);
+        hide.BeginTime = AVCoreAnimation.BeginTimeAtZero + Math.Max(start + 0.05, end);
+        hide.Duration = 0.01;
+        hide.FillMode = CAFillMode.Forwards;
+        hide.RemovedOnCompletion = false;
+
+        var group = new CAAnimationGroup
+        {
+            Animations = new[] { show, hide },
+            Duration = Math.Max(end, start) + 1,
+            BeginTime = AVCoreAnimation.BeginTimeAtZero,
+            FillMode = CAFillMode.Forwards,
+            RemovedOnCompletion = false,
+        };
+        return group;
     }
 
     static CGAffineTransform CoverTransform(AVAssetTrack track, CGSize render, double pan)
