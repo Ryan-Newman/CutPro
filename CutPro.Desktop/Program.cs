@@ -10,6 +10,9 @@ static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (!args.Any(a => a is "--selftest" or "--core-check" or "--layoutshot"))
+            Velopack.VelopackApp.Build().Run();
+
         if (args.Any(a => a is "--selftest" or "--core-check"))
         {
             int core = CutPro.CoreSelfTest.Run();

@@ -20,6 +20,8 @@
     <PackageReference Include="Avalonia.HarfBuzz" Version="12.2.2" />
     <!-- CPU Whisper for captions on Windows, macOS, and Linux. Mobile keeps its own ONNX reference. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.4" />
+    <!-- Mac beta updates replace the .app bundle. Windows WPF keeps its own installer updater. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/Fonts/*.ttf" />

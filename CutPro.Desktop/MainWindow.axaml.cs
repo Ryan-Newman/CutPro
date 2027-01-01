@@ -1526,7 +1526,7 @@ public partial class MainWindow : Window
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(got.Path, DesktopUpdate.InstallerArguments(dir)) { UseShellExecute = true });
                     updateNote = "The installer is running. V-Edit will close so the update can finish.";
                 }
-                else updateNote = "The Mac package was downloaded and its SHA-256 matched. Velopack install lands with the Mac beta.";
+                else updateNote = DesktopVelopack.Apply(got.Path);
             }
             win.Close();
             ShowSettings();
