@@ -120,7 +120,19 @@ public sealed partial class PreviewHost
             if (view.Parent is ViewGroup oldParent) oldParent.RemoveView(view);
             group.AddView(view, new ViewGroup.LayoutParams(w, h));
         }
+        // MAUI's ContentViewGroup does not layout a PlayerView added beside its own children.
+        int widthSpec = Android.Views.View.MeasureSpec.MakeMeasureSpec(w, MeasureSpecMode.Exactly);
+        int heightSpec = Android.Views.View.MeasureSpec.MakeMeasureSpec(h, MeasureSpecMode.Exactly);
+        view.Measure(widthSpec, heightSpec);
+        view.Layout(0, 0, w, h);
         var surfaceView = view.VideoSurfaceView;
+        if (surfaceView != null)
+        {
+            surfaceView.Measure(widthSpec, heightSpec);
+            surfaceView.Layout(0, 0, w, h);
+        }
+        if (exo != null && !sawFrame)
+            exo.PlayWhenReady = true;
         try
         {
             File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "preview-debug.txt"),
