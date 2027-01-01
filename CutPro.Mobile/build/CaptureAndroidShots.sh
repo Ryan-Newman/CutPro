@@ -104,6 +104,7 @@ for layout in C A B; do
     adb exec-out screencap -p > "$dest/framebuffer.png" || true
     if [[ "$ready" != "1" ]]; then
       echo "shots did not finish for $layout $mode" | tee -a "$OUT/FAILED.txt"
+      adb logcat -d -t 400 > "$dest/fail-logcat.txt" || true
       dump_debug
     fi
   done
@@ -115,6 +116,7 @@ adb shell am start -W -n "$ACT" --es VEDIT_EXPORT_CHECK 1
 ready=0
 for i in $(seq 1 60); do
   if app_has files/export-check/result.txt; then ready=1; break; fi
+  if app_has files/export-check/started.txt; then echo "export check started"; fi
   sleep 2
 done
 mkdir -p "$OUT/export-check"

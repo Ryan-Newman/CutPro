@@ -27,6 +27,7 @@ public static partial class ExportCheck
     {
         if (!Active) return;
         Directory.CreateDirectory(OutDir);
+        File.WriteAllText(Path.Combine(OutDir, "started.txt"), "started");
         string result = Path.Combine(OutDir, "result.txt");
         try
         {

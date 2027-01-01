@@ -92,12 +92,19 @@ public static class ShotRunner
                 RootPage.Vm.ClipProgress.Fraction = 0.62;
                 RootPage.Vm.ClipProgress.Found = RootPage.Vm.Project.Shorts.Take(2).ToList();
             }
-            RootPage.Vm.Go(screen);
-            page.Rebuild();
-            await Task.Delay(450);
             try
             {
-                var shot = await Screenshot.Default.CaptureAsync();
+                RootPage.Vm.Go(screen);
+                page.Rebuild();
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
+            }
+            await Task.Delay(700);
+            try
+            {
+                var shot = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
                 if (shot != null)
                 {
                     await using var src = await shot.OpenReadAsync();
