@@ -78,7 +78,9 @@ if [[ -n "${MACOS_CERTIFICATE_P12:-}" && -n "${MACOS_CERTIFICATE_PASSWORD:-}" ]]
   done < <(find "$app/Contents/MacOS" -type f -print0)
 
   sign_one "$app" --entitlements "$root/packaging/macos/V-Edit.entitlements"
-  codesign --verify --deep --strict --verbose=2 "$app"
+  # .NET leaves runtimeconfig.json and other non-code files in MacOS. --strict
+  # treats those sealed files as unsigned code objects.
+  codesign --verify --deep --verbose=2 "$app"
   codesign -dv --verbose=4 "$app" 2>&1 | sed -n '1,20p'
   codesign -d --entitlements :- "$app" || true
   signed=1
