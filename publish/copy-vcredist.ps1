@@ -53,16 +53,12 @@ function Expand-VcRedist([string]$cacheDir) {
     New-Item -ItemType Directory -Force -Path $extract | Out-Null
 
     # The bootstrapper stores the CRT files in cabinets appended to the exe.
-    # /extract and 7-Zip of the exe itself do not unpack those cabinets.
+    # Do not run the redistributable itself: /extract and /layout can install it.
     Expand-AppendedCabinets $redist $extract
 
-    $found = @{}
+    $found = Find-RuntimeDlls $extract
     foreach ($name in $required) {
-        $hit = Get-ChildItem -Path $extract -Recurse -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -eq $name -or $_.Name -eq ($name + "_amd64") } |
-            Select-Object -First 1
-        if (-not $hit) { throw "vc_redist.x64.exe did not contain $name." }
-        $found[$name] = $hit.FullName
+        if (-not $found.ContainsKey($name)) { throw "vc_redist.x64.exe did not contain $name." }
     }
 
     New-Item -ItemType Directory -Force -Path $crt | Out-Null
@@ -70,6 +66,42 @@ function Expand-VcRedist([string]$cacheDir) {
         Copy-Item $found[$name] (Join-Path $crt $name) -Force
     }
     return $crt
+}
+
+function Find-RuntimeDlls([string]$folder) {
+    $found = @{}
+    if (-not (Test-Path $folder)) { return $found }
+    foreach ($name in $required) {
+        $hit = Get-ChildItem -Path $folder -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -eq $name -or $_.Name -eq ($name + "_amd64") } |
+            Select-Object -First 1
+        if ($hit) { $found[$name] = $hit.FullName }
+    }
+    return $found
+}
+
+function Test-CabinetHeader([byte[]]$bytes, [int]$offset) {
+    if ($offset + 36 -gt $bytes.Length) { return 0 }
+    if (-not ($bytes[$offset] -eq 0x4D -and $bytes[$offset + 1] -eq 0x53 -and $bytes[$offset + 2] -eq 0x43 -and $bytes[$offset + 3] -eq 0x46)) { return 0 }
+    if ([BitConverter]::ToUInt32($bytes, $offset + 4) -ne 0) { return 0 }
+    if ([BitConverter]::ToUInt32($bytes, $offset + 12) -ne 0) { return 0 }
+    if ([BitConverter]::ToUInt32($bytes, $offset + 20) -ne 0) { return 0 }
+    if ($bytes[$offset + 25] -ne 1) { return 0 }
+    $cabSize = [BitConverter]::ToUInt32($bytes, $offset + 8)
+    if ($cabSize -lt 36) { return 0 }
+    if ($bytes.Length -gt 36 -and ($offset + $cabSize) -gt $bytes.Length) { return 0 }
+    return [int]$cabSize
+}
+
+function Read-FileHeader([string]$path, [int]$count) {
+    $fs = [System.IO.File]::OpenRead($path)
+    try {
+        $buf = New-Object byte[] $count
+        $read = $fs.Read($buf, 0, $count)
+        if ($read -lt $count) { return $null }
+        return $buf
+    }
+    finally { $fs.Dispose() }
 }
 
 function Expand-OneCabinet([string]$cabinet, [string]$destination) {
@@ -82,36 +114,38 @@ function Expand-OneCabinet([string]$cabinet, [string]$destination) {
 function Expand-AppendedCabinets([string]$redist, [string]$destination) {
     $bytes = [System.IO.File]::ReadAllBytes($redist)
     $cabIndex = 0
-    for ($i = 0; $i -le $bytes.Length - 4; $i++) {
-        if ($bytes[$i] -eq 0x4D -and $bytes[$i + 1] -eq 0x53 -and $bytes[$i + 2] -eq 0x43 -and $bytes[$i + 3] -eq 0x46) {
-            if ($i + 12 -gt $bytes.Length) { break }
-            $cabSize = [BitConverter]::ToUInt32($bytes, $i + 8)
-            if ($cabSize -lt 36 -or ($i + $cabSize) -gt $bytes.Length) { continue }
-            $cabPath = Join-Path $destination ("attached-$cabIndex.cab")
-            $cabBytes = New-Object byte[] $cabSize
-            [Array]::Copy($bytes, $i, $cabBytes, 0, $cabSize)
-            [System.IO.File]::WriteAllBytes($cabPath, $cabBytes)
-            $cabOut = Join-Path $destination ("cab-$cabIndex")
-            try { Expand-OneCabinet $cabPath $cabOut } catch { Write-Host "Skipped cabinet at offset $i : $($_.Exception.Message)" }
-            $cabIndex++
-            $i += 3
-        }
+    for ($i = 0; $i -le $bytes.Length - 36; $i++) {
+        $cabSize = Test-CabinetHeader $bytes $i
+        if ($cabSize -le 0) { continue }
+        $cabPath = Join-Path $destination ("attached-$cabIndex.cab")
+        $cabBytes = New-Object byte[] $cabSize
+        [Array]::Copy($bytes, $i, $cabBytes, 0, $cabSize)
+        [System.IO.File]::WriteAllBytes($cabPath, $cabBytes)
+        $cabOut = Join-Path $destination ("cab-$cabIndex")
+        try { Expand-OneCabinet $cabPath $cabOut } catch { Write-Host "Skipped cabinet at offset $i : $($_.Exception.Message)" }
+        $cabIndex++
+        $i += ($cabSize - 1)
+        if ((Find-RuntimeDlls $destination).Count -eq $required.Count) { return }
     }
 
-    # Nested cabinets, including extensionless payloads such as a12.
-    $pending = @(Get-ChildItem -Path $destination -Recurse -File -ErrorAction SilentlyContinue)
-    $seen = @{}
-    while ($pending.Count -gt 0) {
-        $file = $pending[0]
-        $pending = @($pending | Select-Object -Skip 1)
-        if ($seen.ContainsKey($file.FullName)) { continue }
-        $seen[$file.FullName] = $true
-        if ($file.Length -lt 4) { continue }
-        $head = [System.IO.File]::ReadAllBytes($file.FullName)[0..3]
-        if (-not ($head[0] -eq 0x4D -and $head[1] -eq 0x53 -and $head[2] -eq 0x43 -and $head[3] -eq 0x46)) { continue }
-        $nestedOut = Join-Path $file.DirectoryName ($file.BaseName + "-out")
-        try { Expand-OneCabinet $file.FullName $nestedOut } catch { continue }
-        $pending += @(Get-ChildItem -Path $nestedOut -Recurse -File -ErrorAction SilentlyContinue)
+    # Nested cabinets, including extensionless payloads such as a12. Stop once the four DLLs exist.
+    $pending = New-Object System.Collections.Generic.Queue[string]
+    Get-ChildItem -Path $destination -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $pending.Enqueue($_.FullName) }
+    $expanded = 0
+    while ($pending.Count -gt 0 -and $expanded -lt 40) {
+        $path = $pending.Dequeue()
+        $info = Get-Item $path
+        if ($info.Length -lt 36 -or $info.Length -gt 80MB) { continue }
+        $head = Read-FileHeader $path 36
+        if ($null -eq $head) { continue }
+        $cabSize = Test-CabinetHeader $head 0
+        if ($cabSize -le 0 -or $cabSize -gt $info.Length) { continue }
+        $nestedOut = Join-Path $info.DirectoryName ($info.BaseName + "-out")
+        if (Test-Path $nestedOut) { continue }
+        try { Expand-OneCabinet $path $nestedOut } catch { continue }
+        $expanded++
+        Get-ChildItem -Path $nestedOut -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $pending.Enqueue($_.FullName) }
+        if ((Find-RuntimeDlls $destination).Count -eq $required.Count) { return }
     }
 }
 
