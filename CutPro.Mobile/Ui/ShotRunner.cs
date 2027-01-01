@@ -101,9 +101,12 @@ public static class ShotRunner
             {
                 File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
             }
-            await Task.Delay(screen is AppScreen.Editor or AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1100 : 700);
+            await Task.Delay(screen is AppScreen.Editor or AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1400 : 900);
             try
             {
+                // Android can hand back the previous screen on the first capture after navigation.
+                _ = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                await Task.Delay(350);
                 var shot = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
                 if (shot != null)
                 {

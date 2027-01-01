@@ -22,8 +22,11 @@ public sealed partial class PreviewHost
         {
             handlerHooked = true;
             surface.HandlerChanged += (_, _) => Embed();
+            surface.SizeChanged += (_, _) => Embed();
+            HandlerChanged += (_, _) => Embed();
         }
         Embed();
+        MainThread.BeginInvokeOnMainThread(Embed);
         exo.SetMediaItem(MediaItem.FromUri(Android.Net.Uri.FromFile(new Java.IO.File(path))));
         exo.Prepare();
         exo.SeekTo((long)(seconds * 1000));

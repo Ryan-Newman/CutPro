@@ -219,7 +219,7 @@ public static partial class PlatformExport
                 var frame = FitFrame(request.SourceImage, render, pan);
                 var overlay = OverlayImage(project, request.CompositionTime.Seconds, render);
                 if (overlay != null)
-                    frame = overlay.ImageByCompositingOverImage(frame);
+                    frame = overlay.CreateByCompositingOverImage(frame);
                 request.Finish(frame, null);
             }
             catch (Exception ex)

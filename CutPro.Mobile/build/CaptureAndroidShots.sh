@@ -116,7 +116,7 @@ for layout in C A B; do
     dump_crash "$dest"
     marker="files/shots/$(layout_name "$layout")_$(mode_name "$mode")_DONE"
     ready=0
-    for i in $(seq 1 45); do
+    for i in $(seq 1 70); do
       if app_has "$marker"; then ready=1; break; fi
       if ! adb shell pidof app.vedit.mobile >/dev/null; then
         echo "app died during $layout $mode" | tee -a "$OUT/FAILED.txt"
