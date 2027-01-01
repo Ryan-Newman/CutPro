@@ -100,6 +100,7 @@ public static class DesktopUpdate
         if (OperatingSystem.IsMacOS())
             return release.Installer!.EndsWith(".dmg", StringComparison.OrdinalIgnoreCase)
                 || release.Installer.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase)
+                || release.Installer.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase)
                 || release.Installer.Contains("osx", StringComparison.OrdinalIgnoreCase)
                 || release.Installer.Contains("mac", StringComparison.OrdinalIgnoreCase);
         return false;
@@ -163,6 +164,8 @@ public static class DesktopUpdate
         One("updater accepts a 64-digit hash", rel != null && Sha256LooksValid(rel.Sha256));
         One("Windows installer arguments stay silent", InstallerArguments(@"C:\Program Files\V-Edit").Contains("/SILENT"));
         One("a Windows exe is not treated as a Mac package", rel != null && (!OperatingSystem.IsMacOS() || !CanApply(rel)));
+        var mac = Parse("""{"product":"V-Edit","version":"1.0.16","installer":"https://example.test/V-Edit-osx-arm64.dmg","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}""");
+        One("a Mac DMG can be applied on macOS", mac != null && (!OperatingSystem.IsMacOS() || CanApply(mac)));
         return fail;
     }
 }

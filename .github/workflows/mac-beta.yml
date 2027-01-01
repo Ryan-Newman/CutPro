@@ -1,0 +1,39 @@
+# Mac beta for the Avalonia desktop app. Does not change the WPF installer or website/release.json.
+name: Mac beta
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  mac-beta:
+    name: Mac beta (.app, DMG, Velopack)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+          global-json-file: global.json
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version 1.2.161
+      - name: Build Mac beta
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: bash packaging/macos/build-mac-beta.sh "$RUNNER_TEMP/mac-beta"
+      - name: Upload Mac beta artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-beta
+          path: |
+            ${{ runner.temp }}/mac-beta/*.dmg
+            ${{ runner.temp }}/mac-beta/*.zip
+            ${{ runner.temp }}/mac-beta/velopack
+          if-no-files-found: error

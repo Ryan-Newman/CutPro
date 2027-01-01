@@ -66,11 +66,10 @@ Solution entry: `CutPro.sln` (Core, Check, Desktop, WPF).
 
 ## Still ahead
 
-- Port of timeline / preview / export UI (Phases 2–3)
 - VideoToolbox decode and CoreML speech on Mac
 - Keychain for Mac logins; Mac VST3 bundles
 - Moving `Models` / `Editor` / `Exporter` into Core (WPF-coupled today)
-- macOS notarized `.app` and Velopack (Phase 4; needs Ryan's Developer ID)
+- Mac beta packaging lives in `packaging/macos/build-mac-beta.sh`. Signing needs `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATE_PASSWORD`. Notarization needs `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD`, and skips when any of those are missing. The WPF version stays on the shipping Windows release.
 
 ## Next steps (when continuing the port)
 
