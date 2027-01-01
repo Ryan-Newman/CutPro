@@ -11,7 +11,7 @@ public static partial class ExportCheck
 {
     private static partial Task<FramePixels> GrabFrameAsync(string video, double seconds, string pngPath)
     {
-        var asset = new AVUrlAsset(NSUrl.FromFilename(video), null);
+        var asset = new AVUrlAsset(NSUrl.FromFilename(video), new NSDictionary());
         var gen = new AVAssetImageGenerator(asset) { AppliesPreferredTrackTransform = true, RequestedTimeToleranceBefore = CMTime.Zero, RequestedTimeToleranceAfter = CMTime.Zero };
         var image = gen.CopyCGImageAtTime(CMTime.FromSeconds(seconds, 600), out _, out var err);
         if (image == null)

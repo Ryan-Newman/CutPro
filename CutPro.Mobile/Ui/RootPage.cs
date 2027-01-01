@@ -42,7 +42,8 @@ public sealed partial class RootPage : ContentPage
         {
             if (built) return;
             built = true;
-            await SampleMedia.EnsureAsync();
+            try { await SampleMedia.EnsureAsync(); }
+            catch (Exception ex) { File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "sample-media-error.txt"), ex.ToString()); }
             session.LoadLibrary();
             if (ShotRunner.Active) { Vm.SeedSampleLibrary(); ShotRunner.Attach(this); }
             else if (session.Library.Count > 0)
@@ -1283,7 +1284,14 @@ public sealed partial class RootPage : ContentPage
         return new ScoreRing(frac, size, label ?? $"{frac * 100:0}%", color, track, text, size >= 100 ? 8 : 4);
     }
 
-    static bool Compact => DeviceDisplay.MainDisplayInfo.Height / Math.Max(1, DeviceDisplay.MainDisplayInfo.Density) < 740;
+    static bool Compact
+    {
+        get
+        {
+            try { return DeviceDisplay.MainDisplayInfo.Height / Math.Max(1, DeviceDisplay.MainDisplayInfo.Density) < 740; }
+            catch { return false; }
+        }
+    }
 
     static void AttachSample(MobileProject project)
     {

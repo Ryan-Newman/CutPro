@@ -252,7 +252,6 @@ public static partial class PlatformExport
             String = new NSString(text ?? ""),
             FontSize = title ? 52 : 44,
             ForegroundColor = gold ? new CGColor(0.94f, 0.82f, 0.35f, 1f) : UIColor.White.CGColor,
-            AlignmentMode = CATextLayer.AlignmentCenter,
             Wrapped = true,
             Frame = new CGRect(36, y, render.Width - 72, height),
             Opacity = 0,
@@ -267,7 +266,7 @@ public static partial class PlatformExport
         var show = CABasicAnimation.FromKeyPath("opacity");
         show.From = NSNumber.FromFloat(0);
         show.To = NSNumber.FromFloat(1);
-        show.BeginTime = AVCoreAnimation.BeginTimeAtZero + Math.Max(0, start);
+        show.BeginTime = 1e-100 + Math.Max(0, start);
         show.Duration = 0.01;
         show.FillMode = CAFillMode.Forwards;
         show.RemovedOnCompletion = false;
@@ -275,7 +274,7 @@ public static partial class PlatformExport
         var hide = CABasicAnimation.FromKeyPath("opacity");
         hide.From = NSNumber.FromFloat(1);
         hide.To = NSNumber.FromFloat(0);
-        hide.BeginTime = AVCoreAnimation.BeginTimeAtZero + Math.Max(start + 0.05, end);
+        hide.BeginTime = 1e-100 + Math.Max(start + 0.05, end);
         hide.Duration = 0.01;
         hide.FillMode = CAFillMode.Forwards;
         hide.RemovedOnCompletion = false;
@@ -284,7 +283,7 @@ public static partial class PlatformExport
         {
             Animations = new[] { show, hide },
             Duration = Math.Max(end, start) + 1,
-            BeginTime = AVCoreAnimation.BeginTimeAtZero,
+            BeginTime = 1e-100,
             FillMode = CAFillMode.Forwards,
             RemovedOnCompletion = false,
         };
