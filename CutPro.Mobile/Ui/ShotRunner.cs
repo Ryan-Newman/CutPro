@@ -92,12 +92,24 @@ public static class ShotRunner
                 RootPage.Vm.ClipProgress.Fraction = 0.62;
                 RootPage.Vm.ClipProgress.Found = RootPage.Vm.Project.Shorts.Take(2).ToList();
             }
-            RootPage.Vm.Go(screen);
-            page.Rebuild();
-            await Task.Delay(450);
             try
             {
-                var shot = await Screenshot.Default.CaptureAsync();
+                if (screen == AppScreen.Editor)
+                    RootPage.Vm.Time = 1.0;
+                RootPage.Vm.Go(screen);
+                page.Rebuild();
+            }
+            catch (Exception ex)
+            {
+                File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
+            }
+            await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1400 : 900);
+            try
+            {
+                // Android can hand back the previous screen on the first capture after navigation.
+                _ = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
+                await Task.Delay(350);
+                var shot = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));
                 if (shot != null)
                 {
                     await using var src = await shot.OpenReadAsync();

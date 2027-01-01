@@ -1,7 +1,10 @@
 using Android.Content;
+using Android.Graphics;
 using Android.Provider;
+using Android.Text;
 using CutPro;
 using AndroidX.Media3.Common;
+using AndroidX.Media3.Effect;
 using AndroidX.Media3.Transformer;
 
 namespace CutPro.Mobile;
@@ -31,7 +34,16 @@ public static partial class PlatformExport
                     if (edited != null) items.Add(edited);
                 }
                 var sequence = new EditedMediaItemSequence.Builder(items).Build();
-                var composition = new Composition.Builder(sequence).Build();
+                var compositionBuilder = new Composition.Builder(sequence);
+                var overlay = BuildOverlay(project);
+                var videoEffects = new List<AndroidX.Media3.Common.IEffect>
+                {
+                    Presentation.CreateForWidthAndHeight(project.OutWidth, project.OutHeight, Presentation.LayoutScaleToFit),
+                };
+                if (overlay != null) videoEffects.Add(overlay);
+                var effects = new Effects(new List<AndroidX.Media3.Common.Audio.IAudioProcessor>(), videoEffects);
+                compositionBuilder.SetEffects(effects);
+                var composition = compositionBuilder.Build();
                 var transformer = new Transformer.Builder(context).AddListener(new Listener(tcs, progress)).Build();
                 transformer.Start(composition, outputPath);
             }
@@ -40,12 +52,64 @@ public static partial class PlatformExport
         return tcs.Task;
     }
 
+    static OverlayEffect? BuildOverlay(MobileProject project)
+    {
+        var overlays = new List<TextureOverlay>();
+        foreach (var title in project.Titles)
+            overlays.Add(new TimedTextOverlay(title.Text, title.Start, title.Start + title.Duration, title: title.Role != "caption", project.OutWidth, project.OutHeight));
+        if (project.BurnCaptions)
+        {
+            foreach (var cap in project.Captions)
+                overlays.Add(new TimedTextOverlay(cap.Text, cap.Start, cap.End, title: false, project.OutWidth, project.OutHeight));
+        }
+        if (overlays.Count == 0) return null;
+        return new OverlayEffect(overlays);
+    }
+
+    /// <summary>Draws one title or caption onto the exported frame while its time range is active.</summary>
+    sealed class TimedTextOverlay : BitmapOverlay
+    {
+        readonly string text;
+        readonly long startUs;
+        readonly long endUs;
+        readonly bool title;
+        readonly int width;
+        readonly int height;
+        readonly Bitmap blank = Bitmap.CreateBitmap(1, 1, Bitmap.Config.Argb8888!)!;
+
+        public TimedTextOverlay(string text, double start, double end, bool title, int width, int height)
+        {
+            this.text = text ?? "";
+            startUs = (long)(Math.Max(0, start) * 1_000_000);
+            endUs = (long)(Math.Max(start + 0.05, end) * 1_000_000);
+            this.title = title;
+            this.width = Math.Max(2, width);
+            this.height = Math.Max(2, height);
+        }
+
+        public override Bitmap GetBitmap(long presentationTimeUs)
+        {
+            if (presentationTimeUs < startUs || presentationTimeUs > endUs || text.Length == 0)
+                return blank;
+            int w = width, h = height;
+            var bmp = Bitmap.CreateBitmap(w, h, Bitmap.Config.Argb8888!)!;
+            using var canvas = new Canvas(bmp);
+            using var paint = new Android.Graphics.Paint { AntiAlias = true, Color = title ? Android.Graphics.Color.ParseColor("#F0D05A") : Android.Graphics.Color.White, TextSize = title ? 64 : 56 };
+            paint.SetTypeface(Typeface.DefaultBold);
+            paint.TextAlign = Android.Graphics.Paint.Align.Center;
+            paint.SetShadowLayer(6, 0, 2, Android.Graphics.Color.Black);
+            float top = h * (title ? (float)OverlayLayout.TitleTop : (float)OverlayLayout.CaptionTop);
+            canvas.DrawText(text, w / 2f, top - paint.Ascent(), paint);
+            return bmp;
+        }
+    }
+
     private static partial Task SaveToLibraryNativeAsync(string path)
     {
         try
         {
             var values = new ContentValues();
-            values.Put(MediaStore.Video.Media.InterfaceConsts.DisplayName, Path.GetFileName(path));
+            values.Put(MediaStore.Video.Media.InterfaceConsts.DisplayName, System.IO.Path.GetFileName(path));
             values.Put(MediaStore.Video.Media.InterfaceConsts.MimeType, "video/mp4");
             if (OperatingSystem.IsAndroidVersionAtLeast(29))
                 values.Put(MediaStore.Video.Media.InterfaceConsts.RelativePath, "Movies/V-Edit");

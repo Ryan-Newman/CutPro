@@ -42,6 +42,13 @@ public sealed partial class PreviewHost
         }
     }
 
+    public partial void EmbedNative()
+    {
+        if (surface.Handler?.PlatformView is UIView host) Embed(host);
+    }
+
+    public partial void ShowPausedFrameNative(string path, double seconds) { }
+
     public partial void PlayNative() => player?.Play();
     public partial void PauseNative() => player?.Pause();
     public partial void SeekNative(double seconds)
