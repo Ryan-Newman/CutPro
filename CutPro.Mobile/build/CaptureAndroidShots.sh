@@ -116,7 +116,7 @@ for layout in C A B; do
     dump_crash "$dest"
     marker="files/shots/$(layout_name "$layout")_$(mode_name "$mode")_DONE"
     ready=0
-    for i in $(seq 1 70); do
+    for i in $(seq 1 120); do
       if app_has "$marker"; then ready=1; break; fi
       if ! adb shell pidof app.vedit.mobile >/dev/null; then
         echo "app died during $layout $mode" | tee -a "$OUT/FAILED.txt"
@@ -178,6 +178,30 @@ if [[ "$count" -lt 8 ]]; then
   find "$OUT" -type f | head -40
   exit 1
 fi
+
+# Clip First results must be the full-bleed feed, not a stale earlier screen.
+python3 - "$OUT" <<'PY' || echo "Android results screenshot is not the feed" | tee -a "$OUT/FAILED.txt"
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+shots = sorted(root.glob("C/*/ClipFirst_*_results.png"))
+if not shots:
+    print("no Clip First results screenshots")
+    sys.exit(1)
+failed = False
+for shot in shots:
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(shot),
+        "-vf", "crop=iw*0.2:ih*0.08:iw*0.08:ih*0.16,scale=16:8,format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "-",
+    ])
+    pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
+    print(f"{shot.relative_to(root)} brown={brown}/{len(pixels)}")
+    if brown < len(pixels) * 0.6:
+        failed = True
+if failed:
+    sys.exit(1)
+PY
 
 # Editor live preview must show the sample video, not a black player surface.
 python3 - "$OUT" <<'PY' || echo "Android editor preview is black" | tee -a "$OUT/FAILED.txt"
