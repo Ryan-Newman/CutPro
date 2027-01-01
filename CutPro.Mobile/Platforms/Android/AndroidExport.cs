@@ -36,12 +36,13 @@ public static partial class PlatformExport
                 var sequence = new EditedMediaItemSequence.Builder(items).Build();
                 var compositionBuilder = new Composition.Builder(sequence);
                 var overlay = BuildOverlay(project);
-                if (overlay != null)
+                var videoEffects = new List<AndroidX.Media3.Common.IEffect>
                 {
-                    var videoEffects = new List<AndroidX.Media3.Common.IEffect> { overlay };
-                    var effects = new Effects(new List<AndroidX.Media3.Common.Audio.IAudioProcessor>(), videoEffects);
-                    compositionBuilder.SetEffects(effects);
-                }
+                    Presentation.CreateForWidthAndHeight(project.OutWidth, project.OutHeight, Presentation.LayoutScaleToFit),
+                };
+                if (overlay != null) videoEffects.Add(overlay);
+                var effects = new Effects(new List<AndroidX.Media3.Common.Audio.IAudioProcessor>(), videoEffects);
+                compositionBuilder.SetEffects(effects);
                 var composition = compositionBuilder.Build();
                 var transformer = new Transformer.Builder(context).AddListener(new Listener(tcs, progress)).Build();
                 transformer.Start(composition, outputPath);
@@ -55,11 +56,11 @@ public static partial class PlatformExport
     {
         var overlays = new List<TextureOverlay>();
         foreach (var title in project.Titles)
-            overlays.Add(new TimedTextOverlay(title.Text, title.Start, title.Start + title.Duration, title: title.Role != "caption"));
+            overlays.Add(new TimedTextOverlay(title.Text, title.Start, title.Start + title.Duration, title: title.Role != "caption", project.OutWidth, project.OutHeight));
         if (project.BurnCaptions)
         {
             foreach (var cap in project.Captions)
-                overlays.Add(new TimedTextOverlay(cap.Text, cap.Start, cap.End, title: false));
+                overlays.Add(new TimedTextOverlay(cap.Text, cap.Start, cap.End, title: false, project.OutWidth, project.OutHeight));
         }
         if (overlays.Count == 0) return null;
         return new OverlayEffect(overlays);
@@ -72,21 +73,25 @@ public static partial class PlatformExport
         readonly long startUs;
         readonly long endUs;
         readonly bool title;
+        readonly int width;
+        readonly int height;
         readonly Bitmap blank = Bitmap.CreateBitmap(1, 1, Bitmap.Config.Argb8888!)!;
 
-        public TimedTextOverlay(string text, double start, double end, bool title)
+        public TimedTextOverlay(string text, double start, double end, bool title, int width, int height)
         {
             this.text = text ?? "";
             startUs = (long)(Math.Max(0, start) * 1_000_000);
             endUs = (long)(Math.Max(start + 0.05, end) * 1_000_000);
             this.title = title;
+            this.width = Math.Max(2, width);
+            this.height = Math.Max(2, height);
         }
 
         public override Bitmap GetBitmap(long presentationTimeUs)
         {
             if (presentationTimeUs < startUs || presentationTimeUs > endUs || text.Length == 0)
                 return blank;
-            const int w = 1080, h = 1920;
+            int w = width, h = height;
             var bmp = Bitmap.CreateBitmap(w, h, Bitmap.Config.Argb8888!)!;
             using var canvas = new Canvas(bmp);
             using var paint = new Android.Graphics.Paint { AntiAlias = true, Color = title ? Android.Graphics.Color.ParseColor("#F0D05A") : Android.Graphics.Color.White, TextSize = title ? 64 : 56 };

@@ -52,9 +52,22 @@ app_has() {
   adb shell run-as app.vedit.mobile sh -c "test -f '$path' && echo YES" 2>/dev/null | tr -d '\r' | grep -q YES
 }
 
+find_app_file() {
+  local name="$1"
+  adb shell run-as app.vedit.mobile sh -c "find . -name '$name' 2>/dev/null | head -5" | tr -d '\r'
+}
+
+dump_crash() {
+  local dest="$1"
+  mkdir -p "$dest"
+  adb logcat -b crash -d > "$dest/crash-logcat.txt" || true
+  adb logcat -d -s AndroidRuntime:E DEBUG:E libc:F mono:E MonoDroid:E CRASH:E > "$dest/fatal-logcat.txt" || true
+  adb logcat -d -t 400 > "$dest/logcat.txt" || true
+}
+
 dump_debug() {
-  adb shell run-as app.vedit.mobile sh -c 'ls -la files; ls -la files/shots; ls -la files/export-check' > "$OUT/app-files.txt" 2>&1 || true
-  adb logcat -d -t 200 > "$OUT/logcat.txt" || true
+  adb shell run-as app.vedit.mobile sh -c 'pwd; ls -la; ls -la files; find . -maxdepth 4 -type f | head -80' > "$OUT/app-files.txt" 2>&1 || true
+  dump_crash "$OUT"
 }
 
 pull_shots() {
@@ -90,39 +103,54 @@ for layout in C A B; do
     dest="$OUT/$layout/$mode"
     mkdir -p "$dest"
     adb logcat -c || true
+    adb logcat -b crash -c || true
     adb shell am start -W -n "$ACT" --es VEDIT_SHOTS 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
     sleep 6
     adb shell pidof app.vedit.mobile || echo "app process is not running"
-    adb logcat -d -t 120 > "$dest/launch-logcat.txt" || true
+    dump_crash "$dest"
     marker="files/shots/$(layout_name "$layout")_$(mode_name "$mode")_DONE"
     ready=0
     for i in $(seq 1 45); do
       if app_has "$marker"; then ready=1; break; fi
+      if ! adb shell pidof app.vedit.mobile >/dev/null; then
+        echo "app died during $layout $mode" | tee -a "$OUT/FAILED.txt"
+        break
+      fi
       sleep 2
     done
     pull_shots "$dest"
     adb exec-out screencap -p > "$dest/framebuffer.png" || true
     if [[ "$ready" != "1" ]]; then
       echo "shots did not finish for $layout $mode" | tee -a "$OUT/FAILED.txt"
-      adb logcat -d -t 400 > "$dest/fail-logcat.txt" || true
+      dump_crash "$dest"
       dump_debug
+    fi
+    if grep -Eq 'FATAL EXCEPTION|IllegalStateException|The specified child already has a parent' "$dest/crash-logcat.txt" "$dest/fatal-logcat.txt" "$dest/logcat.txt" 2>/dev/null; then
+      echo "Android preview crash during $layout $mode" | tee -a "$OUT/FAILED.txt"
     fi
   done
 done
 
 adb shell am force-stop app.vedit.mobile || true
 adb shell run-as app.vedit.mobile rm -rf files/export-check || true
+adb logcat -c || true
+adb logcat -b crash -c || true
 adb shell am start -W -n "$ACT" --es VEDIT_EXPORT_CHECK 1
 ready=0
+result_path=""
 for i in $(seq 1 60); do
-  if app_has files/export-check/result.txt; then ready=1; break; fi
+  if app_has files/export-check/result.txt; then ready=1; result_path="files/export-check/result.txt"; break; fi
+  found="$(find_app_file result.txt | grep export-check | head -1 || true)"
+  if [[ -n "$found" ]]; then ready=1; result_path="$found"; break; fi
   if app_has files/export-check/started.txt; then echo "export check started"; fi
   sleep 2
 done
 mkdir -p "$OUT/export-check"
+dump_crash "$OUT/export-check"
 if [[ "$ready" == "1" ]]; then
-  adb exec-out run-as app.vedit.mobile cat files/export-check/result.txt > "$OUT/export-check/result.txt"
-  adb exec-out run-as app.vedit.mobile cat files/export-check/frame.png > "$OUT/export-check/frame.png" || true
+  adb exec-out run-as app.vedit.mobile cat "$result_path" > "$OUT/export-check/result.txt"
+  frame_path="$(dirname "$result_path")/frame.png"
+  adb exec-out run-as app.vedit.mobile cat "$frame_path" > "$OUT/export-check/frame.png" || true
 else
   echo "export check produced no result" | tee "$OUT/export-check/result.txt"
   dump_debug
@@ -136,5 +164,10 @@ if [[ "$count" -lt 8 ]]; then
   echo "Too few Android screenshots" | tee -a "$OUT/FAILED.txt"
   dump_debug
   find "$OUT" -type f | head -40
+  exit 1
+fi
+if [[ -f "$OUT/FAILED.txt" ]]; then
+  echo "Android capture reported failures:"
+  cat "$OUT/FAILED.txt"
   exit 1
 fi

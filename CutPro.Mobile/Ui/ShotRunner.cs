@@ -101,7 +101,7 @@ public static class ShotRunner
             {
                 File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
             }
-            await Task.Delay(700);
+            await Task.Delay(screen is AppScreen.Editor or AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1100 : 700);
             try
             {
                 var shot = await Screenshot.Default.CaptureAsync().WaitAsync(TimeSpan.FromSeconds(8));

@@ -50,14 +50,7 @@ public sealed partial class PreviewHost : Grid
             if (loaded != media.Path)
             {
                 loaded = media.Path;
-                try { AttachNative(media.Path, local, playing); }
-                catch (Exception)
-                {
-                    loaded = null;
-                    surface.IsVisible = false;
-                    fallback.IsVisible = true;
-                    fallback.Source = SampleMedia.Poster(0);
-                }
+                AttachNative(media.Path, local, playing);
             }
             else
             {

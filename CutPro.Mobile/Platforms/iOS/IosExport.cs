@@ -242,20 +242,33 @@ public static partial class PlatformExport
         videoComposition.AnimationTool = AVVideoCompositionCoreAnimationTool.FromLayer(parent, videoLayer);
     }
 
-    static CATextLayer TextLayer(string text, double start, double end, CGSize render, bool title, bool gold)
+    static CALayer TextLayer(string text, double start, double end, CGSize render, bool title, bool gold)
     {
         // AVFoundation's animation tool uses a bottom-left origin.
+        // Rasterize with UIKit so the export does not depend on CATextLayer drawing off-screen.
         nfloat height = title ? 90 : 120;
         nfloat y = title ? render.Height - height - 80 : 140;
-        var layer = new CATextLayer
+        var size = new CGSize(render.Width - 72, height);
+        var format = new UIGraphicsImageRendererFormat { Opaque = false, Scale = 2 };
+        var renderer = new UIGraphicsImageRenderer(size, format);
+        var image = renderer.CreateImage(_ =>
         {
-            String = new NSString(text ?? ""),
-            FontSize = title ? 52 : 44,
-            ForegroundColor = gold ? new CGColor(0.94f, 0.82f, 0.35f, 1f) : UIColor.White.CGColor,
-            Wrapped = true,
-            Frame = new CGRect(36, y, render.Width - 72, height),
-            Opacity = 0,
+            var style = new NSMutableParagraphStyle { Alignment = UITextAlignment.Center };
+            var attrs = new UIStringAttributes
+            {
+                Font = UIFont.BoldSystemFontOfSize(title ? 52 : 44),
+                ForegroundColor = gold ? UIColor.FromRGB(0.94f, 0.82f, 0.35f) : UIColor.White,
+                ParagraphStyle = style,
+            };
+            new NSString(text ?? "").DrawString(new CGRect(0, 18, size.Width, size.Height - 18), attrs);
+        });
+        var layer = new CALayer
+        {
+            Contents = image.CGImage,
+            Frame = new CGRect(36, y, size.Width, size.Height),
+            ContentsGravity = CALayer.GravityResizeAspect,
             ContentsScale = 2,
+            Opacity = 1,
         };
         layer.AddAnimation(OpacityAnim(start, end), "burn");
         return layer;

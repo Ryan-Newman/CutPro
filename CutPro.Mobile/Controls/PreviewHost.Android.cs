@@ -9,6 +9,7 @@ public sealed partial class PreviewHost
 {
     IExoPlayer? exo;
     PlayerView? view;
+    bool handlerHooked;
 
     public partial void AttachNative(string path, double seconds, bool playing)
     {
@@ -17,7 +18,11 @@ public sealed partial class PreviewHost
         exo = new ExoPlayerBuilder(ctx).Build();
         view = new PlayerView(ctx) { UseController = false };
         view.Player = exo;
-        surface.HandlerChanged += (_, _) => Embed();
+        if (!handlerHooked)
+        {
+            handlerHooked = true;
+            surface.HandlerChanged += (_, _) => Embed();
+        }
         Embed();
         exo.SetMediaItem(MediaItem.FromUri(Android.Net.Uri.FromFile(new Java.IO.File(path))));
         exo.Prepare();
@@ -28,6 +33,10 @@ public sealed partial class PreviewHost
     void Embed()
     {
         if (view == null) return;
+        // Rebuild re-parents PreviewHost. Adding PlayerView while it still belongs
+        // to the previous handler throws IllegalStateException and kills the process.
+        if (view.Parent is Android.Views.ViewGroup oldParent)
+            oldParent.RemoveView(view);
         if (surface.Handler?.PlatformView is Android.Views.ViewGroup group)
         {
             group.RemoveAllViews();
@@ -44,9 +53,15 @@ public sealed partial class PreviewHost
 
     void Release()
     {
+        if (view != null)
+        {
+            view.Player = null;
+            if (view.Parent is Android.Views.ViewGroup oldParent)
+                oldParent.RemoveView(view);
+            view = null;
+        }
         exo?.Release();
         exo = null;
-        view = null;
     }
 }
 #endif

@@ -1154,15 +1154,29 @@ public sealed partial class RootPage : ContentPage
     View ScoreCard(MobileShort s, int k, double w, double h)
     {
         var pal = ThemeService.Pal;
-        var stack = new VerticalStackLayout { Spacing = 4 };
-        if (w > 0) stack.WidthRequest = w;
+        double cardW = w > 0 ? w : 160;
+        var stack = new VerticalStackLayout { Spacing = 4, WidthRequest = w > 0 ? w : -1 };
         var thumb = Thumb(k, w > 0 ? w : -1, h);
-        stack.Add(thumb);
-        stack.Add(Lbl(s.Score.ToString(), 15, 700, pal.GoldText));
+        var badge = new Border
+        {
+            BackgroundColor = Color.FromRgba(0, 0, 0, 0.55),
+            StrokeThickness = 0,
+            Padding = 2,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
+            HorizontalOptions = LayoutOptions.Start,
+            VerticalOptions = LayoutOptions.Start,
+            Margin = new Thickness(4),
+            Content = Ring(s.Score / 100.0, 26, s.Score.ToString(), onVideo: true),
+        };
+        var frame = new Grid { WidthRequest = w > 0 ? w : -1, HeightRequest = h > 0 ? h : -1 };
+        frame.Add(thumb);
+        frame.Add(badge);
+        stack.Add(frame);
         var title = Lbl(s.Title, 13, 600, pal.Text);
         title.MaxLines = 2;
-        title.LineBreakMode = LineBreakMode.TailTruncation;
-        if (w > 0) title.WidthRequest = w;
+        title.LineBreakMode = LineBreakMode.WordWrap;
+        title.WidthRequest = cardW;
+        title.HeightRequest = 36;
         stack.Add(title);
         SemanticProperties.SetDescription(stack, $"Score {s.Score}: Hook {s.Hook}, Flow {s.Flow}, Value {s.Value}");
         return stack;
