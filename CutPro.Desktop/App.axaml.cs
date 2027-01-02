@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
 using CutPro;
 
 namespace CutPro.Desktop;
@@ -52,6 +53,28 @@ public partial class App : Application
             desktop.MainWindow = win;
             if (OperatingSystem.IsMacOS())
                 AttachMacMenu(win);
+            // Subscribe before the window opens. macOS delivers Finder / Open With files as a
+            // startup activation, and a late handler misses a cold launch.
+            if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
+            {
+                activatable.Activated += (_, e) =>
+                {
+                    if (e is not FileActivatedEventArgs fileArgs) return;
+                    foreach (var file in fileArgs.Files)
+                    {
+                        var path = DesktopOpenQueue.LocalPath(file);
+                        if (path != null) win.ReceiveOpenFile(path);
+                    }
+                };
+            }
+            if (desktop.Args != null)
+            {
+                foreach (var arg in desktop.Args)
+                {
+                    if (arg.StartsWith('-') || arg.StartsWith("-psn_", StringComparison.Ordinal)) continue;
+                    if (File.Exists(arg)) win.ReceiveOpenFile(arg);
+                }
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

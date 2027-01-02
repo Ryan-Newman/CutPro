@@ -80,6 +80,23 @@ static class EditSelfTest
             finally { try { File.Delete(mp4); } catch { } }
         }
 
+        string tour = DesktopShell.TutorialBody(DesktopLayoutKind.GuidedScript, mac: true);
+        Check("macOS Guided Script tour has no Ctrl", !tour.Contains("Ctrl", StringComparison.Ordinal), tour);
+        Check("macOS Guided Script tour uses Command", tour.Contains("⌘1", StringComparison.Ordinal) && tour.Contains("⌘↩", StringComparison.Ordinal), tour);
+        var queue = new DesktopOpenQueue();
+        var media = Path.Combine(Path.GetTempPath(), "vedit-open-" + Guid.NewGuid().ToString("N") + ".mp4");
+        File.WriteAllBytes(media, [0, 1, 2, 3]);
+        try
+        {
+            queue.Block();
+            queue.Offer(media);
+            Check("open file waits while a first-run window is open", queue.TakeReady().Count == 0 && queue.Pending.Count == 1);
+            queue.Unblock();
+            var ready = queue.TakeReady();
+            Check("open file imports after the first-run window closes", ready.Count == 1 && ready[0] == media);
+        }
+        finally { try { File.Delete(media); } catch { } }
+
         Console.WriteLine(fail == 0 ? "EDIT SELFTEST PASSED" : $"EDIT SELFTEST {fail} FAILED");
         return fail == 0 ? 0 : 1;
     }

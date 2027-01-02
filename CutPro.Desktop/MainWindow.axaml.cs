@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CutPro;
 
@@ -14,6 +15,11 @@ public partial class MainWindow : Window
     readonly DesktopSettings settings;
     readonly bool macChrome;
     readonly bool screenshotMode;
+    readonly DesktopOpenQueue openQueue = new();
+    readonly bool openCheck;
+    readonly string? openCheckResult;
+    bool windowReady;
+    bool sidebarCollapsed;
     readonly EditSession edit = EditSession.Sample();
     readonly PlaybackEngine playback;
     IReadOnlyList<AutoClipCandidate> foundClips = [];
@@ -49,15 +55,90 @@ public partial class MainWindow : Window
         shell.Changed += Rebuild;
         SizeChanged += (_, e) => shell.SetSize(e.NewSize.Width, e.NewSize.Height);
         KeyDown += OnKey;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        openCheck = Environment.GetCommandLineArgs().Contains("--open-check");
+        openCheckResult = Environment.GetEnvironmentVariable("VEDIT_OPEN_RESULT");
         Opened += (_, _) =>
         {
             if (screenshotMode) return;
+            windowReady = true;
+            if (openCheck)
+            {
+                FlushOpenFiles();
+                return;
+            }
             if (!FfmpegLocator.Find().Ok)
-                ShowMissingFfmpeg(() => { if (!settings.LayoutChosen) ShowTutorial(); });
+                ShowMissingFfmpeg(() => { if (!settings.LayoutChosen) ShowTutorial(); FlushOpenFiles(); });
             else if (!settings.LayoutChosen)
+            {
                 ShowTutorial();
+                FlushOpenFiles();
+            }
+            else FlushOpenFiles();
         };
         Rebuild();
+    }
+
+    public void ReceiveOpenFile(string path)
+    {
+        if (!DesktopOpenQueue.IsMedia(path)) return;
+        openQueue.Offer(path);
+        if (windowReady) FlushOpenFiles();
+    }
+
+    void FlushOpenFiles()
+    {
+        foreach (var path in openQueue.TakeReady())
+            ImportMedia(path);
+    }
+
+    public void ImportMedia(string path)
+    {
+        if (!File.Exists(path)) return;
+        edit.ImportMedia(path, DesktopOpenQueue.ProbeDuration(path));
+        shell.Show(DesktopScreen.Home);
+        featureNote = "Imported " + Path.GetFileName(path);
+        Rebuild();
+        Title = Path.GetFileNameWithoutExtension(path) + " · V-Edit";
+        if (openCheck && openCheckResult != null)
+        {
+            var clip = edit.Clips.FirstOrDefault(c => c.Track == 0 && c.Path == path);
+            File.WriteAllText(openCheckResult, clip == null
+                ? "missing"
+                : $"clip={clip.Path}\nscreen={shell.Screen}\nlayout={shell.Layout}\n");
+            if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
+            else
+                Close();
+        }
+    }
+
+    async Task ChooseImportFile()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import a sermon",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Video") { Patterns = ["*.mp4", "*.mov", "*.m4v", "*.mkv", "*.avi", "*.webm"] },
+            ],
+        });
+        var path = files.Count > 0 ? DesktopOpenQueue.LocalPath(files[0]) : null;
+        if (path != null) ImportMedia(path);
+    }
+
+    void OnDrop(object? sender, DragEventArgs e)
+    {
+        var files = e.DataTransfer?.TryGetFiles();
+        if (files == null) return;
+        foreach (var file in files)
+        {
+            var path = DesktopOpenQueue.LocalPath(file);
+            if (path != null) ReceiveOpenFile(path);
+        }
+        e.Handled = true;
     }
 
     public void ApplyShot(DesktopLayoutKind layout, DesktopScreen screen, DesktopThemeMode mode, bool mac, double w, double h)
@@ -297,7 +378,7 @@ public partial class MainWindow : Window
 
     Control BuildSideNav()
     {
-        bool rail = shell.Compact || shell.Screen is DesktopScreen.Edit or DesktopScreen.Captions;
+        bool rail = sidebarCollapsed || shell.Compact || shell.Screen is DesktopScreen.Edit or DesktopScreen.Captions;
         var col = new StackPanel { Spacing = 2, Margin = new Thickness(rail ? 6 : 10, 8) };
         foreach (var item in shell.NavItems)
         {
@@ -408,25 +489,31 @@ public partial class MainWindow : Window
         return new ScrollViewer { Content = col, Background = ui.Bg };
     }
 
-    Control DropZone(string line, double h) => new Border
+    Control DropZone(string line, double h)
     {
-        Height = h,
-        BorderBrush = ui.Gold,
-        BorderThickness = new Thickness(2),
-        CornerRadius = new CornerRadius(ui.R.Card),
-        Background = ui.B(ui.Mode == DesktopThemeMode.Dark ? "#0DF0D05A" : "#0FC9A227"),
-        Child = new StackPanel
+        var zone = new Border
         {
-            VerticalAlignment = VerticalAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Spacing = 6,
-            Children =
+            Height = h,
+            BorderBrush = ui.Gold,
+            BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(ui.R.Card),
+            Background = ui.B(ui.Mode == DesktopThemeMode.Dark ? "#0DF0D05A" : "#0FC9A227"),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = new StackPanel
             {
-                ui.T(line, 14, ui.Text, FontWeight.SemiBold),
-                ui.T(macChrome ? "or choose a file…  ⌘I" : "or choose a file…  Ctrl+I", 11.5, ui.Text2),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Spacing = 6,
+                Children =
+                {
+                    ui.T(line, 14, ui.Text, FontWeight.SemiBold),
+                    ui.T(macChrome ? "or choose a file…  ⌘I" : "or choose a file…  Ctrl+I", 11.5, ui.Text2),
+                },
             },
-        },
-    };
+        };
+        zone.PointerPressed += async (_, _) => await ChooseImportFile();
+        return zone;
+    }
 
     Control Transcript(bool big)
     {
@@ -909,7 +996,9 @@ public partial class MainWindow : Window
         var start = new StackPanel { Spacing = 8, Margin = new Thickness(20) };
         start.Children.Add(ui.T("Start", 20, ui.Text, FontWeight.SemiBold));
         start.Children.Add(ui.Btn("New project", true));
-        start.Children.Add(ui.Btn("Import a sermon…"));
+        var import = ui.Btn("Import a sermon…");
+        import.Click += async (_, _) => await ChooseImportFile();
+        start.Children.Add(import);
         start.Children.Add(ui.Btn("Open project…"));
         start.Children.Add(ui.T("Tip: drop a video anywhere on this page to start a project.", 11, ui.Text2));
         var left = ui.Pane(start);
@@ -1355,6 +1444,25 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (cmd && e.Key == Key.I)
+        {
+            _ = ChooseImportFile();
+            e.Handled = true;
+            return;
+        }
+        if (cmd && (e.Key == Key.Enter || e.Key == Key.Return) && shell.Layout == DesktopLayoutKind.GuidedScript)
+        {
+            if (shell.Screen != DesktopScreen.Export) shell.Next();
+            e.Handled = true;
+            return;
+        }
+        if (cmd && e.Key == Key.B && shell.Layout == DesktopLayoutKind.ClipFirstDesk)
+        {
+            sidebarCollapsed = !sidebarCollapsed;
+            Rebuild();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Delete && edit.SelectedId is { } id)
         {
             edit.RippleDelete(id);
@@ -1437,7 +1545,9 @@ public partial class MainWindow : Window
         };
         col.Children.Add(go);
         win.Content = col;
+        openQueue.Block();
         win.ShowDialog(this);
+        openQueue.Unblock();
     }
 
     void ShowLayoutTutorial(DesktopLayoutKind layout)
@@ -1462,7 +1572,9 @@ public partial class MainWindow : Window
         };
         col.Children.Add(done);
         win.Content = col;
+        openQueue.Block();
         win.ShowDialog(this);
+        openQueue.Unblock();
     }
 
     public void ShowSettingsFromMenu() => ShowSettings();
@@ -1516,7 +1628,9 @@ public partial class MainWindow : Window
         col.Children.Add(close);
         win.Content = col;
         win.Closed += (_, _) => then?.Invoke();
+        openQueue.Block();
         win.ShowDialog(this);
+        openQueue.Unblock();
     }
 
     void ShowSettings()

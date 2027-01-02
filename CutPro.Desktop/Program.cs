@@ -10,7 +10,7 @@ static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (!args.Any(a => a is "--selftest" or "--core-check" or "--layoutshot"))
+        if (!args.Any(a => a is "--selftest" or "--core-check" or "--layoutshot" or "--open-check"))
             Velopack.VelopackApp.Build().Run();
 
         if (args.Any(a => a is "--selftest" or "--core-check"))
