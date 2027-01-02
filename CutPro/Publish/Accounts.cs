@@ -27,13 +27,20 @@ public sealed class Account
 
 /// <summary>Connections for every platform, stored in %APPDATA%\CutPro\accounts.dat encrypted with Windows DPAPI (only this
 /// Windows user can read it). OAuth 2.0 authorization-code flow with PKCE in the user's browser; the redirect comes back to
-/// a one-shot listener on 127.0.0.1:53682 / localhost.</summary>
+/// a listener on 127.0.0.1:53682. Meta requires an HTTPS redirect, so Facebook and Instagram use
+/// https://v-edit.app/callback, which forwards the query to that listener. TikTok Desktop keeps the loopback redirect.</summary>
 public static class Accounts
 {
     public const int Port = 53682;
+    /// <summary>Exact redirect registered for Meta. The same string is sent in the authorize request and the token exchange.</summary>
+    public const string RelayRedirect = "https://v-edit.app/callback";
+    /// <summary>Loopback redirect for platforms that accept http://127.0.0.1, including TikTok Desktop.</summary>
+    public static string LoopbackRedirect => $"http://127.0.0.1:{Port}/callback";
     /// <summary>Opens the sign-in page (tests replace it with a scripted "browser").</summary>
     public static Action<string> OpenBrowser = url => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-    public static string Redirect(PlatformDef p) => $"http://{(p.Auth?.AuthorizeUrl.Contains("facebook.com") == true ? "localhost" : "127.0.0.1")}:{Port}/callback";
+    /// <summary>Meta (Facebook, Instagram) rejects a loopback redirect. TikTok Desktop and the other platforms keep the local listener.</summary>
+    public static bool UsesRelay(PlatformDef p) => p.Id is "facebook" or "instagram";
+    public static string Redirect(PlatformDef p) => UsesRelay(p) ? RelayRedirect : LoopbackRedirect;
     static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CutPro", "accounts.dat");
     static Dictionary<string, Account>? all;
     /// <summary>Tests: a folder for the accounts file instead of %APPDATA%.</summary>
