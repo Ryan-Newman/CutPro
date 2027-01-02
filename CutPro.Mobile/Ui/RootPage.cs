@@ -56,7 +56,8 @@ public sealed partial class RootPage : ContentPage
             if (ShotRunner.Smoke || ShotRunner.ImportSmoke)
             {
                 await ShotRunner.EnsureRealClipAsync();
-                ShotRunner.WriteEmptyLibrary();
+                if (ShotRunner.ImportSmoke) ShotRunner.WriteBlankLibrary();
+                else ShotRunner.WriteEmptyLibrary();
                 session.LoadLibrary();
                 Vm.Library.Clear();
                 Vm.Library.AddRange(session.Library);

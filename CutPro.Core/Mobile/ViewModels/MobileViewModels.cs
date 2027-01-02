@@ -24,6 +24,8 @@ public sealed class AppViewModel
     public bool ShowGrid { get; set; }
     /// <summary>True when Clips was opened from Home's All link, so that screen can show a back button.</summary>
     public bool ClipsPushed { get; set; }
+    /// <summary>True after Try a sample or a screenshot run. Normal launches leave this false.</summary>
+    public bool SampleLibrary { get; set; }
     public int GuidedStep { get; set; } = 1;
     public string GuidedKind { get; set; } = "Sermon clip";
     public AutoClipRequest ClipRequest { get; } = new();
@@ -62,6 +64,7 @@ public sealed class AppViewModel
     public void SeedSampleLibrary()
     {
         Library.Clear();
+        SampleLibrary = true;
         Library.Add(SampleProject("Grace in the Storm", 48 * 60 + 12, true));
         Library.Add(SampleProject("Youth Night recap", 3 * 60 + 40, false));
         Library.Add(SampleProject("Easter invite", 30, false));

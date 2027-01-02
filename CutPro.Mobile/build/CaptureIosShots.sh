@@ -261,7 +261,7 @@ for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
       run_one "$udid" "$size" "$layout" "$mode"
     done
   done
-  local data=""
+  data=""
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b
   data="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data 2>/dev/null || true)"

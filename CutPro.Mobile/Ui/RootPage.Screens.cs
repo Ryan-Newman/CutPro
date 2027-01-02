@@ -42,7 +42,7 @@ public sealed partial class RootPage
         stack.Add(TopBar(Wordmark(), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), avatar } }));
         var newest = Vm.Library.FirstOrDefault(HasRealVideo) ?? Vm.Library.FirstOrDefault() ?? Vm.Project;
         var card = new VerticalStackLayout { Spacing = 8 };
-        if (!HasRealVideo(newest))
+        if (!Vm.SampleLibrary && !HasRealVideo(newest))
         {
             card.Add(Lbl("UPLOAD A VIDEO", 11, 800, pal.GoldText));
             card.Add(Lbl("Choose a sermon or long video from your library.", 15, 500, pal.Text));
@@ -162,7 +162,7 @@ public sealed partial class RootPage
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 34, 800, pal.Text), null, IconBtn("search", () => Vm.Go(AppScreen.Search))));
         stack.Add(Lbl($"{Vm.Library.Count} projects · {Vm.Project.Shorts.Count} Shorts ready", 13, 500, pal.Text2));
-        if (Vm.Library.Count == 0 || !Vm.Library.Any(HasRealVideo))
+        if (!Vm.SampleLibrary && (Vm.Library.Count == 0 || !Vm.Library.Any(HasRealVideo)))
         {
             stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
             stack.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));

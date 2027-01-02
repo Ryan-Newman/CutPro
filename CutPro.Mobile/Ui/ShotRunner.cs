@@ -104,6 +104,18 @@ public static class ShotRunner
         }
     }
 
+    public static void WriteBlankLibrary()
+    {
+        string root = Path.Combine(FileSystem.AppDataDirectory, "CutPro");
+        string projects = Path.Combine(root, "projects");
+        Directory.CreateDirectory(projects);
+        foreach (var file in Directory.GetFiles(projects, "*.json"))
+            File.Delete(file);
+        var project = new MobileProject { Name = "Untitled", EditedUtc = DateTime.UtcNow };
+        project.Save(Path.Combine(root, "mobile.vedit.json"));
+        project.Save(Path.Combine(projects, "Untitled.json"));
+    }
+
     public static void WriteEmptyLibrary()
     {
         string root = Path.Combine(FileSystem.AppDataDirectory, "CutPro");
