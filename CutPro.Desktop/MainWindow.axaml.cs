@@ -401,6 +401,8 @@ public partial class MainWindow : Window
         var title = ui.T(TitleFor(), 13, ui.Text, FontWeight.Bold);
         title.VerticalAlignment = VerticalAlignment.Center;
         title.Margin = new Thickness(4, 0);
+        title.MaxWidth = 180;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
         DockPanel.SetDock(title, Dock.Left);
         row.Children.Add(pad);
         row.Children.Add(title);
@@ -433,6 +435,7 @@ public partial class MainWindow : Window
         {
             string nextLabel = shell.Screen == DesktopScreen.Export ? "Export" : ImportReady && shell.Screen == DesktopScreen.Home ? ReadyLabel() : "Next";
             var next = ui.Btn(nextLabel, true);
+            next.MaxWidth = 320;
             next.Click += (_, _) => { if (shell.Screen == DesktopScreen.Export) shell.Show(DesktopScreen.Export); else shell.Next(); };
             DockPanel.SetDock(next, Dock.Right);
             var back = ui.Btn("Back");
@@ -490,6 +493,8 @@ public partial class MainWindow : Window
     Control BuildStepBar()
     {
         int active = DesktopTokens.StepOf(shell.Screen);
+        // The ready button is wider than Next, so the Mac header keeps only the current step name.
+        bool compactSteps = shell.Compact || ImportReady;
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         for (int i = 0; i < 5; i++)
         {
@@ -507,9 +512,9 @@ public partial class MainWindow : Window
             ((TextBlock)n.Child!).HorizontalAlignment = HorizontalAlignment.Center;
             ((TextBlock)n.Child!).VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(n);
-            if (!shell.Compact || i == active)
+            if (!compactSteps || i == active)
                 row.Children.Add(ui.T(DesktopTokens.StepNames[i], 13, i == active ? ui.Text : ui.Text2, i == active ? FontWeight.Bold : FontWeight.Medium));
-            if (i < 4) row.Children.Add(new Border { Width = shell.Compact ? 10 : 22, Height = 1.5, Background = i < active ? ui.Gold : ui.Border, VerticalAlignment = VerticalAlignment.Center });
+            if (i < 4) row.Children.Add(new Border { Width = compactSteps ? 10 : 22, Height = 1.5, Background = i < active ? ui.Gold : ui.Border, VerticalAlignment = VerticalAlignment.Center });
         }
         return row;
     }
