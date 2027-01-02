@@ -8,6 +8,7 @@ public static class ShotRunner
 {
     public static bool Active => Flag("VEDIT_SHOTS", "vedit.shots");
     public static bool Smoke => Flag("VEDIT_SMOKE", "vedit.smoke");
+    public static bool ImportSmoke => Flag("VEDIT_IMPORT", "vedit.import");
 
     static bool Flag(string key, string pref)
     {
@@ -43,6 +44,11 @@ public static class ShotRunner
         if (key == "VEDIT_MODE")
         {
             var pref = Preferences.Default.Get("vedit.shotMode", "");
+            if (!string.IsNullOrWhiteSpace(pref)) return pref;
+        }
+        if (key == "VEDIT_IMPORT_FILE")
+        {
+            var pref = Preferences.Default.Get("vedit.importFile", "");
             if (!string.IsNullOrWhiteSpace(pref)) return pref;
         }
         try
@@ -82,6 +88,34 @@ public static class ShotRunner
     }
 
     /// <summary>Saved library matching a phone that imported two clips and has not found Shorts yet.</summary>
+    public static async Task EnsureRealClipAsync()
+    {
+        string dest = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+        if (File.Exists(dest) && new FileInfo(dest).Length > 32) return;
+        await using var src = await FileSystem.OpenAppPackageFileAsync("kevin-carter-portrait.mp4");
+        await using var dst = File.Create(dest);
+        await src.CopyToAsync(dst);
+    }
+
+    public static string RealClipPath()
+    {
+        string staged = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+        if (File.Exists(staged) && new FileInfo(staged).Length > 32) return staged;
+        throw new InvalidOperationException("The real talking-head clip is missing.");
+    }
+
+    public static void WriteBlankLibrary()
+    {
+        string root = Path.Combine(FileSystem.AppDataDirectory, "CutPro");
+        string projects = Path.Combine(root, "projects");
+        Directory.CreateDirectory(projects);
+        foreach (var file in Directory.GetFiles(projects, "*.json"))
+            File.Delete(file);
+        var project = new MobileProject { Name = "Untitled", EditedUtc = DateTime.UtcNow };
+        project.Save(Path.Combine(root, "mobile.vedit.json"));
+        project.Save(Path.Combine(projects, "Untitled.json"));
+    }
+
     public static void WriteEmptyLibrary()
     {
         string root = Path.Combine(FileSystem.AppDataDirectory, "CutPro");
@@ -90,7 +124,7 @@ public static class ShotRunner
         foreach (var file in Directory.GetFiles(projects, "*.json"))
             File.Delete(file);
         var project = new MobileProject { Name = "Untitled", EditedUtc = DateTime.UtcNow };
-        string path = SampleMedia.VideoPath;
+        string path = RealClipPath();
         var first = new MobileMedia
         {
             Name = "clip-a.mp4", Path = path, Kind = MobileMediaKind.Video,
@@ -111,6 +145,7 @@ public static class ShotRunner
 
     public static async Task RunIfRequested(RootPage page)
     {
+        if (ImportSmoke) { await RunImportSmoke(page); return; }
         if (Smoke) { await RunSmoke(page); return; }
         if (!Active) return;
         Directory.CreateDirectory(OutDir);
@@ -118,6 +153,40 @@ public static class ShotRunner
         var mode = ThemeService.Store.Mode;
         string prefix = $"{layout}_{mode}";
         bool failed = false;
+        async Task Shot(string name)
+        {
+            await WaitForImportOverlay(page);
+            await Task.Delay(700);
+            try
+            {
+                byte[]? stable = await CaptureStableAsync();
+                if (stable != null)
+                    await File.WriteAllBytesAsync(Path.Combine(OutDir, $"{prefix}_{name}.png"), stable);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+        }
+        try
+        {
+            RootPage.Vm.Go(AppScreen.Home);
+            page.Rebuild();
+            await Shot("upload");
+            await page.ImportVideoAsync(files: false, injected: RealClipPath());
+            await FrameLibrary.PeaksForAsync(RootPage.Vm.Project);
+            var media = RootPage.Vm.Project.Media.FirstOrDefault();
+            if (media == null || !File.Exists(media.Path) || SampleMedia.IsSample(media.Path))
+                throw new InvalidOperationException("Screenshot run did not import the real clip.");
+            if (string.IsNullOrWhiteSpace(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                throw new InvalidOperationException("Screenshot run did not write a real thumbnail.");
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            WriteError(prefix, "import", ex);
+        }
         foreach (var (screen, name) in Screens)
         {
             RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != MobileLayoutKind.ClipFeed;
@@ -145,6 +214,7 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, UiGuard.LastError);
             }
+            await WaitForImportOverlay(page);
             await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
             try
             {
@@ -184,6 +254,7 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, UiGuard.LastError);
             }
+            await WaitForImportOverlay(page);
             await Task.Delay(700);
             try
             {
@@ -220,7 +291,8 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, "tab_Clips", new InvalidOperationException("Clips did not show the empty state."));
             }
-            if (RootPage.Vm.Screen is AppScreen.Results or AppScreen.Picker or AppScreen.ClipSetup)
+            bool clipsTabRoot = label == "Clips" && RootPage.Vm.Screen == AppScreen.Results && !RootPage.Vm.ClipsPushed;
+            if (!clipsTabRoot && RootPage.Vm.Screen is AppScreen.Results or AppScreen.Picker or AppScreen.ClipSetup)
             {
                 await Step("back_" + label, () =>
                 {
@@ -253,6 +325,101 @@ public static class ShotRunner
         }
 
         File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
+    }
+
+    static async Task RunImportSmoke(RootPage page)
+    {
+        Directory.CreateDirectory(OutDir);
+        string prefix = "import_ClipFeed";
+        bool failed = false;
+        async Task Shot(string name)
+        {
+            await WaitForImportOverlay(page);
+            await Task.Delay(700);
+            try
+            {
+                byte[]? stable = await CaptureStableAsync();
+                if (stable != null)
+                    await File.WriteAllBytesAsync(Path.Combine(OutDir, $"{prefix}_{name}.png"), stable);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+        }
+
+        try
+        {
+            RootPage.Vm.SetLayout(MobileLayoutKind.ClipFeed);
+            RootPage.Vm.Go(AppScreen.Home);
+            page.Rebuild();
+            await Shot("home_empty");
+            if (!HasText(page, "Upload a video"))
+                throw new InvalidOperationException("Empty Home did not offer Upload a video.");
+            string video = LaunchValue("VEDIT_IMPORT_FILE", "");
+            if (string.IsNullOrWhiteSpace(video) || !File.Exists(video))
+                video = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+            if (string.IsNullOrWhiteSpace(video) || !File.Exists(video))
+                throw new InvalidOperationException("Import smoke needs the real talking-head clip.");
+            VideoImport.TestVideoPath = video;
+            await page.ImportVideoAsync(files: false, injected: video);
+            await Shot("autoclip");
+            var media = RootPage.Vm.Project.Media.FirstOrDefault();
+            if (media == null || !File.Exists(media.Path))
+                throw new InvalidOperationException("Import did not create a project video.");
+            if (string.IsNullOrWhiteSpace(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                throw new InvalidOperationException("Import did not write a thumbnail.");
+            if (media.Duration <= 0)
+                throw new InvalidOperationException("Import did not read a duration.");
+            if (RootPage.Vm.Screen != AppScreen.ClipSetup || !HasText(page, "Find Shorts"))
+                throw new InvalidOperationException("Import did not land on Auto Clip setup.");
+            RootPage.Vm.Go(AppScreen.Home);
+            page.Rebuild();
+            await Shot("home_imported");
+            if (!HasText(page, "Find Shorts"))
+                throw new InvalidOperationException("Home did not show the imported video.");
+            if (string.IsNullOrWhiteSpace(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                throw new InvalidOperationException("Imported home is missing the real thumbnail.");
+            if (FrameLibrary.FilmPath(media, 0, 8) == null)
+                throw new InvalidOperationException("Import did not write filmstrip frames.");
+            await FrameLibrary.PeaksForAsync(RootPage.Vm.Project);
+            var peaks = FrameLibrary.PeaksOrEmpty();
+            if (peaks.Length < 8 || peaks.Max() - peaks.Min() < 0.05f)
+                throw new InvalidOperationException("Import did not produce a real waveform.");
+            File.WriteAllText(Path.Combine(OutDir, prefix + "_wave.txt"), string.Join(",", peaks.Select(p => p.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))));
+            RootPage.Vm.Project.Shorts =
+            [
+                new MobileShort
+                {
+                    Title = RootPage.Vm.Project.Name,
+                    Start = 0,
+                    End = Math.Min(4, RootPage.Vm.Project.Duration),
+                    Score = 80, Hook = 80, Flow = 80, Value = 80,
+                    ThumbnailPath = media.ThumbnailPath,
+                    Reason = "Imported video",
+                }
+            ];
+            RootPage.Vm.Go(AppScreen.Results);
+            page.Rebuild();
+            await Shot("results");
+            RootPage.Vm.Go(AppScreen.Editor);
+            page.Rebuild();
+            await Task.Delay(1600);
+            await Shot("editor");
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            WriteError(prefix, "import", ex);
+        }
+        File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
+    }
+
+    static async Task WaitForImportOverlay(RootPage page)
+    {
+        for (int i = 0; i < 40 && HasText(page, "Copying video"); i++)
+            await Task.Delay(250);
     }
 
     static void WriteError(string prefix, string name, Exception ex) =>
@@ -289,7 +456,10 @@ public static class ShotRunner
     static bool HasText(Element root, string text)
     {
         foreach (var node in Walk(root))
+        {
             if (node is Label label && label.Text == text) return true;
+            if (node is Button button && button.Text == text) return true;
+        }
         return false;
     }
 

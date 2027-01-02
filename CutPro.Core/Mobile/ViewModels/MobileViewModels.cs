@@ -22,6 +22,8 @@ public sealed class AppViewModel
     public int FeedIndex { get; set; }
     public bool Playing { get; set; }
     public bool ShowGrid { get; set; }
+    /// <summary>True when Clips was opened from Home's All link, so that screen can show a back button.</summary>
+    public bool ClipsPushed { get; set; }
     public int GuidedStep { get; set; } = 1;
     public string GuidedKind { get; set; } = "Sermon clip";
     public AutoClipRequest ClipRequest { get; } = new();

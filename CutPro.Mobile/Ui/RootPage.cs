@@ -50,12 +50,11 @@ public sealed partial class RootPage : ContentPage
             built = true;
             try
             {
-            try { await SampleMedia.EnsureAsync(); }
-            catch (Exception ex) { File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "sample-media-error.txt"), ex.ToString()); }
-            await FrameLibrary.PeaksAsync();
-            if (ShotRunner.Smoke)
+            if (ShotRunner.Smoke || ShotRunner.ImportSmoke || ShotRunner.Active)
             {
-                ShotRunner.WriteEmptyLibrary();
+                await ShotRunner.EnsureRealClipAsync();
+                if (ShotRunner.Smoke) ShotRunner.WriteEmptyLibrary();
+                else ShotRunner.WriteBlankLibrary();
                 session.LoadLibrary();
                 Vm.Library.Clear();
                 Vm.Library.AddRange(session.Library);
@@ -65,17 +64,24 @@ public sealed partial class RootPage : ContentPage
             else
             {
                 session.LoadLibrary();
-                if (ShotRunner.Active) { Vm.SeedSampleLibrary(); ShotRunner.Attach(this); }
-                else if (session.Library.Count > 0)
+                if (session.Library.Count > 0)
                 {
                     Vm.Library.Clear();
                     Vm.Library.AddRange(session.Library);
                     Vm.Project = session.Project;
                 }
-                else Vm.SeedSampleLibrary();
+                else
+                {
+                    Vm.Library.Clear();
+                    Vm.Project = new MobileProject { Name = "Untitled" };
+                }
             }
-            foreach (var project in Vm.Library) AttachSample(project);
-            AttachSample(Vm.Project);
+            foreach (var project in Vm.Library.Append(Vm.Project).Distinct())
+            {
+                foreach (var media in project.Media.Where(m => m.Kind == MobileMediaKind.Video && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path)))
+                    await PlatformMedia.EnsureFramesAsync(media, Path.Combine(FileSystem.AppDataDirectory, "CutPro", "thumbs"));
+            }
+            await FrameLibrary.PeaksForAsync(Vm.Project);
             Rebuild();
             await ShotRunner.RunIfRequested(this);
             await ExportCheck.RunIfRequested();
@@ -119,8 +125,10 @@ public sealed partial class RootPage : ContentPage
         shown = Vm.Screen;
         shownLayout = Vm.Layout;
         shownMode = Vm.Mode;
+        bool emptyClipsTab = Vm.Screen == AppScreen.Results && Vm.CurrentShort() == null && !Vm.ClipsPushed;
         bool hideTabs = Vm.Screen is AppScreen.Editor or AppScreen.Timeline or AppScreen.Picker
-            or AppScreen.ClipSetup or AppScreen.Processing or AppScreen.Results or AppScreen.Captions or AppScreen.Export
+            or AppScreen.ClipSetup or AppScreen.Processing or AppScreen.Captions or AppScreen.Export
+            || Vm.Screen == AppScreen.Results && !emptyClipsTab
             || !Vm.Store.FirstRunDone && !ShotRunner.Active;
         tabs.IsVisible = !hideTabs && !Vm.SheetOpen;
         tabs.Content = BuildTabs();
@@ -254,7 +262,7 @@ public sealed partial class RootPage : ContentPage
         };
         ((View)plus.Content).HorizontalOptions = LayoutOptions.Center;
         ((View)plus.Content).VerticalOptions = LayoutOptions.Center;
-        BindTap(plus, () => Vm.Go(AppScreen.Picker));
+        BindTap(plus, () => _ = ImportFromLibrary());
         SemanticProperties.SetDescription(plus, "New project");
         row.Add(plus, 1, 0);
         return row;
@@ -263,7 +271,7 @@ public sealed partial class RootPage : ContentPage
     void OnTab(string label)
     {
         if (label is "Create" or "Home" or "Projects") Vm.Go(label == "Projects" ? AppScreen.Projects : AppScreen.Home);
-        else if (label is "Clips") { Vm.ShowGrid = Vm.Layout != MobileLayoutKind.ClipFeed; Vm.Go(AppScreen.Results); }
+        else if (label is "Clips") { Vm.ClipsPushed = false; Vm.ShowGrid = Vm.Layout != MobileLayoutKind.ClipFeed; Vm.Go(AppScreen.Results); }
         else if (label is "Calendar") Vm.Go(AppScreen.Calendar);
         else if (label is "Templates") Vm.Go(AppScreen.Picker);
         else Vm.Go(AppScreen.Settings);
@@ -291,24 +299,71 @@ public sealed partial class RootPage : ContentPage
         _ => "user",
     };
 
-    async Task ImportRoll()
+    public Task ImportFromLibrary() => ImportVideoAsync(files: false);
+    public Task ImportFromFiles() => ImportVideoAsync(files: true);
+
+    public async Task ImportVideoAsync(bool files, string? injected = null)
     {
         try
         {
-            var files = await MediaImport.PickAsync(this, true);
-            foreach (var f in files) await session.ImportAsync(f);
+            string? picked = injected ?? (files ? await VideoImport.PickFileAsync() : await VideoImport.PickLibraryAsync());
+            if (string.IsNullOrWhiteSpace(picked) || !File.Exists(picked)) return;
+            ShowImportProgress(0);
+            string name = Path.GetFileNameWithoutExtension(picked);
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 40) name = "Untitled";
+            session.BeginProject(name);
+            bool copying = true;
+            var progress = new Progress<double>(fraction => { if (copying) ShowImportProgress(fraction); });
+            await session.ImportAsync(picked, progress);
+            copying = false;
+            await FrameLibrary.PeaksForAsync(session.Project);
             session.Save();
+            Vm.Library.Clear();
+            Vm.Library.AddRange(session.Library);
             Vm.Project = session.Project;
-            Rebuild();
+            Vm.Go(AppScreen.ClipSetup);
         }
         catch (Exception ex) { await ShowError("Import", ex); }
+        finally { HideImportProgress(); }
     }
 
-    async Task ImportFiles()
+    void ShowImportProgress(double fraction)
     {
-        await ImportRoll();
-        Vm.Go(AppScreen.ClipSetup);
+        var pal = ThemeService.Pal;
+        var bar = new ProgressBar { Progress = fraction, ProgressColor = ThemeService.C(pal.Gold), WidthRequest = 220 };
+        sheet.IsVisible = true;
+        sheet.Content = new Grid
+        {
+            BackgroundColor = Color.FromRgba(0, 0, 0, 140),
+            Children =
+            {
+                new VerticalStackLayout
+                {
+                    Spacing = 10,
+                    Padding = 20,
+                    VerticalOptions = LayoutOptions.Center,
+                    HorizontalOptions = LayoutOptions.Center,
+                    Children =
+                    {
+                        Lbl("Copying video", 17, 750, pal.Text),
+                        bar,
+                        Lbl($"{fraction * 100:0}%", 13, 500, pal.Text2),
+                    }
+                }
+            }
+        };
     }
+
+    void HideImportProgress()
+    {
+        if (Vm.SheetOpen) return;
+        sheet.IsVisible = false;
+        sheet.Content = null;
+    }
+
+    async Task ImportRoll() => await ImportFromLibrary();
+
+    async Task ImportFiles() => await ImportFromFiles();
 
     async Task GenerateCaptions()
     {
@@ -685,18 +740,33 @@ public sealed partial class RootPage : ContentPage
 
     View Thumb(int k, double w, double h, string? path = null)
     {
-        var img = new Image
+        var source = FrameLibrary.Poster(k, path);
+        View face;
+        if (source != null)
         {
-            Source = FrameLibrary.Poster(k, path),
-            Aspect = Aspect.AspectFill,
-            BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
-        };
+            face = new Image
+            {
+                Source = source,
+                Aspect = Aspect.AspectFill,
+                BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
+            };
+        }
+        else
+        {
+            face = new Grid
+            {
+                BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
+                Children = { Icon("film", ThemeService.Pal.Text2, 22) },
+            };
+            ((View)((Grid)face).Children[0]).HorizontalOptions = LayoutOptions.Center;
+            ((View)((Grid)face).Children[0]).VerticalOptions = LayoutOptions.Center;
+        }
         var box = new Border
         {
             StrokeThickness = 0,
             Padding = 0,
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = (float)DesignTokens.RadiusClip(Vm.Layout) },
-            Content = img,
+            Content = face,
         };
         if (w > 0) box.WidthRequest = w;
         if (h > 0) box.HeightRequest = h;
@@ -709,7 +779,11 @@ public sealed partial class RootPage : ContentPage
         for (int i = 0; i < frames; i++)
         {
             row.ColumnDefinitions.Add(Star());
-            row.Add(new Image { Source = FrameLibrary.FilmFrame(i), Aspect = Aspect.AspectFill, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) }, i, 0);
+            var source = FrameLibrary.FilmFrame(Vm.Project, i, frames);
+            View cell = source != null
+                ? new Image { Source = source, Aspect = Aspect.AspectFill, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) }
+                : new Grid { BackgroundColor = ThemeService.C(ThemeService.Pal.Raised), Children = { Icon("film", ThemeService.Pal.Text2, 14) } };
+            row.Add(cell, i, 0);
         }
         return row;
     }
@@ -730,15 +804,6 @@ public sealed partial class RootPage : ContentPage
         {
             try { return DeviceDisplay.MainDisplayInfo.Height / Math.Max(1, DeviceDisplay.MainDisplayInfo.Density) < 740; }
             catch { return false; }
-        }
-    }
-
-    static void AttachSample(MobileProject project)
-    {
-        foreach (var media in project.Media)
-        {
-            if (string.IsNullOrWhiteSpace(media.Path) || !File.Exists(media.Path))
-                media.Path = SampleMedia.VideoPath;
         }
     }
 

@@ -40,27 +40,40 @@ public sealed partial class RootPage
         ((Label)avatar.Content).HorizontalTextAlignment = TextAlignment.Center;
         ((Label)avatar.Content).VerticalTextAlignment = TextAlignment.Center;
         stack.Add(TopBar(Wordmark(), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), avatar } }));
-        var newest = Vm.Library.FirstOrDefault() ?? Vm.Project;
+        var newest = Vm.Library.FirstOrDefault(HasRealVideo) ?? Vm.Library.FirstOrDefault() ?? Vm.Project;
         var card = new VerticalStackLayout { Spacing = 8 };
-        var newestLabel = Lbl("NEWEST LONG VIDEO", 11, 800, pal.GoldText);
-        newestLabel.Margin = new Thickness(0, 2, 0, 0);
-        card.Add(newestLabel);
-        double heroH = Compact ? 72 : 116;
-        var shot = new Grid { HeightRequest = heroH };
-        shot.Add(Thumb(0, -1, heroH, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
-        var badge = Lbl(Fmt(newest.Media.FirstOrDefault()?.Duration ?? newest.Duration), 11, 700, DesignTokens.VideoWhite);
-        badge.HorizontalOptions = LayoutOptions.End;
-        badge.VerticalOptions = LayoutOptions.End;
-        badge.Margin = 8;
-        shot.Add(badge);
-        card.Add(shot);
-        card.Add(Lbl(newest.Name, 15, 800, pal.Text));
-        card.Add(Lbl("Camera roll", 13, 500, pal.Text2));
-        card.Add(GoldBtn("Find Shorts", () => { Vm.Project = newest; Vm.Go(AppScreen.ClipSetup); }));
-        var links = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
-        links.Add(Link("Other video", () => Vm.Go(AppScreen.Picker)));
-        links.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
-        card.Add(links);
+        if (!HasRealVideo(newest))
+        {
+            card.Add(Lbl("UPLOAD A VIDEO", 11, 800, pal.GoldText));
+            card.Add(Lbl("Choose a sermon or long video from your library.", 15, 500, pal.Text));
+            card.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
+            var emptyLinks = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
+            emptyLinks.Add(Link("Files", async () => await ImportFromFiles()));
+            emptyLinks.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
+            card.Add(emptyLinks);
+        }
+        else
+        {
+            var newestLabel = Lbl("NEWEST LONG VIDEO", 11, 800, pal.GoldText);
+            newestLabel.Margin = new Thickness(0, 2, 0, 0);
+            card.Add(newestLabel);
+            double heroH = Compact ? 72 : 116;
+            var shot = new Grid { HeightRequest = heroH };
+            shot.Add(Thumb(0, -1, heroH, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
+            var badge = Lbl(Fmt(newest.Media.FirstOrDefault()?.Duration ?? newest.Duration), 11, 700, DesignTokens.VideoWhite);
+            badge.HorizontalOptions = LayoutOptions.End;
+            badge.VerticalOptions = LayoutOptions.End;
+            badge.Margin = 8;
+            shot.Add(badge);
+            card.Add(shot);
+            card.Add(Lbl(newest.Name, 15, 800, pal.Text));
+            card.Add(Lbl("Camera roll", 13, 500, pal.Text2));
+            card.Add(GoldBtn("Find Shorts", () => { Vm.Project = newest; Vm.Go(AppScreen.ClipSetup); }));
+            var links = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
+            links.Add(Link("Other video", async () => await ImportFromLibrary()));
+            links.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
+            card.Add(links);
+        }
         stack.Add(Card(card));
         var queue = Vm.Library.Skip(1).FirstOrDefault();
         if (queue != null)
@@ -73,7 +86,7 @@ public sealed partial class RootPage
             BindTap(q, () => { Vm.Project = queue; Vm.Go(AppScreen.Processing); });
             stack.Add(Card(q));
         }
-        stack.Add(RowBetween(Lbl("Ready to post", 15, 800, pal.Text), Link("All " + Vm.Project.Shorts.Count, () => { Vm.ShowGrid = false; Vm.Go(AppScreen.Results); })));
+        stack.Add(RowBetween(Lbl("Ready to post", 15, 800, pal.Text), Link("All " + Vm.Project.Shorts.Count, () => { Vm.ClipsPushed = true; Vm.ShowGrid = false; Vm.Go(AppScreen.Results); })));
         var strip = new HorizontalStackLayout { Spacing = 8 };
         int i = 0;
         foreach (var s in Vm.Project.Shorts.Take(6))
@@ -102,7 +115,7 @@ public sealed partial class RootPage
         var pal = ThemeService.Pal;
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 28, 800, pal.Text), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), IconBtn("gear", () => Vm.Go(AppScreen.Settings)) } }));
-        stack.Add(GoldBtn("New project", () => Vm.Go(AppScreen.Picker)));
+        stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
         var tools = new Grid { ColumnDefinitions = { Star(), Star(), Star(), Star() }, ColumnSpacing = 6 };
         string[][] qt = { new[] { "spark", "Auto Clip" }, new[] { "cc", "Captions" }, new[] { "wand", "Clean speech" }, new[] { "crop", "Reframe" } };
         for (int i = 0; i < 4; i++)
@@ -146,6 +159,11 @@ public sealed partial class RootPage
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 34, 800, pal.Text), null, IconBtn("search", () => Vm.Go(AppScreen.Search))));
         stack.Add(Lbl($"{Vm.Library.Count} projects · {Vm.Project.Shorts.Count} Shorts ready", 13, 500, pal.Text2));
+        if (Vm.Library.Count == 0 || !Vm.Library.Any(HasRealVideo))
+        {
+            stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
+            return Scroll(stack);
+        }
         var cont = Vm.Library.FirstOrDefault() ?? Vm.Project;
         var hero = new Grid { HeightRequest = 176 };
         hero.Add(Thumb(0, -1, 176, cont.Media.FirstOrDefault()?.ThumbnailPath));
@@ -243,7 +261,7 @@ public sealed partial class RootPage
             grid.Add(cell, i % 3, i / 3);
         }
         stack.Add(grid);
-        stack.Add(GoldBtn("Add 2", async () => { await ImportRoll(); Vm.Go(AppScreen.Editor); }));
+        stack.Add(GoldBtn("Choose video", async () => await ImportFromLibrary()));
         return Scroll(stack);
     }
 
@@ -254,10 +272,12 @@ public sealed partial class RootPage
         string template = string.IsNullOrEmpty(Vm.Project.Template) ? "Sermon Short" : Vm.Project.Template;
         stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl(template, 17, 800, pal.Text), new ContentView { WidthRequest = 16 }));
         var example = new Grid { HeightRequest = 212, WidthRequest = 132, HorizontalOptions = LayoutOptions.Center };
-        example.Add(Thumb(1, 132, 212));
+        example.Add(Thumb(1, 132, 212, Vm.Project.Media.FirstOrDefault()?.ThumbnailPath));
         example.Add(Lbl("Example", 11, 750, DesignTokens.VideoWhite));
         stack.Add(example);
-        stack.Add(Slot("Long video", Vm.Project.Name + " · " + Fmt(Vm.Project.Media.FirstOrDefault()?.Duration ?? 0), true));
+        var videoSlot = Slot("Long video", Vm.Project.Name + " · " + Fmt(Vm.Project.Media.FirstOrDefault()?.Duration ?? 0), HasRealVideo(Vm.Project));
+        BindTap(videoSlot, () => _ = ImportFromLibrary());
+        stack.Add(videoSlot);
         stack.Add(Slot("Church logo", "Optional · 1 photo", false));
         stack.Add(Slot("Music", "Soft piano · picked to fit", true));
         stack.Add(GoldBtn("Make my Shorts", async () => await RunAutoClip()));
@@ -273,6 +293,9 @@ public sealed partial class RootPage
         return Card(row);
     }
 
+    static bool HasRealVideo(MobileProject project) =>
+        project.Media.Any(m => m.Kind == MobileMediaKind.Video && !string.IsNullOrWhiteSpace(m.Path) && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path));
+
     View BuildResults()
     {
         if (Vm.CurrentShort() == null) return EmptyShorts();
@@ -287,23 +310,74 @@ public sealed partial class RootPage
     View EmptyShorts()
     {
         var pal = ThemeService.Pal;
-        var stack = Col(pal);
-        stack.VerticalOptions = LayoutOptions.Center;
-        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Clips", 17, 750, pal.Text), new ContentView { WidthRequest = 16 }));
-        var copy = new VerticalStackLayout
+        bool pushed = Vm.ClipsPushed;
+        var page = new Grid
         {
-            Spacing = 10,
-            Padding = new Thickness(8, 28, 8, 8),
-            Children =
-            {
-                Lbl("No Shorts yet", 26, 800, pal.Text),
-                Lbl("Find moments in a long video. They show up here when they are ready.", 15, 400, pal.Text2),
-                GoldBtn("Find Shorts", () => Vm.Go(AppScreen.ClipSetup)),
-            }
+            RowDefinitions = { Auto(), StarRow() },
+            Padding = DesignTokens.ScreenMargin(Vm.Layout),
+            BackgroundColor = ThemeService.C(pal.Bg),
         };
-        stack.Add(copy);
-        SemanticProperties.SetDescription(stack, "No Shorts yet");
-        return stack;
+        View leading = pushed
+            ? IconBtn("chevL", () => { Vm.ClipsPushed = false; Vm.Go(AppScreen.Home); })
+            : new ContentView { WidthRequest = 44, HeightRequest = 44 };
+        var title = Lbl("Clips", Vm.Layout == MobileLayoutKind.StudioBar ? 17 : 20, 750, pal.Text);
+        page.Add(TopBar(leading, title, new ContentView { WidthRequest = 44 }), 0, 0);
+
+        string glyph = Vm.Layout == MobileLayoutKind.ClipFeed ? "spark" : "film";
+        var mark = new Border
+        {
+            WidthRequest = 72,
+            HeightRequest = 72,
+            Stroke = ThemeService.C(pal.Gold),
+            StrokeThickness = Vm.Layout == MobileLayoutKind.StudioBar ? 1.5 : 2,
+            BackgroundColor = ThemeService.C(pal.Gold).WithAlpha(Vm.Layout == MobileLayoutKind.GoldGlass ? 0.16f : 0.12f),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 36 },
+            HorizontalOptions = LayoutOptions.Center,
+            Content = Icon(glyph, pal.GoldText, 28),
+        };
+        ((View)mark.Content).HorizontalOptions = LayoutOptions.Center;
+        ((View)mark.Content).VerticalOptions = LayoutOptions.Center;
+
+        var headline = Lbl("No Shorts yet", 26, 800, pal.Text);
+        headline.HorizontalTextAlignment = TextAlignment.Center;
+        var body = Lbl("Find moments in a long video. They show up here when they are ready.", 15, 400, pal.Text2);
+        body.HorizontalTextAlignment = TextAlignment.Center;
+        body.HorizontalOptions = LayoutOptions.Center;
+        body.MaximumWidthRequest = 280;
+
+        var find = GoldBtn("Find Shorts", () => Vm.Go(AppScreen.ClipSetup));
+        find.MaximumWidthRequest = 320;
+        find.HorizontalOptions = LayoutOptions.Center;
+        find.WidthRequest = 320;
+        var import = Link("Import a video", () => _ = ImportFromLibrary());
+        import.HorizontalOptions = LayoutOptions.Center;
+
+        var block = new VerticalStackLayout
+        {
+            Spacing = 12,
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { mark, headline, body, find, import },
+        };
+        View content = block;
+        if (Vm.Layout == MobileLayoutKind.GoldGlass)
+        {
+            content = new Border
+            {
+                Padding = new Thickness(22, 26),
+                MaximumWidthRequest = 340,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
+                BackgroundColor = ThemeService.Store.ReduceTransparency ? ThemeService.C(pal.Surface) : ThemeService.C(pal.Surface).WithAlpha(0.72f),
+                Stroke = ThemeService.C(pal.Border),
+                StrokeThickness = 1,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = (float)DesignTokens.RadiusCard(Vm.Layout) },
+                Content = block,
+            };
+        }
+        page.Add(content, 0, 1);
+        SemanticProperties.SetDescription(page, "No Shorts yet");
+        return page;
     }
 
     IEnumerable<MobileShort> FilteredShorts()
@@ -367,7 +441,7 @@ public sealed partial class RootPage
         var g = new Grid { BackgroundColor = ThemeService.C(ThemeService.Pal.Bg) };
         g.Add(new Image
         {
-            Source = FrameLibrary.Poster(Vm.FeedIndex, s.ThumbnailPath),
+            Source = FrameLibrary.Poster(Vm.FeedIndex, s.ThumbnailPath ?? Vm.Project.Media.FirstOrDefault()?.ThumbnailPath),
             Aspect = Aspect.AspectFill,
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
@@ -928,7 +1002,7 @@ public sealed partial class RootPage
                 catch (Exception ex) { await ShowError("Connect", ex); }
             }));
         }
-        stack.Add(Lbl("V-Edit 0.2.1", 11, 500, pal.Text2));
+        stack.Add(Lbl("V-Edit 0.2.3", 11, 500, pal.Text2));
         return Scroll(stack);
     }
 

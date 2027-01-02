@@ -105,6 +105,7 @@ mode_name() {
 for layout in B A C; do
   for mode in dark light; do
     adb shell am force-stop app.vedit.mobile || true
+    adb shell pm clear app.vedit.mobile
     adb shell run-as app.vedit.mobile rm -rf files/shots || true
     dest="$OUT/$layout/$mode"
     mkdir -p "$dest"
@@ -150,6 +151,14 @@ for layout in B A C; do
   done
 done
 
+# Stage the real portrait clip so empty-library smoke does not use the sample sermon.
+ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v libx265 -tag:v hvc1 -c:a aac -movflags +faststart "$OUT/portrait-import.mov" || true
+adb shell am start -W -n "$ACT" >/dev/null || true
+sleep 2
+adb shell am force-stop app.vedit.mobile || true
+adb push "$OUT/portrait-import.mov" /data/local/tmp/portrait-import.mov || true
+adb shell "cat /data/local/tmp/portrait-import.mov | run-as app.vedit.mobile tee files/portrait-import.mov >/dev/null" || true
+
 # Empty-library smoke: saved Untitled project, 2 clips, 0 Shorts, no sample seeding.
 adb shell am force-stop app.vedit.mobile || true
 adb shell pm clear app.vedit.mobile
@@ -157,13 +166,14 @@ adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT B --es VEDI
 sleep 4
 adb shell am force-stop app.vedit.mobile || true
 for layout in B A C; do
-  dest="$OUT/smoke/$layout"
+ for mode in dark light; do
+  dest="$OUT/smoke/$layout/$mode"
   mkdir -p "$dest"
   adb shell am force-stop app.vedit.mobile || true
   adb shell run-as app.vedit.mobile rm -rf files/shots || true
   adb logcat -c || true
   adb logcat -b crash -c || true
-  adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE dark
+  adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
   marker="files/shots/smoke_$(layout_name "$layout")_DONE"
   ready=0
   for i in $(seq 1 90); do
@@ -185,9 +195,80 @@ for layout in B A C; do
     find "$dest" -name '*.error.txt' -exec cat {} \;
   fi
   if ! adb shell pidof app.vedit.mobile >/dev/null; then
-    echo "app died during empty smoke $layout" | tee -a "$OUT/FAILED.txt"
+    echo "app died during empty smoke $layout $mode" | tee -a "$OUT/FAILED.txt"
   fi
+ done
 done
+
+adb shell am force-stop app.vedit.mobile || true
+adb shell pm clear app.vedit.mobile
+test "$(sha256sum "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-q5.ogv" | awk '{print $1}')" = "4a57bf4ea529cc8fa660724471a3216ee6acb27b2f21beeda714bf84ccfc77c1"
+ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v libx265 -tag:v hvc1 -c:a aac -movflags +faststart "$OUT/portrait-import.mov"
+adb shell am start -W -n "$ACT" >/dev/null
+sleep 2
+adb shell am force-stop app.vedit.mobile || true
+adb push "$OUT/portrait-import.mov" /data/local/tmp/portrait-import.mov
+adb shell "cat /data/local/tmp/portrait-import.mov | run-as app.vedit.mobile tee files/portrait-import.mov >/dev/null"
+dest="$OUT/import"
+mkdir -p "$dest"
+adb shell am start -W -n "$ACT" --es VEDIT_IMPORT 1 --es VEDIT_LAYOUT B --es VEDIT_MODE dark --es VEDIT_IMPORT_FILE /data/user/0/app.vedit.mobile/files/portrait-import.mov
+ready=0
+for i in $(seq 1 60); do
+  if app_has files/shots/import_ClipFeed_DONE; then ready=1; break; fi
+  if app_has files/shots/import_ClipFeed_FAIL; then break; fi
+  if ! adb shell pidof app.vedit.mobile >/dev/null; then
+    echo "app died during import smoke" | tee -a "$OUT/FAILED.txt"
+    break
+  fi
+  sleep 2
+done
+pull_shots "$dest"
+if [[ "$ready" != "1" ]]; then echo "import smoke did not finish" | tee -a "$OUT/FAILED.txt"; fi
+if find "$dest" -name '*.error.txt' | grep -q .; then
+  echo "import smoke wrote an error file" | tee -a "$OUT/FAILED.txt"
+  find "$dest" -name '*.error.txt' -exec cat {} \;
+fi
+if [[ ! -f "$dest/import_ClipFeed_wave.txt" ]]; then
+  echo "import smoke wrote no waveform" | tee -a "$OUT/FAILED.txt"
+fi
+python3 - "$dest" "$OUT/portrait-import.mov" <<'PY' || echo "imported frames are still sample art" | tee -a "$OUT/FAILED.txt"
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+video = sys.argv[2]
+ref = subprocess.check_output([
+    "ffmpeg", "-v", "error", "-ss", "1", "-i", video,
+    "-vf", "scale=24:32,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-",
+])
+ref_px = list(zip(ref[0::3], ref[1::3], ref[2::3]))
+ref_avg = tuple(sum(c[i] for c in ref_px) / len(ref_px) for i in range(3))
+shots = [
+    root / "import_ClipFeed_home_imported.png",
+    root / "import_ClipFeed_autoclip.png",
+    root / "import_ClipFeed_editor.png",
+    root / "import_ClipFeed_results.png",
+]
+failed = False
+for shot in shots:
+    if not shot.exists():
+        print("missing", shot)
+        failed = True
+        continue
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(shot),
+        "-vf", "crop=iw*0.46:ih*0.16:iw*0.27:ih*0.22,scale=24:32,format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "-",
+    ])
+    pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    avg = tuple(sum(c[i] for c in pixels) / len(pixels) for i in range(3))
+    dist = sum(abs(avg[i] - ref_avg[i]) for i in range(3))
+    # Sample sermon art is flat brown/beige blocks, not a talking-head frame.
+    brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
+    print(f"{shot.name} dist={dist:.1f} brown={brown} avg={avg}")
+    if dist > 90 or brown > len(pixels) * 0.35:
+        failed = True
+if failed:
+    sys.exit(1)
+PY
 
 adb shell am force-stop app.vedit.mobile || true
 adb shell run-as app.vedit.mobile rm -rf files/export-check || true
@@ -225,25 +306,26 @@ if [[ "$count" -lt 8 ]]; then
   exit 1
 fi
 
-# Clip Feed results must be the full-bleed feed, not a stale earlier screen.
-python3 - "$OUT" <<'PY' || echo "Android results screenshot is not the feed" | tee -a "$OUT/FAILED.txt"
+# Screenshot runs import the real clip. Sample art must not appear, and the upload card must be captured.
+python3 - "$OUT" <<'PY' || echo "Android screenshots still show sample art" | tee -a "$OUT/FAILED.txt"
 import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1])
-shots = sorted(root.glob("B/*/ClipFeed_*_results.png"))
-if not shots:
-    print("no Clip Feed results screenshots")
+uploads = sorted(root.glob("*/*/*_upload.png"))
+frames = sorted(list(root.glob("*/*/*_home.png")) + list(root.glob("*/*/*_import.png")) + list(root.glob("*/*/*_editor.png")) + list(root.glob("*/*/*_results.png")))
+if len(uploads) < 6 or not frames:
+    print("missing upload or frame screenshots", len(uploads), len(frames))
     sys.exit(1)
 failed = False
-for shot in shots:
+for shot in frames:
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(shot),
-        "-vf", "crop=iw*0.2:ih*0.08:iw*0.08:ih*0.16,scale=16:8,format=rgb24",
+        "-vf", "scale=32:48,format=rgb24",
         "-frames:v", "1", "-f", "rawvideo", "-",
     ])
     pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
     brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
     print(f"{shot.relative_to(root)} brown={brown}/{len(pixels)}")
-    if brown < len(pixels) * 0.6:
+    if brown > len(pixels) * 0.35:
         failed = True
 if failed:
     sys.exit(1)

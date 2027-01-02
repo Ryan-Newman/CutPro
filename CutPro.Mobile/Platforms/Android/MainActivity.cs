@@ -18,6 +18,16 @@ public class MainActivity : MauiAppCompatActivity
             Preferences.Default.Set("vedit.shotLayout", Intent.GetStringExtra("VEDIT_LAYOUT") ?? "C");
             Preferences.Default.Set("vedit.shotMode", Intent.GetStringExtra("VEDIT_MODE") ?? "dark");
         }
+        else if (Intent?.GetStringExtra("VEDIT_IMPORT") == "1")
+        {
+            Preferences.Default.Set("vedit.import", true);
+            Preferences.Default.Set("vedit.smoke", false);
+            Preferences.Default.Set("vedit.shots", false);
+            Preferences.Default.Set("vedit.exportCheck", false);
+            Preferences.Default.Set("vedit.shotLayout", "B");
+            Preferences.Default.Set("vedit.shotMode", "dark");
+            Preferences.Default.Set("vedit.importFile", Intent.GetStringExtra("VEDIT_IMPORT_FILE") ?? "");
+        }
         else if (Intent?.GetStringExtra("VEDIT_SMOKE") == "1")
         {
             Preferences.Default.Set("vedit.smoke", true);
@@ -30,6 +40,7 @@ public class MainActivity : MauiAppCompatActivity
         {
             Preferences.Default.Set("vedit.shots", false);
             Preferences.Default.Set("vedit.smoke", false);
+            Preferences.Default.Set("vedit.import", false);
         }
         if (Intent?.GetStringExtra("VEDIT_EXPORT_CHECK") == "1")
         {
@@ -38,5 +49,11 @@ public class MainActivity : MauiAppCompatActivity
             Preferences.Default.Set("vedit.smoke", false);
         }
         base.OnCreate(savedInstanceState);
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Android.Content.Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        VideoImport.OnPickerResult(requestCode, resultCode, data);
     }
 }

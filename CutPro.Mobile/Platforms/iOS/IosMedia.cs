@@ -51,9 +51,52 @@ public static partial class PlatformMedia
                     ui.AsJPEG(0.82f)?.Save(media.ThumbnailPath, false, out err);
                 }
             }
+            await EnsureFramesNativeAsync(media, thumbDir, 8);
             return media;
         }
         catch { return null; }
+    }
+
+    private static partial Task EnsureFramesNativeAsync(MobileMedia media, string thumbDir, int filmFrames) =>
+        EnsureFramesCoreAsync(media, thumbDir, filmFrames);
+
+    static async Task EnsureFramesCoreAsync(MobileMedia media, string thumbDir, int filmFrames)
+    {
+        if (media.Kind != MobileMediaKind.Video || !File.Exists(media.Path)) return;
+        try
+        {
+            var asset = await PlatformExport.LoadAssetAsync(media.Path);
+            if (media.Duration <= 0) media.Duration = asset.Duration.Seconds;
+            var gen = new AVAssetImageGenerator(asset)
+            {
+                AppliesPreferredTrackTransform = true,
+                MaximumSize = new CoreGraphics.CGSize(720, 1280),
+            };
+            Directory.CreateDirectory(thumbDir);
+            if (string.IsNullOrEmpty(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+            {
+                var cg = await CopyFrameAsync(gen, CMTime.FromSeconds(Math.Min(0.2, Math.Max(0, media.Duration / 4)), 600));
+                if (cg != null)
+                {
+                    media.ThumbnailPath = Path.Combine(thumbDir, media.Id + ".jpg");
+                    using var ui = UIImage.FromImage(cg);
+                    ui.AsJPEG(0.82f)?.Save(media.ThumbnailPath, false, out _);
+                }
+            }
+            for (int i = 0; i < filmFrames; i++)
+            {
+                double t = media.Duration <= 0 ? 0 : media.Duration * (i + 0.5) / filmFrames;
+                var cg = await CopyFrameAsync(gen, CMTime.FromSeconds(t, 600));
+                if (cg == null) continue;
+                string path = Path.Combine(thumbDir, media.Id + "_film_" + i + ".jpg");
+                using var ui = UIImage.FromImage(cg);
+                ui.AsJPEG(0.78f)?.Save(path, false, out _);
+            }
+        }
+        catch
+        {
+            // A missing frame falls back to the neutral placeholder, not the sample art.
+        }
     }
 
     private static partial Task<RgbFrame?> GrabRgbNativeAsync(string path, double seconds, int width) =>

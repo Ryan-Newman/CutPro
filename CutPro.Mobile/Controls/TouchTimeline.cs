@@ -60,7 +60,7 @@ public sealed class TouchTimeline : Grid
                 Stroke = ThemeService.C(sel ? pal.Gold : pal.Border),
                 StrokeThickness = sel ? 2 : 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = (float)DesignTokens.RadiusClip(ThemeService.Store.Layout) },
-                Content = FilmContent(i, w, h),
+                Content = FilmContent(project, clip, w, h),
             };
             SemanticProperties.SetDescription(body, $"Clip {i + 1} of {project.Clips.Count}, {clip.Duration:0.0} seconds{(sel ? ", selected" : "")}");
             var id = clip.Id;
@@ -202,19 +202,23 @@ public sealed class TouchTimeline : Grid
         }
     }
 
-    static View FilmContent(int index, double width, double height)
+    static View FilmContent(MobileProject project, MobileClip clip, double width, double height)
     {
         var row = new HorizontalStackLayout { Spacing = 0 };
         int tiles = Math.Max(1, (int)(width / 28));
+        var media = project.MediaOf(clip);
         for (int i = 0; i < tiles; i++)
         {
-            string? thumb = null;
+            var source = FrameLibrary.FilmFrame(project, i, tiles);
+            if (source == null && media?.ThumbnailPath != null && File.Exists(media.ThumbnailPath))
+                source = ImageSource.FromFile(media.ThumbnailPath);
             row.Add(new Image
             {
-                Source = FrameLibrary.Poster(index + i, thumb),
+                Source = source,
                 Aspect = Aspect.AspectFill,
                 WidthRequest = 28,
                 HeightRequest = height,
+                BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
             });
         }
         return row;
