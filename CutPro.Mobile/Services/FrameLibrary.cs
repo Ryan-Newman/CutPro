@@ -42,6 +42,24 @@ public static class FrameLibrary
         return media == null || string.IsNullOrWhiteSpace(media.Path) || SampleMedia.IsSample(media.Path);
     }
 
+    public static async Task<float[]> PeaksForAsync(MobileProject project)
+    {
+        var media = project.Media.FirstOrDefault(m => m.Kind == MobileMediaKind.Video && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path));
+        if (media == null) return await PeaksAsync();
+        try
+        {
+            var pcm = await PlatformMedia.TimelinePcm16kAsync(project);
+            var floats = new float[pcm.Length];
+            for (int i = 0; i < pcm.Length; i++) floats[i] = pcm[i];
+            samplePeaks = MobileWave.Peaks(floats, 64);
+            return samplePeaks;
+        }
+        catch
+        {
+            return Array.Empty<float>();
+        }
+    }
+
     public static async Task<float[]> PeaksAsync()
     {
         if (samplePeaks != null) return samplePeaks;

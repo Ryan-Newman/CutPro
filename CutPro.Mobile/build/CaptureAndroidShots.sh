@@ -150,6 +150,14 @@ for layout in B A C; do
   done
 done
 
+# Stage the real portrait clip so empty-library smoke does not use the sample sermon.
+ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v libx265 -tag:v hvc1 -c:a aac -movflags +faststart "$OUT/portrait-import.mov" || true
+adb shell am start -W -n "$ACT" >/dev/null || true
+sleep 2
+adb shell am force-stop app.vedit.mobile || true
+adb push "$OUT/portrait-import.mov" /data/local/tmp/portrait-import.mov || true
+adb shell "cat /data/local/tmp/portrait-import.mov | run-as app.vedit.mobile tee files/portrait-import.mov >/dev/null" || true
+
 # Empty-library smoke: saved Untitled project, 2 clips, 0 Shorts, no sample seeding.
 adb shell am force-stop app.vedit.mobile || true
 adb shell pm clear app.vedit.mobile
@@ -193,7 +201,8 @@ done
 
 adb shell am force-stop app.vedit.mobile || true
 adb shell pm clear app.vedit.mobile
-ffmpeg -y -v error -f lavfi -i "color=c=0x00C2A8:s=720x1280:d=2:r=30" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT/portrait-import.mov"
+test "$(sha256sum "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-q5.ogv" | awk '{print $1}')" = "4a57bf4ea529cc8fa660724471a3216ee6acb27b2f21beeda714bf84ccfc77c1"
+ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v libx265 -tag:v hvc1 -c:a aac -movflags +faststart "$OUT/portrait-import.mov"
 adb shell am start -W -n "$ACT" >/dev/null
 sleep 2
 adb shell am force-stop app.vedit.mobile || true
@@ -218,30 +227,43 @@ if find "$dest" -name '*.error.txt' | grep -q .; then
   echo "import smoke wrote an error file" | tee -a "$OUT/FAILED.txt"
   find "$dest" -name '*.error.txt' -exec cat {} \;
 fi
-python3 - "$dest" <<'PY' || echo "imported frames are still sample art" | tee -a "$OUT/FAILED.txt"
+if [[ ! -f "$dest/import_ClipFeed_wave.txt" ]]; then
+  echo "import smoke wrote no waveform" | tee -a "$OUT/FAILED.txt"
+fi
+python3 - "$dest" "$OUT/portrait-import.mov" <<'PY' || echo "imported frames are still sample art" | tee -a "$OUT/FAILED.txt"
 import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1])
-shots = {
-    "home": root / "import_ClipFeed_home_imported.png",
-    "film": root / "import_ClipFeed_autoclip.png",
-    "editor": root / "import_ClipFeed_editor.png",
-}
+video = sys.argv[2]
+ref = subprocess.check_output([
+    "ffmpeg", "-v", "error", "-ss", "1", "-i", video,
+    "-vf", "scale=24:32,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-",
+])
+ref_px = list(zip(ref[0::3], ref[1::3], ref[2::3]))
+ref_avg = tuple(sum(c[i] for c in ref_px) / len(ref_px) for i in range(3))
+shots = [
+    root / "import_ClipFeed_home_imported.png",
+    root / "import_ClipFeed_autoclip.png",
+    root / "import_ClipFeed_editor.png",
+    root / "import_ClipFeed_results.png",
+]
 failed = False
-for name, shot in shots.items():
+for shot in shots:
     if not shot.exists():
         print("missing", shot)
         failed = True
         continue
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(shot),
-        "-vf", "crop=iw*0.4:ih*0.12:iw*0.3:ih*0.28,scale=12:8,format=rgb24",
+        "-vf", "crop=iw*0.46:ih*0.16:iw*0.27:ih*0.22,scale=24:32,format=rgb24",
         "-frames:v", "1", "-f", "rawvideo", "-",
     ])
     pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
-    teal = sum(1 for r, g, b in pixels if g > 120 and b > 90 and r < 80)
+    avg = tuple(sum(c[i] for c in pixels) / len(pixels) for i in range(3))
+    dist = sum(abs(avg[i] - ref_avg[i]) for i in range(3))
+    # Sample sermon art is flat brown/beige blocks, not a talking-head frame.
     brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
-    print(f"{name} teal={teal} brown={brown} n={len(pixels)}")
-    if teal < len(pixels) * 0.35 or brown > len(pixels) * 0.25:
+    print(f"{shot.name} dist={dist:.1f} brown={brown} avg={avg}")
+    if dist > 90 or brown > len(pixels) * 0.35:
         failed = True
 if failed:
     sys.exit(1)

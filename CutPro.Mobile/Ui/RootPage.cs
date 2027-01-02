@@ -55,6 +55,7 @@ public sealed partial class RootPage : ContentPage
             await FrameLibrary.PeaksAsync();
             if (ShotRunner.Smoke || ShotRunner.ImportSmoke)
             {
+                await ShotRunner.EnsureRealClipAsync();
                 ShotRunner.WriteEmptyLibrary();
                 session.LoadLibrary();
                 Vm.Library.Clear();
@@ -72,7 +73,11 @@ public sealed partial class RootPage : ContentPage
                     Vm.Library.AddRange(session.Library);
                     Vm.Project = session.Project;
                 }
-                else Vm.SeedSampleLibrary();
+                else
+                {
+                    Vm.Library.Clear();
+                    Vm.Project = new MobileProject { Name = "Untitled" };
+                }
             }
             foreach (var project in Vm.Library) AttachSample(project);
             AttachSample(Vm.Project);
@@ -81,6 +86,7 @@ public sealed partial class RootPage : ContentPage
                 foreach (var media in project.Media.Where(m => m.Kind == MobileMediaKind.Video && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path)))
                     await PlatformMedia.EnsureFramesAsync(media, Path.Combine(FileSystem.AppDataDirectory, "CutPro", "thumbs"));
             }
+            await FrameLibrary.PeaksForAsync(Vm.Project);
             Rebuild();
             await ShotRunner.RunIfRequested(this);
             await ExportCheck.RunIfRequested();
@@ -313,6 +319,7 @@ public sealed partial class RootPage : ContentPage
             session.BeginProject(name);
             var progress = new Progress<double>(ShowImportProgress);
             await session.ImportAsync(picked, progress);
+            await FrameLibrary.PeaksForAsync(session.Project);
             session.Save();
             Vm.Library.Clear();
             Vm.Library.AddRange(session.Library);

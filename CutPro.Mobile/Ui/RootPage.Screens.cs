@@ -46,10 +46,11 @@ public sealed partial class RootPage
         {
             card.Add(Lbl("UPLOAD A VIDEO", 11, 800, pal.GoldText));
             card.Add(Lbl("Choose a sermon or long video from your library.", 15, 500, pal.Text));
-            card.Add(GoldBtn("Choose video", async () => await ImportFromLibrary()));
+            card.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
             var emptyLinks = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
             emptyLinks.Add(Link("Files", async () => await ImportFromFiles()));
             emptyLinks.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
+            emptyLinks.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));
             card.Add(emptyLinks);
         }
         else
@@ -115,7 +116,9 @@ public sealed partial class RootPage
         var pal = ThemeService.Pal;
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 28, 800, pal.Text), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), IconBtn("gear", () => Vm.Go(AppScreen.Settings)) } }));
-        stack.Add(GoldBtn("New project", async () => await ImportFromLibrary()));
+        stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
+        if (Vm.Library.Count == 0)
+            stack.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));
         var tools = new Grid { ColumnDefinitions = { Star(), Star(), Star(), Star() }, ColumnSpacing = 6 };
         string[][] qt = { new[] { "spark", "Auto Clip" }, new[] { "cc", "Captions" }, new[] { "wand", "Clean speech" }, new[] { "crop", "Reframe" } };
         for (int i = 0; i < 4; i++)
@@ -159,6 +162,12 @@ public sealed partial class RootPage
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 34, 800, pal.Text), null, IconBtn("search", () => Vm.Go(AppScreen.Search))));
         stack.Add(Lbl($"{Vm.Library.Count} projects · {Vm.Project.Shorts.Count} Shorts ready", 13, 500, pal.Text2));
+        if (Vm.Library.Count == 0 || !Vm.Library.Any(HasRealVideo))
+        {
+            stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
+            stack.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));
+            return Scroll(stack);
+        }
         var cont = Vm.Library.FirstOrDefault() ?? Vm.Project;
         var hero = new Grid { HeightRequest = 176 };
         hero.Add(Thumb(0, -1, 176, cont.Media.FirstOrDefault()?.ThumbnailPath));

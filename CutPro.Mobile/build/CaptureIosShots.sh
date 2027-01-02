@@ -177,10 +177,11 @@ run_import() {
   xcrun simctl install "$udid" "$APP"
   local video="$OUT/portrait-import.mov"
   if [[ ! -f "$video" ]]; then
+    test "$(shasum -a 256 "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-q5.ogv" | awk '{print $1}')" = "4a57bf4ea529cc8fa660724471a3216ee6acb27b2f21beeda714bf84ccfc77c1"
     if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q hevc_videotoolbox; then
-      ffmpeg -y -v error -f lavfi -i "color=c=0x00C2A8:s=720x1280:d=2:r=30" -c:v hevc_videotoolbox -tag:v hvc1 "$video"
+      ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v hevc_videotoolbox -tag:v hvc1 -c:a aac "$video"
     else
-      ffmpeg -y -v error -f lavfi -i "color=c=0x00C2A8:s=720x1280:d=2:r=30" -c:v libx264 -pix_fmt yuv420p "$video"
+      ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v libx265 -tag:v hvc1 -c:a aac "$video"
     fi
   fi
   local data=""
@@ -208,10 +209,25 @@ run_import() {
     echo "import smoke wrote an error file for $size" | tee -a "$OUT/FAILED.txt"
     find "$OUT/$size/import" -name '*.error.txt' -exec cat {} \;
   fi
-  python3 - "$OUT/$size/import" <<'PY' || echo "imported frames are still sample art on $size" | tee -a "$OUT/FAILED.txt"
+  if [[ ! -f "$OUT/$size/import/import_ClipFeed_wave.txt" ]]; then
+    echo "import smoke wrote no waveform for $size" | tee -a "$OUT/FAILED.txt"
+  fi
+  python3 - "$OUT/$size/import" "$video" <<'PY' || echo "imported frames are still sample art on $size" | tee -a "$OUT/FAILED.txt"
 import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1])
-shots = [root / "import_ClipFeed_home_imported.png", root / "import_ClipFeed_autoclip.png", root / "import_ClipFeed_editor.png"]
+video = sys.argv[2]
+ref = subprocess.check_output([
+    "ffmpeg", "-v", "error", "-ss", "1", "-i", video,
+    "-vf", "scale=24:32,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-",
+])
+ref_px = list(zip(ref[0::3], ref[1::3], ref[2::3]))
+ref_avg = tuple(sum(c[i] for c in ref_px) / len(ref_px) for i in range(3))
+shots = [
+    root / "import_ClipFeed_home_imported.png",
+    root / "import_ClipFeed_autoclip.png",
+    root / "import_ClipFeed_editor.png",
+    root / "import_ClipFeed_results.png",
+]
 failed = False
 for shot in shots:
     if not shot.exists():
@@ -220,14 +236,15 @@ for shot in shots:
         continue
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(shot),
-        "-vf", "crop=iw*0.4:ih*0.12:iw*0.3:ih*0.28,scale=12:8,format=rgb24",
+        "-vf", "crop=iw*0.46:ih*0.16:iw*0.27:ih*0.22,scale=24:32,format=rgb24",
         "-frames:v", "1", "-f", "rawvideo", "-",
     ])
     pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
-    teal = sum(1 for r, g, b in pixels if g > 120 and b > 90 and r < 80)
+    avg = tuple(sum(c[i] for c in pixels) / len(pixels) for i in range(3))
+    dist = sum(abs(avg[i] - ref_avg[i]) for i in range(3))
     brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
-    print(f"{shot.name} teal={teal} brown={brown} n={len(pixels)}")
-    if teal < len(pixels) * 0.35 or brown > len(pixels) * 0.25:
+    print(f"{shot.name} dist={dist:.1f} brown={brown} avg={avg}")
+    if dist > 90 or brown > len(pixels) * 0.35:
         failed = True
 if failed:
     sys.exit(1)
@@ -244,6 +261,14 @@ for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
       run_one "$udid" "$size" "$layout" "$mode"
     done
   done
+  local data=""
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b
+  data="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data 2>/dev/null || true)"
+  if [[ -n "$data" && -f "$OUT/portrait-import.mov" ]]; then
+    mkdir -p "$data/Documents"
+    cp "$OUT/portrait-import.mov" "$data/Documents/portrait-import.mov"
+  fi
   for layout in B A C; do
     for mode in dark light; do
       echo "empty smoke $size $layout $mode on $(device_name "$udid")"

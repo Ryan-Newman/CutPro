@@ -88,6 +88,22 @@ public static class ShotRunner
     }
 
     /// <summary>Saved library matching a phone that imported two clips and has not found Shorts yet.</summary>
+    public static async Task EnsureRealClipAsync()
+    {
+        string dest = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+        if (File.Exists(dest) && new FileInfo(dest).Length > 32) return;
+        try
+        {
+            await using var src = await FileSystem.OpenAppPackageFileAsync("kevin-carter-portrait.mp4");
+            await using var dst = File.Create(dest);
+            await src.CopyToAsync(dst);
+        }
+        catch
+        {
+            // Host-staged HEVC is preferred when the capture script copied it in.
+        }
+    }
+
     public static void WriteEmptyLibrary()
     {
         string root = Path.Combine(FileSystem.AppDataDirectory, "CutPro");
@@ -96,7 +112,8 @@ public static class ShotRunner
         foreach (var file in Directory.GetFiles(projects, "*.json"))
             File.Delete(file);
         var project = new MobileProject { Name = "Untitled", EditedUtc = DateTime.UtcNow };
-        string path = SampleMedia.VideoPath;
+        string staged = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+        string path = File.Exists(staged) ? staged : SampleMedia.VideoPath;
         var first = new MobileMedia
         {
             Name = "clip-a.mp4", Path = path, Kind = MobileMediaKind.Video,
@@ -290,11 +307,13 @@ public static class ShotRunner
             RootPage.Vm.Go(AppScreen.Home);
             page.Rebuild();
             await Shot("home_empty");
-            if (!HasText(page, "Choose video"))
-                throw new InvalidOperationException("Empty Home did not offer Choose video.");
+            if (!HasText(page, "Upload a video"))
+                throw new InvalidOperationException("Empty Home did not offer Upload a video.");
             string video = LaunchValue("VEDIT_IMPORT_FILE", "");
             if (string.IsNullOrWhiteSpace(video) || !File.Exists(video))
-                throw new InvalidOperationException("Import smoke needs a real test video at VEDIT_IMPORT_FILE.");
+                video = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+            if (string.IsNullOrWhiteSpace(video) || !File.Exists(video))
+                throw new InvalidOperationException("Import smoke needs the real talking-head clip.");
             VideoImport.TestVideoPath = video;
             await page.ImportVideoAsync(files: false, injected: video);
             await Shot("autoclip");
@@ -316,6 +335,26 @@ public static class ShotRunner
                 throw new InvalidOperationException("Imported home is missing the real thumbnail.");
             if (FrameLibrary.FilmPath(media, 0, 8) == null)
                 throw new InvalidOperationException("Import did not write filmstrip frames.");
+            await FrameLibrary.PeaksForAsync(RootPage.Vm.Project);
+            var peaks = FrameLibrary.PeaksOrEmpty();
+            if (peaks.Length < 8 || peaks.Max() - peaks.Min() < 0.05f)
+                throw new InvalidOperationException("Import did not produce a real waveform.");
+            File.WriteAllText(Path.Combine(OutDir, prefix + "_wave.txt"), string.Join(",", peaks.Select(p => p.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture))));
+            RootPage.Vm.Project.Shorts =
+            [
+                new MobileShort
+                {
+                    Title = RootPage.Vm.Project.Name,
+                    Start = 0,
+                    End = Math.Min(4, RootPage.Vm.Project.Duration),
+                    Score = 80, Hook = 80, Flow = 80, Value = 80,
+                    ThumbnailPath = media.ThumbnailPath,
+                    Reason = "Imported video",
+                }
+            ];
+            RootPage.Vm.Go(AppScreen.Results);
+            page.Rebuild();
+            await Shot("results");
             RootPage.Vm.Go(AppScreen.Editor);
             page.Rebuild();
             await Task.Delay(1600);

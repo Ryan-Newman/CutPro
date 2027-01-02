@@ -41,6 +41,8 @@
 		<MauiImage Include="Resources\Images\*" />
 		<MauiFont Include="Resources\Fonts\*" />
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- CI fixture only. Normal use never adds this clip to a user's library. -->
+		<MauiAsset Include="build\fixtures\kevin-carter-portrait.mp4" LogicalName="kevin-carter-portrait.mp4" />
 	</ItemGroup>
 
 	<ItemGroup>
