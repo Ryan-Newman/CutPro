@@ -1,0 +1,40 @@
+{
+  "format": "veffect/1",
+  "id": "fx.split-2",
+  "name": "Split Screen, Stacked",
+  "kind": "effect",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 1
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "top",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip",
+      "transform": {
+        "position": [
+          540,
+          480
+        ],
+        "scale": 50
+      }
+    },
+    {
+      "id": "bot",
+      "type": "video",
+      "source": "clipB",
+      "transform": {
+        "position": [
+          540,
+          1440
+        ],
+        "scale": 50
+      }
+    }
+  ]
+}

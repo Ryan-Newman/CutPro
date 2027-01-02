@@ -1,0 +1,60 @@
+{
+  "format": "veffect/1",
+  "id": "tr.iris-open",
+  "name": "Iris Open",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.7
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "masks": [
+        {
+          "id": "iris",
+          "type": "ellipse",
+          "x": 540,
+          "y": 960,
+          "w": [
+            {
+              "t": 0,
+              "v": 0
+            },
+            {
+              "t": 0.7,
+              "v": 2300,
+              "ease": {
+                "preset": "Smooth"
+              }
+            }
+          ],
+          "h": [
+            {
+              "t": 0,
+              "v": 0
+            },
+            {
+              "t": 0.7,
+              "v": 2300,
+              "ease": {
+                "preset": "Smooth"
+              }
+            }
+          ],
+          "feather": 40
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA"
+    }
+  ],
+  "kind": "transition"
+}

@@ -114,9 +114,14 @@ public sealed class VEffectCompositor
             case "adjustment":
                 DrawAdjustment(canvas, w, h);
                 break;
+            case "shader":
+                DrawShader(canvas, layer, time, w, h);
+                break;
         }
         canvas.Restore();
         ApplyMasks(bmp, layer, time);
+        if (layer.Effects is { Count: > 0 })
+            VEffectFxApply.Apply(bmp, layer.Effects, time);
         return bmp;
     }
 
@@ -197,6 +202,35 @@ public sealed class VEffectCompositor
         canvas.DrawRect(new SKRect(-w, -h, w, h), paint);
     }
 
+    static void DrawShader(SKCanvas canvas, VEffectLayer layer, double time, int w, int h)
+    {
+        string name = layer.Shader ?? "grain";
+        double amount = layer.Uniforms != null && layer.Uniforms.TryGetValue("amount", out var a) ? a : 0.35;
+        var rng = new Random(unchecked((int)(time * 30) * 997 + name.GetHashCode()));
+        if (name is "scanlines")
+        {
+            using var paint = new SKPaint { Color = SKColors.Black.WithAlpha((byte)(80 * amount)) };
+            for (int y = 0; y < h; y += 4)
+                canvas.DrawRect(new SKRect(-w / 2f, y - h / 2f, w / 2f, y - h / 2f + 1), paint);
+            return;
+        }
+        if (name is "vignette")
+        {
+            using var paint = new SKPaint { Color = SKColors.Black.WithAlpha((byte)(180 * amount)) };
+            canvas.DrawOval(new SKRect(-w * 0.7f, -h * 0.7f, w * 0.7f, h * 0.7f), paint);
+            return;
+        }
+        using var dot = new SKPaint { Color = SKColors.White.WithAlpha((byte)(90 * amount)), IsAntialias = true };
+        int n = name == "snow" ? 80 : 220;
+        for (int i = 0; i < n; i++)
+        {
+            float x = (float)(rng.NextDouble() * w - w / 2.0);
+            float y = (float)(rng.NextDouble() * h - h / 2.0);
+            if (name == "snow") y = (float)(((rng.NextDouble() + time * 0.15) % 1.0) * h - h / 2.0);
+            canvas.DrawCircle(x, y, name == "snow" ? 2.2f : 1.1f, dot);
+        }
+    }
+
     void ApplyMasks(SKBitmap bmp, VEffectLayer layer, double time)
     {
         if (layer.Masks.Count == 0) return;
@@ -242,6 +276,8 @@ public sealed class VEffectCompositor
     {
         if (string.IsNullOrWhiteSpace(source)) return null;
         if (Sources.TryGetValue(source, out var path)) return path;
+        // Library transitions name clipA / clipB. A single-clip preview falls back to clip.
+        if (source is "clipA" or "clipB" && Sources.TryGetValue("clip", out path)) return path;
         return File.Exists(source) ? source : null;
     }
 

@@ -1,0 +1,63 @@
+{
+  "format": "veffect/1",
+  "id": "ov.gold-frame",
+  "name": "Gold Frame",
+  "kind": "overlay",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 3
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "frame",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 1000,
+        "h": 1840,
+        "fill": "#00000000"
+      },
+      "stroke": {
+        "width": 8,
+        "color": "#F0D05A",
+        "points": [
+          [
+            40,
+            40
+          ],
+          [
+            1040,
+            40
+          ],
+          [
+            1040,
+            1880
+          ],
+          [
+            40,
+            1880
+          ],
+          [
+            40,
+            40
+          ]
+        ]
+      },
+      "transform": {
+        "position": [
+          540,
+          960
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

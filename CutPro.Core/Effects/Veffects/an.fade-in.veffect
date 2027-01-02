@@ -1,0 +1,52 @@
+{
+  "format": "veffect/1",
+  "id": "an.fade-in",
+  "name": "Fade In",
+  "kind": "title",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 2.5
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "PEACE, BE STILL",
+      "label": "Title"
+    }
+  ],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#FFFFFF",
+      "font": "Anton",
+      "fontSize": 140,
+      "transform": {
+        "position": [
+          540.0,
+          960
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.45,
+            "v": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

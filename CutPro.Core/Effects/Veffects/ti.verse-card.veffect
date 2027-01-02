@@ -1,0 +1,110 @@
+{
+  "format": "veffect/1",
+  "id": "ti.verse-card",
+  "name": "Scripture Verse Card",
+  "kind": "title",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 6
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "And he arose, and rebuked the wind,\nand said unto the sea, Peace, be still.\nAnd the wind ceased, and there\nwas a great calm.",
+      "label": "Title"
+    },
+    {
+      "id": "sub",
+      "type": "text",
+      "default": "MARK 4:39 KJV",
+      "label": "Subtitle"
+    }
+  ],
+  "layers": [
+    {
+      "id": "sub",
+      "type": "text",
+      "text": "{sub}",
+      "fill": "#FFFFFF",
+      "font": "Montserrat-Bold",
+      "fontSize": 42,
+      "transform": {
+        "position": [
+          540.0,
+          990
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 5.65,
+            "v": 1
+          },
+          {
+            "t": 6,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#F0D05A",
+      "font": "Anton",
+      "fontSize": 128,
+      "transform": {
+        "position": [
+          540.0,
+          900
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 5.65,
+            "v": 1
+          },
+          {
+            "t": 6,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

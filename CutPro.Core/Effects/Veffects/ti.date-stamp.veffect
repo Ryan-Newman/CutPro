@@ -1,0 +1,66 @@
+{
+  "format": "veffect/1",
+  "id": "ti.date-stamp",
+  "name": "Date Stamp",
+  "kind": "title",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 4
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "SUNDAY  JAN 4",
+      "label": "Title"
+    }
+  ],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#FFFFFF",
+      "font": "Anton",
+      "fontSize": 128,
+      "transform": {
+        "position": [
+          540.0,
+          900
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

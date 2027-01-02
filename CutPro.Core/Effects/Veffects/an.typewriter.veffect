@@ -1,0 +1,85 @@
+{
+  "format": "veffect/1",
+  "id": "an.typewriter",
+  "name": "Typewriter",
+  "kind": "title",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 2.5
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "PEACE, BE STILL",
+      "label": "Title"
+    }
+  ],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#FFFFFF",
+      "font": "Anton",
+      "fontSize": 140,
+      "transform": {
+        "position": [
+          540.0,
+          960
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 2.2,
+            "v": 1
+          },
+          {
+            "t": 2.5,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ],
+        "scale": [
+          {
+            "t": 0,
+            "v": 80
+          },
+          {
+            "t": 0.35,
+            "v": 100,
+            "ease": {
+              "preset": "Back",
+              "in": [
+                0.34,
+                1.56,
+                0.64,
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

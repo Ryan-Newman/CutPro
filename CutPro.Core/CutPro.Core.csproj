@@ -33,5 +33,7 @@
     <EmbeddedResource Include="Effects/Packs/**/*.json" />
     <EmbeddedResource Include="Effects/Fonts/*.ttf" />
     <EmbeddedResource Include="Effects/Fonts/LICENSES/*.txt" />
+    <!-- WithCulture=false: names like st.x-mark.veffect must not be treated as satellite cultures. -->
+    <EmbeddedResource Include="Effects/Veffects/*.veffect" WithCulture="false" LogicalName="CutPro.Effects.Veffects.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

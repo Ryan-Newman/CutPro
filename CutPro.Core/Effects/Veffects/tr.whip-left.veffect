@@ -1,0 +1,71 @@
+{
+  "format": "veffect/1",
+  "id": "tr.whip-left",
+  "name": "Whip Pan Left",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.35
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "motionBlur": true,
+      "motionBlurShutter": 360,
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              1620,
+              960
+            ]
+          },
+          {
+            "t": 0.35,
+            "v": [
+              540,
+              960
+            ],
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA",
+      "motionBlur": true,
+      "motionBlurShutter": 360,
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              540,
+              960
+            ]
+          },
+          {
+            "t": 0.35,
+            "v": [
+              -540,
+              960
+            ],
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "kind": "transition"
+}

@@ -1,0 +1,82 @@
+{
+  "format": "veffect/1",
+  "id": "st.heart-pop",
+  "name": "Heart Pop",
+  "kind": "overlay",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 3
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "\u2764",
+      "fill": "#FF2D55",
+      "font": "Noto Sans Symbols 2",
+      "fontSize": 180,
+      "transform": {
+        "position": [
+          540.0,
+          960
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 2.65,
+            "v": 1
+          },
+          {
+            "t": 3,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ],
+        "scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.25,
+            "v": 110,
+            "ease": {
+              "preset": "Back",
+              "in": [
+                0.34,
+                1.56,
+                0.64,
+                1
+              ]
+            }
+          },
+          {
+            "t": 0.4,
+            "v": 100
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

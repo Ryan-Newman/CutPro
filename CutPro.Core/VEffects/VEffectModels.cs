@@ -8,6 +8,8 @@ public sealed class VEffectDoc
     public string Format { get; set; } = VEffectsTokens.Format;
     public string Id { get; set; } = "untitled";
     public string Name { get; set; } = "Untitled";
+    /// <summary>Optional library kind: transition, title, effect, or overlay. Older readers ignore it.</summary>
+    public string? Kind { get; set; }
     public VEffectCanvas Canvas { get; set; } = new();
     public List<VEffectControl> Controls { get; set; } = [];
     public List<VEffectLayer> Layers { get; set; } = [];
@@ -53,6 +55,11 @@ public sealed class VEffectLayer
     public VEffectMatte? TrackMatte { get; set; }
     public VEffectStroke? Stroke { get; set; }
     public VEffectShape? Shape { get; set; }
+    /// <summary>Optional per-layer effects stack. Unknown effect types are skipped.</summary>
+    public List<VEffectFx>? Effects { get; set; }
+    /// <summary>Shader layer: built-in name such as grain, scanlines, snow, or vignette.</summary>
+    public string? Shader { get; set; }
+    public Dictionary<string, double>? Uniforms { get; set; }
     /// <summary>Phase 2: parent layer id. Ignored by the MVP renderer.</summary>
     public string? Parent { get; set; }
     /// <summary>Phase 2: person subject for a cutout layer. MVP does not invent a matte.</summary>
@@ -107,6 +114,16 @@ public sealed class VEffectShape
     public double W { get; set; } = 200;
     public double H { get; set; } = 40;
     public string Fill { get; set; } = "#FFD25A";
+}
+
+/// <summary>One entry on a layer's effects stack. Params that are missing use the defaults below.</summary>
+public sealed class VEffectFx
+{
+    public string Type { get; set; } = "";
+    public double Amount { get; set; } = 1;
+    public double Radius { get; set; }
+    public double X { get; set; }
+    public string? Src { get; set; }
 }
 
 public sealed class VEffectEaseSpec

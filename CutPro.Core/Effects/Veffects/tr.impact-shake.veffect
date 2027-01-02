@@ -1,0 +1,64 @@
+{
+  "format": "veffect/1",
+  "id": "tr.impact-shake",
+  "name": "Impact Shake",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.1
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "transform": {
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.04000000000000001,
+            "v": 1
+          }
+        ]
+      },
+      "motionBlur": true
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA",
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              540.0,
+              960.0
+            ]
+          },
+          {
+            "t": 0.03,
+            "v": [
+              564.0,
+              944.0
+            ]
+          },
+          {
+            "t": 0.1,
+            "v": [
+              540.0,
+              960.0
+            ]
+          }
+        ]
+      },
+      "motionBlur": true
+    }
+  ]
+}

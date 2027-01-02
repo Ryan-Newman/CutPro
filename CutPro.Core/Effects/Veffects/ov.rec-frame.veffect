@@ -1,0 +1,59 @@
+{
+  "format": "veffect/1",
+  "id": "ov.rec-frame",
+  "name": "Camera REC Frame",
+  "kind": "overlay",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 3
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "REC",
+      "fill": "#FF3B30",
+      "font": "Anton",
+      "fontSize": 48,
+      "transform": {
+        "position": [
+          540.0,
+          120
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 2.65,
+            "v": 1
+          },
+          {
+            "t": 3,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

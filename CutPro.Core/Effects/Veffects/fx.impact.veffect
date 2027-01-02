@@ -1,0 +1,60 @@
+{
+  "format": "veffect/1",
+  "id": "fx.impact",
+  "name": "Impact Shake",
+  "kind": "effect",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 1
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip",
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              540,
+              960
+            ]
+          },
+          {
+            "t": 0.08,
+            "v": [
+              556,
+              948
+            ]
+          },
+          {
+            "t": 0.16,
+            "v": [
+              524,
+              972
+            ]
+          },
+          {
+            "t": 0.24,
+            "v": [
+              548,
+              954
+            ]
+          },
+          {
+            "t": 0.5,
+            "v": [
+              540,
+              960
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

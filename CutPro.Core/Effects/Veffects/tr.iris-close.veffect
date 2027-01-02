@@ -1,0 +1,53 @@
+{
+  "format": "veffect/1",
+  "id": "tr.iris-close",
+  "name": "Iris Close",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.7
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "masks": [
+        {
+          "id": "m",
+          "type": "ellipse",
+          "x": 540.0,
+          "y": 960.0,
+          "w": [
+            {
+              "t": 0,
+              "v": 1080
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ],
+          "h": [
+            {
+              "t": 0,
+              "v": 1920
+            },
+            {
+              "t": 0.7,
+              "v": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA"
+    }
+  ]
+}

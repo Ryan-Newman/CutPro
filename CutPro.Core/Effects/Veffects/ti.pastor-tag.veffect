@@ -1,0 +1,239 @@
+{
+  "format": "veffect/1",
+  "id": "ti.pastor-tag",
+  "name": "Pastor Name Tag",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 4
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "Ryan Newman"
+    },
+    {
+      "id": "sub",
+      "type": "text",
+      "default": "Brother Newman  Evangelist"
+    },
+    {
+      "id": "color",
+      "type": "color",
+      "default": "#F0D05A",
+      "label": "Accent"
+    }
+  ],
+  "layers": [
+    {
+      "id": "name",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#FFFFFF",
+      "font": "Anton",
+      "fontSize": 58,
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              330,
+              1225
+            ]
+          },
+          {
+            "t": 0.45,
+            "v": [
+              430,
+              1225
+            ],
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "role",
+      "type": "text",
+      "text": "{sub}",
+      "fill": "{color}",
+      "font": "Montserrat-Bold",
+      "fontSize": 38,
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              330,
+              1300
+            ]
+          },
+          {
+            "t": 0.55,
+            "v": [
+              430,
+              1300
+            ],
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bar",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 713,
+        "h": 163,
+        "fill": "#BF0B0B0B"
+      },
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              -300,
+              1272
+            ]
+          },
+          {
+            "t": 0.4,
+            "v": [
+              430,
+              1272
+            ],
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "accent",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 8,
+        "h": 163,
+        "fill": "{color}"
+      },
+      "transform": {
+        "position": [
+          69,
+          1272
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ],
+  "kind": "title"
+}

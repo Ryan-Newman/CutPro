@@ -1,0 +1,63 @@
+{
+  "format": "veffect/1",
+  "id": "tr.whip-right",
+  "name": "Whip Pan Right",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.35
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              -540.0,
+              960.0
+            ]
+          },
+          {
+            "t": 0.35,
+            "v": [
+              540.0,
+              960.0
+            ]
+          }
+        ]
+      },
+      "motionBlur": true
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA",
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              540.0,
+              960.0
+            ]
+          },
+          {
+            "t": 0.35,
+            "v": [
+              1620.0,
+              960.0
+            ]
+          }
+        ]
+      },
+      "motionBlur": true
+    }
+  ]
+}

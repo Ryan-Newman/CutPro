@@ -1,0 +1,40 @@
+{
+  "format": "veffect/1",
+  "id": "fx.heartbeat",
+  "name": "Heartbeat Zoom",
+  "kind": "effect",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 2
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip",
+      "transform": {
+        "scale": [
+          {
+            "t": 0,
+            "v": 100
+          },
+          {
+            "t": 0.2,
+            "v": 118,
+            "ease": {
+              "preset": "Ease out"
+            }
+          },
+          {
+            "t": 2,
+            "v": 100
+          }
+        ]
+      }
+    }
+  ]
+}

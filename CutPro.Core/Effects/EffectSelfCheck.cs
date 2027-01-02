@@ -79,6 +79,19 @@ public static class EffectSelfCheck
         var fonts = typeof(EffectLibrary).Assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)).ToArray();
         var licenses = typeof(EffectLibrary).Assembly.GetManifestResourceNames().Where(n => n.Contains("LICENSES") && (n.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))).ToArray();
         One("every bundled font has a license resource", fonts.Length >= 20 && licenses.Length >= 15, $"fonts={fonts.Length} licenses={licenses.Length}");
+        var veffects = typeof(EffectLibrary).Assembly.GetManifestResourceNames().Where(n => n.EndsWith(".veffect", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (veffects.Length > 0)
+        {
+            int loaded = 0;
+            foreach (var res in veffects)
+            {
+                using var s = typeof(EffectLibrary).Assembly.GetManifestResourceStream(res)!;
+                using var r = new StreamReader(s);
+                var json = r.ReadToEnd();
+                if (json.Contains("veffect/1") && json.Contains("layers")) loaded++;
+            }
+            One("102 native items ship as veffect/1", loaded == 102, loaded.ToString());
+        }
         return fail;
     }
 
