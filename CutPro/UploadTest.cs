@@ -61,7 +61,9 @@ public static class UploadTest
                               && form["code"] == "code-" + p.Id && form["grant_type"] == "authorization_code" && form["redirect_uri"] == expectedRedirect && form["redirect_uri"] == q["redirect_uri"]
                               && (p.Auth.BasicAuthToken ? tokReq.Header("Authorization")?.StartsWith("Basic ") == true : form["client_secret"] == a.ClientSecret)
                               && a.Connected && a.UserName != null;
-                    if (p.Id == "tiktok") ok &= q["code_challenge"]!.Length == 64 && q["code_challenge"]!.All(Uri.IsHexDigit) && a.Extra.GetValueOrDefault("privacyOptions") == "PUBLIC_TO_EVERYONE,SELF_ONLY";
+                    if (p.Id == "tiktok") ok &= q["code_challenge"]!.Length == 64 && q["code_challenge"]!.All(Uri.IsHexDigit) && a.Extra.GetValueOrDefault("privacyOptions") == "PUBLIC_TO_EVERYONE,SELF_ONLY"
+                              && q["redirect_uri"] == "http://127.0.0.1:53682/callback" && form["redirect_uri"] == "http://127.0.0.1:53682/callback";
+                    if (p.Id is "facebook" or "instagram") ok &= q["redirect_uri"] == "https://v-edit.app/callback" && form["redirect_uri"] == "https://v-edit.app/callback";
                     if (p.Id == "youtube") ok &= q["access_type"] == "offline" && q["prompt"] == "consent"
                               && q["redirect_uri"] == "http://127.0.0.1:53682/callback"
                               && tokReq.Method == "POST" && tokReq.Url.Contains("oauth2.googleapis.com/token")
@@ -86,7 +88,7 @@ public static class UploadTest
                 string redirect = Accounts.Redirect(p);
                 return Accounts.UsesRelay(p) ? redirect == Accounts.RelayRedirect : redirect == Accounts.LoopbackRedirect;
             }) && Accounts.RelayRedirect == "https://v-edit.app/callback",
-                  "Meta and TikTok use https://v-edit.app/callback; YouTube, X, LinkedIn, Pinterest and Vimeo keep the loopback redirect");
+                  "Facebook and Instagram use https://v-edit.app/callback; TikTok, YouTube, X, LinkedIn, Pinterest and Vimeo keep the loopback redirect");
 
             // ---- uploads ----
             async Task<(string? url, string? err)> Up(string id, Dictionary<string, string> v)

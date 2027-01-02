@@ -194,7 +194,7 @@ public partial class MainWindow
         }
         if (focusEl != null) scroll.Loaded += (_, _) => focusEl.BringIntoView();
         Alert.Show(this,
-            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). YouTube, X, LinkedIn, Pinterest and Vimeo redirect to http://127.0.0.1:{Accounts.Port}/callback. Facebook, Instagram and TikTok redirect to {Accounts.RelayRedirect}, which returns to V-Edit on this PC. Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
+            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). YouTube, TikTok, X, LinkedIn, Pinterest and Vimeo redirect to http://127.0.0.1:{Accounts.Port}/callback. Facebook and Instagram redirect to {Accounts.RelayRedirect}, which returns to V-Edit on this PC. Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
             "Accounts & upload settings", AlertKind.Info, new[] { "Done" }, scroll);
     }
 }

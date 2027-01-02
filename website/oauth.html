@@ -59,7 +59,7 @@
     <article class="prose">
       <h2>What ships today</h2>
       <ul>
-        <li><strong>Local OAuth (PKCE)</strong> — sign-in opens in your browser. YouTube, X, LinkedIn, Pinterest and Vimeo redirect to <code>http://127.0.0.1:53682/callback</code> on this PC. Facebook, Instagram and TikTok redirect to <code>https://v-edit.app/callback</code>, which returns the sign-in to V-Edit on this PC.</li>
+        <li><strong>Local OAuth (PKCE)</strong> — sign-in opens in your browser. YouTube, TikTok, X, LinkedIn, Pinterest and Vimeo redirect to <code>http://127.0.0.1:53682/callback</code> on this PC. Facebook and Instagram redirect to <code>https://v-edit.app/callback</code>, which returns the sign-in to V-Edit on this PC.</li>
         <li><strong>Encrypted tokens</strong> — Client ID, secret, and tokens stay in <code>%APPDATA%\CutPro\accounts.dat</code> under Windows DPAPI for your user account only.</li>
         <li><strong>Background upload queue</strong> — Publish queues each platform in the left Queue panel. Transient network errors retry with backoff; YouTube, Vimeo (tus), and Meta rupload resume mid-file when the API allows it.</li>
         <li><strong>Export-only still works</strong> — File ▸ Export writes a platform-sized file. You can upload that file on the website without connecting Publish.</li>
@@ -71,8 +71,8 @@
       <h2>Redirect URI (every app)</h2>
       <p>Paste this into the platform’s OAuth / callback settings:</p>
       <ul>
-        <li>YouTube, X, LinkedIn, Pinterest and Vimeo: <code>http://127.0.0.1:53682/callback</code></li>
-        <li>Facebook, Instagram and TikTok: <code>https://v-edit.app/callback</code></li>
+        <li>YouTube, TikTok, X, LinkedIn, Pinterest and Vimeo: <code>http://127.0.0.1:53682/callback</code></li>
+        <li>Facebook and Instagram: <code>https://v-edit.app/callback</code></li>
       </ul>
 
       <h2 id="youtube">YouTube</h2>
@@ -88,7 +88,7 @@
       <h2 id="tiktok">TikTok</h2>
       <ol>
         <li>TikTok for Developers → create an app → Login Kit + Content Posting API (Direct Post).</li>
-        <li>Redirect URI <code>https://v-edit.app/callback</code>; request <code>video.publish</code>.</li>
+        <li>Desktop platform, redirect URI <code>http://127.0.0.1:53682/callback</code>; request <code>video.publish</code>.</li>
         <li>Paste Client key and secret in Accounts → Connect.</li>
       </ol>
       <p>Until TikTok audits the app, posts are limited to <strong>Only me</strong>.</p>

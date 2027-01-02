@@ -6,7 +6,7 @@ public enum FieldKind { Text, Multiline, Tags, Choice, Bool, DateTime, Number, I
 public sealed record PField(string Id, string Label, FieldKind Kind, int Max = 0, string Default = "", string[]? Options = null,
                             string? Help = null, bool Required = false, string? Api = null);
 
-/// <summary>OAuth 2.0 endpoints of a platform (authorization-code flow with PKCE). The redirect is the loopback listener, or the HTTPS relay for Meta and TikTok.</summary>
+/// <summary>OAuth 2.0 endpoints of a platform (authorization-code flow with PKCE). The redirect is the loopback listener, or the HTTPS relay for Meta.</summary>
 public sealed record AuthDef(string AuthorizeUrl, string TokenUrl, string Scopes, string ClientIdParam = "client_id", bool HexChallenge = false,
                              bool BasicAuthToken = false, string ScopeSeparator = " ");
 
@@ -79,7 +79,7 @@ public static class Platforms
             Auth: new("https://www.tiktok.com/v2/auth/authorize/", "https://open.tiktokapis.com/v2/oauth/token/", "user.info.basic,video.publish",
                       ClientIdParam: "client_key", HexChallenge: true, ScopeSeparator: ","),
             DevPortal: "https://developers.tiktok.com/apps",
-            Setup: "TikTok for Developers → Manage apps → Create an app → add Login Kit and Content Posting API (Direct Post) → redirect URI https://v-edit.app/callback → request the video.publish scope. Paste the Client key and Client secret here.",
+            Setup: "TikTok for Developers → Manage apps → Create an app → add Login Kit and Content Posting API (Direct Post) → Desktop platform → redirect URI http://127.0.0.1:53682/callback → request the video.publish scope. Paste the Client key and Client secret here.",
             Notes: "Until TikTok audits the app, posts are visible to you only (SELF_ONLY). By posting you agree to TikTok's Music Usage Confirmation."),
 
         new("instagram", "Instagram", "#FFE1306C", "",
