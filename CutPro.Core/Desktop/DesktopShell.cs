@@ -81,34 +81,40 @@ public sealed class DesktopShell
 
     public string StoreLetter => DesktopTokens.StoreLayout(Layout);
 
-    public IReadOnlyList<DesktopNavItem> NavItems => Layout switch
+    public IReadOnlyList<DesktopNavItem> NavItems => NavItemsFor(OperatingSystem.IsMacOS());
+
+    public IReadOnlyList<DesktopNavItem> NavItemsFor(bool mac)
     {
-        DesktopLayoutKind.StudioPages =>
-        [
-            new("home", "Home", DesktopScreen.Home, "Ctrl+1"),
-            new("clip", "Auto Clip", DesktopScreen.AutoClip, "Ctrl+2"),
-            new("edit", "Edit", DesktopScreen.Edit, "Ctrl+3"),
-            new("cap", "Captions", DesktopScreen.Captions, "Ctrl+4"),
-            new("exp", "Export", DesktopScreen.Export, "Ctrl+5"),
-        ],
-        DesktopLayoutKind.ClipFirstDesk =>
-        [
-            new("home", "Home", DesktopScreen.Home, "Ctrl+1"),
-            new("clip", "Auto Clip", DesktopScreen.AutoClip, "Ctrl+2"),
-            new("edit", "Edit", DesktopScreen.Edit, "Ctrl+3"),
-            new("cap", "Captions", DesktopScreen.Captions, "Ctrl+4"),
-            new("exp", "Export", DesktopScreen.Export, "Ctrl+5"),
-            new("cal", "Calendar", DesktopScreen.Calendar, "Ctrl+6"),
-        ],
-        _ =>
-        [
-            new("import", "Import", DesktopScreen.Home, "Ctrl+1"),
-            new("script", "Script", DesktopScreen.Edit, "Ctrl+2"),
-            new("clips", "Clips", DesktopScreen.AutoClip, "Ctrl+3"),
-            new("captions", "Captions", DesktopScreen.Captions, "Ctrl+4"),
-            new("share", "Share", DesktopScreen.Export, "Ctrl+5"),
-        ],
-    };
+        string Key(int n) => mac ? "⌘" + n : "Ctrl+" + n;
+        return Layout switch
+        {
+            DesktopLayoutKind.StudioPages =>
+            [
+                new("home", "Home", DesktopScreen.Home, Key(1)),
+                new("clip", "Auto Clip", DesktopScreen.AutoClip, Key(2)),
+                new("edit", "Edit", DesktopScreen.Edit, Key(3)),
+                new("cap", "Captions", DesktopScreen.Captions, Key(4)),
+                new("exp", "Export", DesktopScreen.Export, Key(5)),
+            ],
+            DesktopLayoutKind.ClipFirstDesk =>
+            [
+                new("home", "Home", DesktopScreen.Home, Key(1)),
+                new("clip", "Auto Clip", DesktopScreen.AutoClip, Key(2)),
+                new("edit", "Edit", DesktopScreen.Edit, Key(3)),
+                new("cap", "Captions", DesktopScreen.Captions, Key(4)),
+                new("exp", "Export", DesktopScreen.Export, Key(5)),
+                new("cal", "Calendar", DesktopScreen.Calendar, Key(6)),
+            ],
+            _ =>
+            [
+                new("import", "Import", DesktopScreen.Home, Key(1)),
+                new("script", "Script", DesktopScreen.Edit, Key(2)),
+                new("clips", "Clips", DesktopScreen.AutoClip, Key(3)),
+                new("captions", "Captions", DesktopScreen.Captions, Key(4)),
+                new("share", "Share", DesktopScreen.Export, Key(5)),
+            ],
+        };
+    }
 
     public static IReadOnlyList<DesktopHomeCard> GuidedHomeCards { get; } =
     [
@@ -132,12 +138,19 @@ public sealed class DesktopShell
         _ => "Meet Guided Script",
     };
 
-    public static string TutorialBody(DesktopLayoutKind layout) => layout switch
+    public static string TutorialBody(DesktopLayoutKind layout) => TutorialBody(layout, OperatingSystem.IsMacOS());
+
+    public static string TutorialBody(DesktopLayoutKind layout, bool mac)
     {
-        DesktopLayoutKind.StudioPages => "Home, Auto Clip, Edit, Captions and Export sit on the page bar. Ctrl+1 through Ctrl+5 switch pages.",
-        DesktopLayoutKind.ClipFirstDesk => "The sidebar leads with Auto Clip. Ctrl+1 through Ctrl+6 jump Home, Auto Clip, Edit, Captions, Export and Calendar. Ctrl+B collapses the sidebar.",
-        _ => "Import, Script, Clips, Captions, Share. The transcript is the editing surface. Ctrl+1 through Ctrl+5 jump steps, Ctrl+Enter goes Next.",
-    };
+        string mod = mac ? "⌘" : "Ctrl+";
+        string enter = mac ? "⌘↩" : "Ctrl+Enter";
+        return layout switch
+        {
+            DesktopLayoutKind.StudioPages => $"Home, Auto Clip, Edit, Captions and Export sit on the page bar. {mod}1 through {mod}5 switch pages.",
+            DesktopLayoutKind.ClipFirstDesk => $"The sidebar leads with Auto Clip. {mod}1 through {mod}6 jump Home, Auto Clip, Edit, Captions, Export and Calendar. {mod}B collapses the sidebar.",
+            _ => $"Import, Script, Clips, Captions, Share. The transcript is the editing surface. {mod}1 through {mod}5 jump steps, {enter} goes Next.",
+        };
+    }
 
 
     public static int SelfCheck(Action<string, bool, string> check)
@@ -164,6 +177,17 @@ public sealed class DesktopShell
         shell.SetSize(1280, 720);
         One("1280×720 is not compact", !shell.Compact);
         One("tutorial copy follows the chosen layout", TutorialTitle(DesktopLayoutKind.GuidedScript) == "Meet Guided Script");
+        One("Windows tour keeps Ctrl", TutorialBody(DesktopLayoutKind.GuidedScript, mac: false).Contains("Ctrl+1", StringComparison.Ordinal) && TutorialBody(DesktopLayoutKind.GuidedScript, mac: false).Contains("Ctrl+Enter", StringComparison.Ordinal));
+        One("Mac tour uses Command and has no Ctrl",
+            !TutorialBody(DesktopLayoutKind.GuidedScript, mac: true).Contains("Ctrl", StringComparison.Ordinal)
+            && !TutorialBody(DesktopLayoutKind.StudioPages, mac: true).Contains("Ctrl", StringComparison.Ordinal)
+            && !TutorialBody(DesktopLayoutKind.ClipFirstDesk, mac: true).Contains("Ctrl", StringComparison.Ordinal)
+            && TutorialBody(DesktopLayoutKind.GuidedScript, mac: true).Contains("⌘1", StringComparison.Ordinal)
+            && TutorialBody(DesktopLayoutKind.GuidedScript, mac: true).Contains("⌘↩", StringComparison.Ordinal));
+        var macNav = new DesktopShell();
+        macNav.Load("B", true, startOnEdit: false);
+        One("Mac nav shortcuts use Command", macNav.NavItemsFor(mac: true).All(i => i.Shortcut.StartsWith("⌘", StringComparison.Ordinal) && !i.Shortcut.Contains("Ctrl", StringComparison.Ordinal)));
+        One("Windows nav shortcuts keep Ctrl", macNav.NavItemsFor(mac: false).All(i => i.Shortcut.StartsWith("Ctrl+", StringComparison.Ordinal)));
         shell.SetTheme("Black & Gold");
         One("Black & Gold stays the dark default", shell.ThemeName == "Black & Gold" && shell.Mode == DesktopThemeMode.Dark);
         One("export destinations include Shorts", ExportDestinations.Any(d => d.Selected && d.Title.Contains("Shorts")));

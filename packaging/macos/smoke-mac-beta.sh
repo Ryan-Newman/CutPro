@@ -92,6 +92,12 @@ if [[ "$bundle_name" != "V-Edit" || "$display_name" != "V-Edit" ]]; then
   echo "Mac bundle name must be V-Edit." >&2
   exit 1
 fi
+doc_types="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes' "$app/Contents/Info.plist" 2>/dev/null || true)"
+if ! grep -q 'public.movie' <<<"$doc_types" || ! grep -q 'mp4' <<<"$doc_types" || ! grep -q 'Editor' <<<"$doc_types"; then
+  echo "Info.plist must declare movie document types so V-Edit appears in Open With." >&2
+  echo "$doc_types" >&2
+  exit 1
+fi
 if [[ -z "$expected_version" || "$bundle_version" != "$expected_version" ]]; then
   echo "CFBundleShortVersionString is $bundle_version, expected $expected_version from AppInfo." >&2
   exit 1
@@ -141,5 +147,59 @@ if ! grep -q '9:16 caption export burned the caption' "$log"; then
   rm -f "$log"
   exit 1
 fi
+if ! grep -q 'macOS Guided Script tour has no Ctrl' "$log"; then
+  echo "Self-test did not confirm the macOS tour text avoids Ctrl." >&2
+  rm -f "$log"
+  exit 1
+fi
 rm -f "$log"
+
+open_dir="$(mktemp -d "${TMPDIR:-/tmp}/vedit-open.XXXXXX")"
+open_media="$open_dir/open-short.mp4"
+open_result="$open_dir/open-result.txt"
+"$ff" -y -v error -f lavfi -i color=c=blue:s=320x180:d=0.6:r=30 -pix_fmt yuv420p "$open_media"
+echo "Smoke test: launch with a file argument"
+set +e
+PATH="/usr/bin:/bin:/usr/sbin:/sbin" VEDIT_OPEN_RESULT="$open_result" "$bin" --open-check "$open_media" >"$open_dir/arg.log" 2>&1 &
+pid=$!
+elapsed=0
+while kill -0 "$pid" 2>/dev/null; do
+  if (( elapsed >= 60 )); then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    echo "Open-file argument launch timed out." >&2
+    cat "$open_dir/arg.log" >&2 || true
+    exit 1
+  fi
+  sleep 1
+  elapsed=$((elapsed + 1))
+done
+wait "$pid"
+code=$?
+set -e
+if [[ "$code" -ne 0 || ! -f "$open_result" ]] || ! grep -q "clip=$open_media" "$open_result"; then
+  echo "Launching with a file argument did not import the clip." >&2
+  cat "$open_dir/arg.log" >&2 || true
+  cat "$open_result" >&2 || true
+  exit 1
+fi
+echo "File argument imported $open_media"
+
+rm -f "$open_result"
+echo "Smoke test: open event"
+set +e
+open -n --env "VEDIT_OPEN_RESULT=$open_result" -a "$app" --args --open-check "$open_media"
+elapsed=0
+while [[ ! -f "$open_result" && "$elapsed" -lt 60 ]]; do
+  sleep 1
+  elapsed=$((elapsed + 1))
+done
+set -e
+if [[ ! -f "$open_result" ]] || ! grep -q "clip=$open_media" "$open_result"; then
+  echo "Opening the app with a file did not import the clip." >&2
+  cat "$open_result" >&2 || true
+  exit 1
+fi
+echo "Open event imported $open_media"
+rm -rf "$open_dir"
 echo "Mac beta smoke test passed."

@@ -111,6 +111,22 @@ public sealed class EditSession
         Changed?.Invoke();
     }
 
+    /// <summary>Replace the timeline with one imported picture clip and its sound.</summary>
+    public void ImportMedia(string path, double duration)
+    {
+        Push();
+        Clips.Clear();
+        double dur = Math.Max(MinDur, duration);
+        string name = Path.GetFileName(path);
+        var picture = new EditClip { Name = name, Path = path, Track = 0, Start = 0, In = 0, Dur = dur, MediaDuration = dur };
+        Clips.Add(picture);
+        Clips.Add(new EditClip { Name = name, Path = path, Track = 1, Start = 0, In = 0, Dur = dur, MediaDuration = dur });
+        SelectedId = picture.Id;
+        Time = 0;
+        Changed?.Invoke();
+        PlayheadMoved?.Invoke();
+    }
+
     public void BeginGesture() => Push();
 
     public bool TrimOut(string id, double newEnd, bool ripple) => TrimOut(id, newEnd, ripple, record: true);
@@ -262,6 +278,14 @@ public sealed class EditSession
 
         var s = Sample();
         One("sample timeline has picture and sound", s.Clips.Count(c => c.Track == 0) == 4 && s.Clips.Any(c => c.Track == 1));
+        var imported = Sample();
+        imported.ImportMedia("/tmp/sermon.mp4", 12.5);
+        One("import replaces the timeline with the opened file",
+            imported.Clips.Count == 2
+            && imported.Clips.All(c => c.Path == "/tmp/sermon.mp4")
+            && Math.Abs(imported.Clips[0].Dur - 12.5) < 0.01
+            && imported.Clips.Any(c => c.Track == 0)
+            && imported.Clips.Any(c => c.Track == 1));
         var broll = s.Clips[1];
         double before = broll.Dur;
         One("trim out shortens the selected clip", s.TrimOut(broll.Id, broll.Start + 4, ripple: false) && Math.Abs(broll.Dur - 4) < 0.05, $"dur={broll.Dur:0.00}");
