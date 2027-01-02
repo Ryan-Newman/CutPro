@@ -67,6 +67,7 @@ public static class ShotRunner
         (AppScreen.ClipSetup, "import"),
         (AppScreen.Results, "results"),
         (AppScreen.Editor, "editor"),
+        (AppScreen.Effects, "effects"),
         (AppScreen.Captions, "captions"),
         (AppScreen.Export, "export"),
     };

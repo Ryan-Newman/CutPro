@@ -109,6 +109,7 @@ public sealed class MobileProject
     public List<MobileShort> Shorts { get; set; } = new();
     public List<string> StruckWordIds { get; set; } = new();
     public string Template { get; set; } = "";
+    public string AppliedEffectId { get; set; } = "";
     public DateTime EditedUtc { get; set; } = DateTime.UtcNow;
     public string? CoverThumb { get; set; }
 
