@@ -14,6 +14,11 @@
     <IncludePortAudio Condition="'$(IncludePortAudio)' == ''">false</IncludePortAudio>
     <DefineConstants Condition="'$(IncludePortAudio)' == 'true'">$(DefineConstants);PORTAUDIO</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Shared V-Effects compositor. Desktop, mobile and headless tests all draw with this. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.0" Condition="$([MSBuild]::IsOSPlatform('linux'))" />
+  </ItemGroup>
   <ItemGroup Condition="'$(IncludePortAudio)' == 'true'">
     <!-- Cross-platform PCM playback + capture. Native PortAudio ships for win-x64, osx-x64/arm64, linux-x64/aarch64. -->
     <PackageReference Include="PortAudioSharp2" Version="1.0.6" />

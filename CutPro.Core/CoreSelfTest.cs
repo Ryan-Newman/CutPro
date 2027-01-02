@@ -78,6 +78,8 @@ public static class CoreSelfTest
         Check("secret store backend", PlatformServices.Secrets.Backend.Length > 0, PlatformServices.Secrets.Backend);
 
         fail += EffectsSelfCheck.Run((name, ok, detail) => Check(name, ok, detail));
+        fail += VEffectSelfTest.Run((name, ok, detail) => Check(name, ok, detail),
+            Environment.GetEnvironmentVariable("VEFFECT_ARTIFACTS"));
 
         int mobile = MobileSelfTest.Run(log);
         fail += mobile;

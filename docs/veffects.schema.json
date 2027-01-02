@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://v-edit.app/schemas/veffects.schema.json",
+  "title": "V-Effects composition",
+  "type": "object",
+  "required": ["format", "canvas", "layers"],
+  "properties": {
+    "format": { "type": "string", "pattern": "^veffect/" },
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "canvas": {
+      "type": "object",
+      "required": ["w", "h", "fps", "duration"],
+      "properties": {
+        "w": { "type": "integer", "minimum": 2 },
+        "h": { "type": "integer", "minimum": 2 },
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "duration": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string" },
+          "default": { "type": "string" },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "layers": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+    "expressions": { "type": "object", "additionalProperties": { "type": "string" } }
+  },
+  "$defs": {
+    "key": {
+      "type": "object",
+      "required": ["t", "v"],
+      "properties": {
+        "t": { "type": "number" },
+        "v": {
+          "oneOf": [
+            { "type": "number" },
+            { "type": "array", "items": { "type": "number" }, "minItems": 1 }
+          ]
+        },
+        "hold": { "type": "boolean" },
+        "ease": {
+          "type": "object",
+          "properties": {
+            "preset": { "type": "string" },
+            "in": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+            "out": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 }
+          }
+        }
+      }
+    },
+    "prop": {
+      "oneOf": [
+        { "type": "number" },
+        { "type": "array" },
+        {
+          "type": "object",
+          "properties": {
+            "value": {},
+            "keys": { "type": "array", "items": { "$ref": "#/$defs/key" } }
+          }
+        }
+      ]
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "enum": ["video", "text", "shape", "image", "adjustment", "cutout", "tracker"] },
+        "name": { "type": "string" },
+        "source": { "type": "string" },
+        "text": { "type": "string" },
+        "fill": { "type": "string" },
+        "font": { "type": "string" },
+        "fontSize": { "type": "number" },
+        "blend": { "enum": ["normal", "multiply", "screen", "overlay", "add", "softlight"] },
+        "motionBlur": { "type": "boolean" },
+        "motionBlurShutter": { "type": "number" },
+        "visible": { "type": "boolean" },
+        "locked": { "type": "boolean" },
+        "inPoint": { "type": "number" },
+        "outPoint": { "type": "number" },
+        "parent": { "type": "string" },
+        "subject": { "type": "string" },
+        "transform": {
+          "type": "object",
+          "properties": {
+            "position": { "$ref": "#/$defs/prop" },
+            "scale": { "$ref": "#/$defs/prop" },
+            "rotation": { "$ref": "#/$defs/prop" },
+            "opacity": { "$ref": "#/$defs/prop" },
+            "anchor": { "$ref": "#/$defs/prop" }
+          }
+        },
+        "masks": { "type": "array" },
+        "trackMatte": {
+          "type": "object",
+          "properties": {
+            "layer": { "type": "string" },
+            "mode": { "enum": ["alpha", "luma"] },
+            "invert": { "type": "boolean" }
+          }
+        },
+        "stroke": { "type": "object" },
+        "shape": { "type": "object" },
+        "timeRemap": { "type": "array" },
+        "expressions": { "type": "object" }
+      }
+    }
+  }
+}

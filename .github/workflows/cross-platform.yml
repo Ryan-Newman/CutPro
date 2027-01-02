@@ -49,6 +49,17 @@ jobs:
         run: choco install ffmpeg --no-progress -y
       - name: Core self-test
         run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --mobile-export
+      - name: V-Effects export on the real clip
+        env:
+          VEFFECT_ARTIFACTS: ${{ runner.temp }}/veffect
+        run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --veffect-export --veffect-out "${{ runner.temp }}/veffect"
+      - name: Upload V-Effects export frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: veffect-export-${{ matrix.os }}
+          path: ${{ runner.temp }}/veffect
+          if-no-files-found: warn
       - name: Desktop headless self-test
         run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --selftest
       - name: Layout screenshots
@@ -91,6 +102,8 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-android
+      - name: V-Effects export (Android job, shared compositor)
+        run: dotnet run -c Release --project CutPro.Core.Check -- --veffect-export-android --veffect-out "$RUNNER_TEMP/veffect-android"
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
@@ -146,6 +159,10 @@ jobs:
           brew install ffmpeg-full
           export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"
           dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-ios
+      - name: V-Effects export (iOS job, shared compositor)
+        run: |
+          export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"
+          dotnet run -c Release --project CutPro.Core.Check -- --veffect-export-ios --veffect-out "$RUNNER_TEMP/veffect-ios"
       - name: Capture iOS simulator screenshots
         run: |
           chmod +x CutPro.Mobile/build/CaptureIosShots.sh
