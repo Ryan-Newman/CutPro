@@ -109,6 +109,8 @@ public sealed class MobileProject
     public List<MobileShort> Shorts { get; set; } = new();
     public List<string> StruckWordIds { get; set; } = new();
     public string Template { get; set; } = "";
+    /// <summary>Optional V-Effects composition JSON. Preview and export share the Core compositor.</summary>
+    public string? VEffectJson { get; set; }
     public DateTime EditedUtc { get; set; } = DateTime.UtcNow;
     public string? CoverThumb { get; set; }
 

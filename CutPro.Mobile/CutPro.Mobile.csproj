@@ -21,8 +21,8 @@
 		<ApplicationId>app.vedit.mobile</ApplicationId>
 
 		<!-- Mobile preview version. Do not lockstep with desktop AppInfo.Version. -->
-		<ApplicationDisplayVersion>0.2.1</ApplicationDisplayVersion>
-		<ApplicationVersion>3</ApplicationVersion>
+		<ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+		<ApplicationVersion>4</ApplicationVersion>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
@@ -45,6 +45,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="9.0.120" />
+		<PackageReference Include="SkiaSharp" Version="3.119.0" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="9.0.9" />
 		<!-- 1.24.4 ships net9.0-ios18.0 targets and the iOS xcframework. 1.22.1 only published net8.0-ios targets, so net9.0-ios apps missed the native library. -->
 		<PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.24.4" />

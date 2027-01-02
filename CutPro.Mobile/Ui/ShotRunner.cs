@@ -69,6 +69,7 @@ public static class ShotRunner
         (AppScreen.Editor, "editor"),
         (AppScreen.Captions, "captions"),
         (AppScreen.Export, "export"),
+        (AppScreen.VEffects, "veffects"),
     };
 
     public static void Attach(RootPage page)
@@ -132,6 +133,11 @@ public static class ShotRunner
             {
                 if (screen == AppScreen.Editor)
                     RootPage.Vm.Time = 1.0;
+                if (screen == AppScreen.VEffects)
+                {
+                    RootPage.Vm.SheetOpen = false;
+                    RootPage.Vm.Time = 1.0;
+                }
                 RootPage.Vm.Go(screen);
                 page.Rebuild();
             }
@@ -145,7 +151,7 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, UiGuard.LastError);
             }
-            await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
+            await Task.Delay(screen is AppScreen.VEffects ? 5000 : screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
             try
             {
                 byte[]? stable = await CaptureStableAsync();
@@ -160,6 +166,19 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, ex);
             }
+        }
+        try
+        {
+            page.ShowStudioGraphForShot();
+            await Task.Delay(1200);
+            byte[]? graph = await CaptureStableAsync();
+            if (graph != null)
+                await File.WriteAllBytesAsync(Path.Combine(OutDir, $"{prefix}_veffects-graph.png"), graph);
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            WriteError(prefix, "veffects-graph", ex);
         }
         File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
     }

@@ -44,6 +44,9 @@ fi
 adb shell input keyevent 82 || true
 adb shell wm dismiss-keyguard || true
 adb install -r "$APK"
+if [[ -f "$ROOT/tests/veffects/short-portrait.mp4" ]]; then
+  adb push "$ROOT/tests/veffects/short-portrait.mp4" /data/local/tmp/short-portrait.mp4 >/dev/null
+fi
 ACT="$(adb shell cmd package resolve-activity --brief app.vedit.mobile | tail -1 | tr -d '\r')"
 echo "activity=$ACT" | tee "$OUT/devices.txt"
 
@@ -110,6 +113,10 @@ for layout in B A C; do
     mkdir -p "$dest"
     adb logcat -c || true
     adb logcat -b crash -c || true
+    if adb shell ls /data/local/tmp/short-portrait.mp4 >/dev/null 2>&1; then
+      adb shell "cat /data/local/tmp/short-portrait.mp4 | run-as app.vedit.mobile sh -c 'cat > files/short-portrait.mp4'"
+      adb shell run-as app.vedit.mobile ls -l files/short-portrait.mp4
+    fi
     adb shell am start -W -n "$ACT" --es VEDIT_SHOTS 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
     sleep 6
     adb shell pidof app.vedit.mobile || echo "app process is not running"
