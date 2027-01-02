@@ -2,7 +2,7 @@ namespace CutPro;
 
 public enum AppScreen
 {
-    Home, Picker, Editor, Timeline, Captions, ClipSetup, Processing, Results, Export,
+    Home, Picker, Editor, Timeline, Captions, Effects, ClipSetup, Processing, Results, Export,
     Settings, Calendar, Projects, Search
 }
 
@@ -47,7 +47,12 @@ public sealed class AppViewModel
     public void Go(AppScreen screen)
     {
         Screen = screen;
-        if (screen is AppScreen.Captions or AppScreen.Export) { Sheet = screen; SheetOpen = true; }
+        if (screen is AppScreen.Captions or AppScreen.Export or AppScreen.Effects)
+        {
+            if (screen == AppScreen.Effects) Screen = AppScreen.Editor;
+            Sheet = screen;
+            SheetOpen = true;
+        }
         else SheetOpen = false;
         Notify();
     }
@@ -250,6 +255,8 @@ public sealed class AppViewModel
         C("undo restores", vm.Undo() && vm.Project.Titles.All(t => t.Text != "x" || t.Text == vm.Project.Name));
         vm.Go(AppScreen.Captions);
         C("captions opens sheet", vm.SheetOpen && vm.Sheet == AppScreen.Captions);
+        vm.Go(AppScreen.Effects);
+        C("effects opens sheet", vm.SheetOpen && vm.Sheet == AppScreen.Effects && vm.Screen == AppScreen.Editor);
         vm.Query = "Youth";
         C("search filters library", vm.FilteredLibrary().Count() == 1);
         vm.FeedIndex = 0;

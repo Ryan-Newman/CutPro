@@ -594,6 +594,7 @@ public sealed partial class RootPage
             BindTap(col, () =>
             {
                 if (name == "Captions") Vm.Go(AppScreen.Captions);
+                else if (name == "Effects") Vm.Go(AppScreen.Effects);
                 else if (name == "Reframe") _ = Reframe();
                 else if (name == "Trim") Split();
             });
@@ -744,7 +745,7 @@ public sealed partial class RootPage
         return new ScrollView { Content = new VerticalStackLayout { Padding = new Thickness(12, 8, 12, 0), Children = { Lbl("12:04 · Pastor", 11, 650, pal.Text2), wrap, chips } } };
     }
 
-    View BuildSheet() => Vm.Sheet == AppScreen.Export ? ExportSheet() : CaptionsSheet();
+    View BuildSheet() => Vm.Sheet == AppScreen.Export ? ExportSheet() : Vm.Sheet == AppScreen.Effects ? EffectsSheet() : CaptionsSheet();
 
     View CaptionsSheet()
     {
