@@ -2,30 +2,28 @@ using CutPro;
 
 namespace CutPro.Mobile;
 
-/// <summary>Poster frames and waveform peaks for the sample sermon and imported files.</summary>
+/// <summary>Poster frames and waveform peaks taken from the project's own video.</summary>
 public static class FrameLibrary
 {
-    static float[]? samplePeaks;
+    static float[]? peaks;
 
-    public static ImageSource? Poster(int index, string? thumbnailPath = null, bool allowSample = true)
+    public static ImageSource? Poster(int index, string? thumbnailPath = null)
     {
         if (!string.IsNullOrEmpty(thumbnailPath) && File.Exists(thumbnailPath))
             return ImageSource.FromFile(thumbnailPath);
-        return allowSample ? SampleMedia.Poster(index) : null;
+        return null;
     }
 
     public static ImageSource? FilmFrame(MobileProject project, int index, int count)
     {
         var media = project.Media.FirstOrDefault(m => m.Kind == MobileMediaKind.Video);
-        if (media != null && !SampleMedia.IsSample(media.Path) && File.Exists(media.Path))
-        {
-            string? film = FilmPath(media, index, count);
-            if (film != null) return ImageSource.FromFile(film);
-            if (!string.IsNullOrEmpty(media.ThumbnailPath) && File.Exists(media.ThumbnailPath))
-                return ImageSource.FromFile(media.ThumbnailPath);
+        if (media == null || string.IsNullOrWhiteSpace(media.Path) || !File.Exists(media.Path) || SampleMedia.IsSample(media.Path))
             return null;
-        }
-        return SampleMedia.Poster(index);
+        string? film = FilmPath(media, index, count);
+        if (film != null) return ImageSource.FromFile(film);
+        if (!string.IsNullOrEmpty(media.ThumbnailPath) && File.Exists(media.ThumbnailPath))
+            return ImageSource.FromFile(media.ThumbnailPath);
+        return null;
     }
 
     public static string? FilmPath(MobileMedia media, int index, int count)
@@ -36,45 +34,28 @@ public static class FrameLibrary
         return File.Exists(path) ? path : null;
     }
 
-    public static bool UsesSampleArt(MobileProject project)
-    {
-        var media = project.Media.FirstOrDefault(m => m.Kind == MobileMediaKind.Video);
-        return media == null || string.IsNullOrWhiteSpace(media.Path) || SampleMedia.IsSample(media.Path);
-    }
-
     public static async Task<float[]> PeaksForAsync(MobileProject project)
     {
         var media = project.Media.FirstOrDefault(m => m.Kind == MobileMediaKind.Video && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path));
-        if (media == null) return await PeaksAsync();
+        if (media == null)
+        {
+            peaks = Array.Empty<float>();
+            return peaks;
+        }
         try
         {
             var pcm = await PlatformMedia.TimelinePcm16kAsync(project);
             var floats = new float[pcm.Length];
             for (int i = 0; i < pcm.Length; i++) floats[i] = pcm[i];
-            samplePeaks = MobileWave.Peaks(floats, 64);
-            return samplePeaks;
+            peaks = MobileWave.Peaks(floats, 64);
+            return peaks;
         }
         catch
         {
-            return Array.Empty<float>();
+            peaks = Array.Empty<float>();
+            return peaks;
         }
     }
 
-    public static async Task<float[]> PeaksAsync()
-    {
-        if (samplePeaks != null) return samplePeaks;
-        try
-        {
-            await using var src = await FileSystem.OpenAppPackageFileAsync("sample-wave.txt");
-            using var reader = new StreamReader(src);
-            samplePeaks = MobileWave.Parse(await reader.ReadToEndAsync());
-        }
-        catch
-        {
-            samplePeaks = MobileWave.Peaks(new float[] { 0.2f, 0.8f, 0.4f, 0.6f }, 32);
-        }
-        return samplePeaks;
-    }
-
-    public static float[] PeaksOrEmpty() => samplePeaks ?? Array.Empty<float>();
+    public static float[] PeaksOrEmpty() => peaks ?? Array.Empty<float>();
 }

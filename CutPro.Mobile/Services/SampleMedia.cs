@@ -1,6 +1,6 @@
 namespace CutPro.Mobile;
 
-/// <summary>Bundled sample sermon used when a project has no imported file yet.</summary>
+/// <summary>Export burn-in clip used only by the CI export check. Not shown in the app.</summary>
 public static class SampleMedia
 {
     public const double Duration = 6;
@@ -9,12 +9,11 @@ public static class SampleMedia
 
     public static async Task EnsureAsync()
     {
-        VideoPath = await CopyAsync("sample-sermon.mp4");
         CheckPath = await CopyAsync("export-check.mp4");
     }
 
     public static bool IsSample(string? path) =>
-        !string.IsNullOrEmpty(path) && (path == VideoPath || path == CheckPath || path.EndsWith("sample-sermon.mp4", StringComparison.Ordinal));
+        !string.IsNullOrEmpty(path) && (path == CheckPath || path.EndsWith("sample-sermon.mp4", StringComparison.Ordinal) || path.EndsWith("export-check.mp4", StringComparison.Ordinal));
 
     public static double MapTime(string path, double seconds)
     {
@@ -22,8 +21,6 @@ public static class SampleMedia
         double t = seconds % Duration;
         return t < 0 ? 0 : t;
     }
-
-    public static string Poster(int index) => $"sample_frame_{Math.Abs(index) % 6}.png";
 
     static async Task<string> CopyAsync(string name)
     {

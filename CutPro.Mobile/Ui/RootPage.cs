@@ -50,14 +50,11 @@ public sealed partial class RootPage : ContentPage
             built = true;
             try
             {
-            try { await SampleMedia.EnsureAsync(); }
-            catch (Exception ex) { File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "sample-media-error.txt"), ex.ToString()); }
-            await FrameLibrary.PeaksAsync();
-            if (ShotRunner.Smoke || ShotRunner.ImportSmoke)
+            if (ShotRunner.Smoke || ShotRunner.ImportSmoke || ShotRunner.Active)
             {
                 await ShotRunner.EnsureRealClipAsync();
-                if (ShotRunner.ImportSmoke) ShotRunner.WriteBlankLibrary();
-                else ShotRunner.WriteEmptyLibrary();
+                if (ShotRunner.Smoke) ShotRunner.WriteEmptyLibrary();
+                else ShotRunner.WriteBlankLibrary();
                 session.LoadLibrary();
                 Vm.Library.Clear();
                 Vm.Library.AddRange(session.Library);
@@ -67,8 +64,7 @@ public sealed partial class RootPage : ContentPage
             else
             {
                 session.LoadLibrary();
-                if (ShotRunner.Active) { Vm.SeedSampleLibrary(); ShotRunner.Attach(this); }
-                else if (session.Library.Count > 0)
+                if (session.Library.Count > 0)
                 {
                     Vm.Library.Clear();
                     Vm.Library.AddRange(session.Library);
@@ -80,8 +76,6 @@ public sealed partial class RootPage : ContentPage
                     Vm.Project = new MobileProject { Name = "Untitled" };
                 }
             }
-            foreach (var project in Vm.Library) AttachSample(project);
-            AttachSample(Vm.Project);
             foreach (var project in Vm.Library.Append(Vm.Project).Distinct())
             {
                 foreach (var media in project.Media.Where(m => m.Kind == MobileMediaKind.Video && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path)))
@@ -744,8 +738,7 @@ public sealed partial class RootPage : ContentPage
 
     View Thumb(int k, double w, double h, string? path = null)
     {
-        bool sample = FrameLibrary.UsesSampleArt(Vm.Project);
-        var source = FrameLibrary.Poster(k, path, allowSample: sample);
+        var source = FrameLibrary.Poster(k, path);
         View face;
         if (source != null)
         {
@@ -809,16 +802,6 @@ public sealed partial class RootPage : ContentPage
         {
             try { return DeviceDisplay.MainDisplayInfo.Height / Math.Max(1, DeviceDisplay.MainDisplayInfo.Density) < 740; }
             catch { return false; }
-        }
-    }
-
-    static void AttachSample(MobileProject project)
-    {
-        foreach (var media in project.Media)
-        {
-            // Only the seeded demo library has an empty path. A user import keeps its own file.
-            if (string.IsNullOrWhiteSpace(media.Path))
-                media.Path = SampleMedia.VideoPath;
         }
     }
 

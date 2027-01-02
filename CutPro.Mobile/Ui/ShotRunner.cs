@@ -92,16 +92,16 @@ public static class ShotRunner
     {
         string dest = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
         if (File.Exists(dest) && new FileInfo(dest).Length > 32) return;
-        try
-        {
-            await using var src = await FileSystem.OpenAppPackageFileAsync("kevin-carter-portrait.mp4");
-            await using var dst = File.Create(dest);
-            await src.CopyToAsync(dst);
-        }
-        catch
-        {
-            // Host-staged HEVC is preferred when the capture script copied it in.
-        }
+        await using var src = await FileSystem.OpenAppPackageFileAsync("kevin-carter-portrait.mp4");
+        await using var dst = File.Create(dest);
+        await src.CopyToAsync(dst);
+    }
+
+    public static string RealClipPath()
+    {
+        string staged = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
+        if (File.Exists(staged) && new FileInfo(staged).Length > 32) return staged;
+        throw new InvalidOperationException("The real talking-head clip is missing.");
     }
 
     public static void WriteBlankLibrary()
@@ -124,8 +124,7 @@ public static class ShotRunner
         foreach (var file in Directory.GetFiles(projects, "*.json"))
             File.Delete(file);
         var project = new MobileProject { Name = "Untitled", EditedUtc = DateTime.UtcNow };
-        string staged = Path.Combine(FileSystem.AppDataDirectory, "portrait-import.mov");
-        string path = File.Exists(staged) ? staged : SampleMedia.VideoPath;
+        string path = RealClipPath();
         var first = new MobileMedia
         {
             Name = "clip-a.mp4", Path = path, Kind = MobileMediaKind.Video,
@@ -154,6 +153,39 @@ public static class ShotRunner
         var mode = ThemeService.Store.Mode;
         string prefix = $"{layout}_{mode}";
         bool failed = false;
+        async Task Shot(string name)
+        {
+            await Task.Delay(700);
+            try
+            {
+                byte[]? stable = await CaptureStableAsync();
+                if (stable != null)
+                    await File.WriteAllBytesAsync(Path.Combine(OutDir, $"{prefix}_{name}.png"), stable);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+        }
+        try
+        {
+            RootPage.Vm.Go(AppScreen.Home);
+            page.Rebuild();
+            await Shot("upload");
+            await page.ImportVideoAsync(files: false, injected: RealClipPath());
+            await FrameLibrary.PeaksForAsync(RootPage.Vm.Project);
+            var media = RootPage.Vm.Project.Media.FirstOrDefault();
+            if (media == null || !File.Exists(media.Path) || SampleMedia.IsSample(media.Path))
+                throw new InvalidOperationException("Screenshot run did not import the real clip.");
+            if (string.IsNullOrWhiteSpace(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                throw new InvalidOperationException("Screenshot run did not write a real thumbnail.");
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            WriteError(prefix, "import", ex);
+        }
         foreach (var (screen, name) in Screens)
         {
             RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != MobileLayoutKind.ClipFeed;

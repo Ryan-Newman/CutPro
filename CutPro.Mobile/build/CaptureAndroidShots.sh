@@ -105,6 +105,7 @@ mode_name() {
 for layout in B A C; do
   for mode in dark light; do
     adb shell am force-stop app.vedit.mobile || true
+    adb shell pm clear app.vedit.mobile
     adb shell run-as app.vedit.mobile rm -rf files/shots || true
     dest="$OUT/$layout/$mode"
     mkdir -p "$dest"
@@ -305,25 +306,26 @@ if [[ "$count" -lt 8 ]]; then
   exit 1
 fi
 
-# Clip Feed results must be the full-bleed feed, not a stale earlier screen.
-python3 - "$OUT" <<'PY' || echo "Android results screenshot is not the feed" | tee -a "$OUT/FAILED.txt"
+# Screenshot runs import the real clip. Sample art must not appear, and the upload card must be captured.
+python3 - "$OUT" <<'PY' || echo "Android screenshots still show sample art" | tee -a "$OUT/FAILED.txt"
 import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1])
-shots = sorted(root.glob("B/*/ClipFeed_*_results.png"))
-if not shots:
-    print("no Clip Feed results screenshots")
+uploads = sorted(root.glob("*/*/*_upload.png"))
+frames = sorted(list(root.glob("*/*/*_home.png")) + list(root.glob("*/*/*_import.png")) + list(root.glob("*/*/*_editor.png")) + list(root.glob("*/*/*_results.png")))
+if len(uploads) < 6 or not frames:
+    print("missing upload or frame screenshots", len(uploads), len(frames))
     sys.exit(1)
 failed = False
-for shot in shots:
+for shot in frames:
     raw = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(shot),
-        "-vf", "crop=iw*0.2:ih*0.08:iw*0.08:ih*0.16,scale=16:8,format=rgb24",
+        "-vf", "scale=32:48,format=rgb24",
         "-frames:v", "1", "-f", "rawvideo", "-",
     ])
     pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
     brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
     print(f"{shot.relative_to(root)} brown={brown}/{len(pixels)}")
-    if brown < len(pixels) * 0.6:
+    if brown > len(pixels) * 0.35:
         failed = True
 if failed:
     sys.exit(1)

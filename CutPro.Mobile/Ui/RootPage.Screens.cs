@@ -42,7 +42,7 @@ public sealed partial class RootPage
         stack.Add(TopBar(Wordmark(), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), avatar } }));
         var newest = Vm.Library.FirstOrDefault(HasRealVideo) ?? Vm.Library.FirstOrDefault() ?? Vm.Project;
         var card = new VerticalStackLayout { Spacing = 8 };
-        if (!Vm.SampleLibrary && !HasRealVideo(newest))
+        if (!HasRealVideo(newest))
         {
             card.Add(Lbl("UPLOAD A VIDEO", 11, 800, pal.GoldText));
             card.Add(Lbl("Choose a sermon or long video from your library.", 15, 500, pal.Text));
@@ -50,7 +50,6 @@ public sealed partial class RootPage
             var emptyLinks = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
             emptyLinks.Add(Link("Files", async () => await ImportFromFiles()));
             emptyLinks.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
-            emptyLinks.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));
             card.Add(emptyLinks);
         }
         else
@@ -117,8 +116,6 @@ public sealed partial class RootPage
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 28, 800, pal.Text), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), IconBtn("gear", () => Vm.Go(AppScreen.Settings)) } }));
         stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
-        if (Vm.Library.Count == 0)
-            stack.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));
         var tools = new Grid { ColumnDefinitions = { Star(), Star(), Star(), Star() }, ColumnSpacing = 6 };
         string[][] qt = { new[] { "spark", "Auto Clip" }, new[] { "cc", "Captions" }, new[] { "wand", "Clean speech" }, new[] { "crop", "Reframe" } };
         for (int i = 0; i < 4; i++)
@@ -162,10 +159,9 @@ public sealed partial class RootPage
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 34, 800, pal.Text), null, IconBtn("search", () => Vm.Go(AppScreen.Search))));
         stack.Add(Lbl($"{Vm.Library.Count} projects · {Vm.Project.Shorts.Count} Shorts ready", 13, 500, pal.Text2));
-        if (!Vm.SampleLibrary && (Vm.Library.Count == 0 || !Vm.Library.Any(HasRealVideo)))
+        if (Vm.Library.Count == 0 || !Vm.Library.Any(HasRealVideo))
         {
             stack.Add(GoldBtn("Upload a video", async () => await ImportFromLibrary()));
-            stack.Add(Link("Try a sample", () => { Vm.SeedSampleLibrary(); Rebuild(); }));
             return Scroll(stack);
         }
         var cont = Vm.Library.FirstOrDefault() ?? Vm.Project;
@@ -276,7 +272,7 @@ public sealed partial class RootPage
         string template = string.IsNullOrEmpty(Vm.Project.Template) ? "Sermon Short" : Vm.Project.Template;
         stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl(template, 17, 800, pal.Text), new ContentView { WidthRequest = 16 }));
         var example = new Grid { HeightRequest = 212, WidthRequest = 132, HorizontalOptions = LayoutOptions.Center };
-        example.Add(Thumb(1, 132, 212));
+        example.Add(Thumb(1, 132, 212, Vm.Project.Media.FirstOrDefault()?.ThumbnailPath));
         example.Add(Lbl("Example", 11, 750, DesignTokens.VideoWhite));
         stack.Add(example);
         var videoSlot = Slot("Long video", Vm.Project.Name + " · " + Fmt(Vm.Project.Media.FirstOrDefault()?.Duration ?? 0), HasRealVideo(Vm.Project));
@@ -445,7 +441,7 @@ public sealed partial class RootPage
         var g = new Grid { BackgroundColor = ThemeService.C(ThemeService.Pal.Bg) };
         g.Add(new Image
         {
-            Source = FrameLibrary.Poster(Vm.FeedIndex, s.ThumbnailPath ?? Vm.Project.Media.FirstOrDefault()?.ThumbnailPath, FrameLibrary.UsesSampleArt(Vm.Project)),
+            Source = FrameLibrary.Poster(Vm.FeedIndex, s.ThumbnailPath ?? Vm.Project.Media.FirstOrDefault()?.ThumbnailPath),
             Aspect = Aspect.AspectFill,
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,

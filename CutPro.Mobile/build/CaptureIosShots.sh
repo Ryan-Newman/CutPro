@@ -108,7 +108,7 @@ run_one() {
   local dest=""
   dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
   local shots=""
-  for i in $(seq 1 45); do
+  for i in $(seq 1 90); do
     if shot_done "$dest" "$(layout_name "$layout")_$(mode_name "$mode")_DONE" || shot_done "$dest" "$(layout_name "$layout")_$(mode_name "$mode")_FAIL"; then
       break
     fi
@@ -140,6 +140,12 @@ run_smoke() {
   xcrun simctl bootstatus "$udid" -b
   xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
   xcrun simctl install "$udid" "$APP"
+  local data=""
+  data="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
+  if [[ -f "$OUT/portrait-import.mov" ]]; then
+    mkdir -p "$data/Documents"
+    cp "$OUT/portrait-import.mov" "$data/Documents/portrait-import.mov"
+  fi
   SIMCTL_CHILD_VEDIT_SMOKE=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE="$mode" \
     xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_SMOKE 1 -VEDIT_LAYOUT "$layout" -VEDIT_MODE "$mode" || true
   local dest=""
@@ -252,6 +258,13 @@ PY
   xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
 }
 
+test "$(shasum -a 256 "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-q5.ogv" | awk '{print $1}')" = "4a57bf4ea529cc8fa660724471a3216ee6acb27b2f21beeda714bf84ccfc77c1"
+if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q hevc_videotoolbox; then
+  ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v hevc_videotoolbox -tag:v hvc1 -c:a aac "$OUT/portrait-import.mov"
+else
+  ffmpeg -y -v error -i "$ROOT/CutPro.Mobile/build/fixtures/kevin-carter-portrait.mp4" -c:v libx265 -tag:v hvc1 -c:a aac "$OUT/portrait-import.mov"
+fi
+
 for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
   size="${size_udid%%:*}"
   udid="${size_udid##*:}"
@@ -308,6 +321,30 @@ echo "export check: $(cat "$OUT/export-check/result.txt")"
 grep -q '^PASS' "$OUT/export-check/result.txt"
 xcrun simctl terminate "$PRO" app.vedit.mobile 2>/dev/null || true
 xcrun simctl shutdown "$PRO" 2>/dev/null || true
+
+python3 - "$OUT" <<'PY' || echo "iOS screenshots still show sample art" | tee -a "$OUT/FAILED.txt"
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+uploads = sorted(root.glob("*/*/*/*_upload.png"))
+frames = sorted(list(root.glob("*/*/*/*_home.png")) + list(root.glob("*/*/*/*_import.png")) + list(root.glob("*/*/*/*_editor.png")) + list(root.glob("*/*/*/*_results.png")))
+if len(uploads) < 12 or not frames:
+    print("missing upload or frame screenshots", len(uploads), len(frames))
+    sys.exit(1)
+failed = False
+for shot in frames:
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(shot),
+        "-vf", "scale=32:48,format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "-",
+    ])
+    pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
+    print(f"{shot.relative_to(root)} brown={brown}/{len(pixels)}")
+    if brown > len(pixels) * 0.35:
+        failed = True
+if failed:
+    sys.exit(1)
+PY
 
 count="$(find "$OUT" -name '*.png' | wc -l | tr -d ' ')"
 echo "Wrote $count screenshots under $OUT"

@@ -38,9 +38,9 @@
 		<MauiIcon Include="Resources\AppIcon\Android\appicon.png" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#0A0A0A"
 		          Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
 		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#0A0A0A" BaseSize="1024,1024" />
-		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Include="Resources\Images\*" Exclude="Resources\Images\sample_frame_*.png" />
 		<MauiFont Include="Resources\Fonts\*" />
-		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" Exclude="Resources\Raw\sample-sermon.mp4;Resources\Raw\sample-wave.txt" />
 		<!-- CI fixture only. Normal use never adds this clip to a user's library. -->
 		<MauiAsset Include="build\fixtures\kevin-carter-portrait.mp4" LogicalName="kevin-carter-portrait.mp4" />
 	</ItemGroup>
