@@ -60,6 +60,8 @@ jobs:
           name: veffect-export-${{ matrix.os }}
           path: ${{ runner.temp }}/veffect
           if-no-files-found: warn
+      - name: Render every free effect on the real Short
+        run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --effects-render tests/effects/short-portrait.mp4
       - name: Desktop headless self-test
         run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --selftest
       - name: Layout screenshots

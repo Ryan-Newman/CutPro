@@ -1,0 +1,41 @@
+{
+  "schema": "vedit.pack/2",
+  "id": "minimal",
+  "name": "Minimal",
+  "blurb": "Clean dissolves and wipes, minimal lower thirds, matte and natural looks",
+  "tier": "Free",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+  "creator": "V-Edit Studio",
+  "builtin": true,
+  "items": 21,
+  "itemIds": [
+    "tr.dissolve",
+    "tr.fade-gray",
+    "tr.fade-fast",
+    "tr.wipe-left",
+    "tr.wipe-up",
+    "tr.soft-wipe-left",
+    "tr.soft-wipe-up",
+    "tr.diag-tl",
+    "tr.reveal-down",
+    "tr.blinds",
+    "ti.name-minimal",
+    "ti.location-tag",
+    "ti.quote-card",
+    "ti.date-stamp",
+    "fx.blur",
+    "fx.mirror",
+    "fx.sharpen",
+    "lk.faded-matte",
+    "lk.pastel",
+    "lk.clean-skin",
+    "ov.vignette-dark"
+  ],
+  "license": {
+    "spdx": "LicenseRef-VEdit-App",
+    "monetizedUse": true,
+    "resale": false,
+    "redistributeInApp": true
+  }
+}

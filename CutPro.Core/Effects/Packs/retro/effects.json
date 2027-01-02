@@ -1,0 +1,993 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "retro",
+  "items": [
+    {
+      "id": "tr.pixelize",
+      "name": "Pixelize",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "pixel",
+        "retro",
+        "glitch"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.6,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=pixelize:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Pixel Wipe"
+    },
+    {
+      "id": "tr.glitch-cut",
+      "name": "RGB Glitch Cut",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "glitch",
+        "rgb",
+        "trending",
+        "tech"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.25,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 0.8,
+          "default": 0.25,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "shift",
+          "label": "Tear",
+          "type": "number",
+          "min": 0,
+          "max": 120,
+          "default": 48,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "split",
+          "label": "RGB split",
+          "type": "number",
+          "min": 0,
+          "max": 40,
+          "default": 12,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "band",
+          "label": "Band height",
+          "type": "number",
+          "min": 8,
+          "max": 120,
+          "default": 36,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fade:duration=$[D]:offset=$[OFF],format=gbrp,geq=r='r(X+if(lt(mod(floor(Y/$[band])+floor(T*23),5),1),$[shift]*sin(T*70),0)+$[split],Y)':g='g(X+if(lt(mod(floor(Y/$[band])+floor(T*23),5),1),$[shift]*sin(T*70),0),Y)':b='b(X+if(lt(mod(floor(Y/$[band])+floor(T*23),5),1),$[shift]*sin(T*70),0)-$[split],Y)':enable='between(t,$[OFF]-0.1,$[OFF]+$[D]+0.1)',format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Block Glitch",
+      "note": "geq runs only inside the enable window; production trims the graph to the transition segment."
+    },
+    {
+      "id": "tr.chroma-dissolve",
+      "name": "Chromatic Dissolve",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "rgb",
+        "chromatic"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 1.5,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "split",
+          "label": "RGB split",
+          "type": "number",
+          "min": 2,
+          "max": 40,
+          "default": 14,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fade:duration=$[D]:offset=$[OFF],rgbashift=rh=-$[split]:bh=$[split]:enable='between(t,$[OFF],$[OFF]+$[D])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "fx.rgb-split",
+      "name": "RGB Split",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "rgb",
+        "chromatic",
+        "glitch"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "split",
+          "label": "Horizontal",
+          "type": "number",
+          "min": 1,
+          "max": 40,
+          "default": 10,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "vsplit",
+          "label": "Vertical",
+          "type": "number",
+          "min": 0,
+          "max": 20,
+          "default": 0,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]rgbashift=rh=-$[split]:bh=$[split]:rv=$[vsplit]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.glitch",
+      "name": "Digital Glitch",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "glitch",
+        "tech",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "shift",
+          "label": "Tear",
+          "type": "number",
+          "min": 0,
+          "max": 160,
+          "default": 60,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "split",
+          "label": "RGB split",
+          "type": "number",
+          "min": 0,
+          "max": 30,
+          "default": 8,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "band",
+          "label": "Band height",
+          "type": "number",
+          "min": 4,
+          "max": 120,
+          "default": 24,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "rate",
+          "label": "Flicker rate",
+          "type": "number",
+          "min": 2,
+          "max": 40,
+          "default": 18,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]format=gbrp,geq=r='r(X+if(lt(mod(floor(Y/$[band])*7+floor(T*$[rate]),11),2),$[shift]*sin(T*97+Y),0)+$[split],Y)':g='g(X+if(lt(mod(floor(Y/$[band])*7+floor(T*$[rate]),11),2),$[shift]*sin(T*97+Y),0),Y)':b='b(X+if(lt(mod(floor(Y/$[band])*7+floor(T*$[rate]),11),2),$[shift]*sin(T*97+Y),0)-$[split],Y)':enable='between(t,$[AT],$[AT]+$[LEN])',noise=alls=18:allf=t:enable='between(t,$[AT],$[AT]+$[LEN])',format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.vhs",
+      "name": "VHS Tape",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "vhs",
+        "retro",
+        "90s"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [],
+      "engine": {
+        "ffmpeg": "[0:v]chromashift=cbh=6:crh=-6,gblur=sigma=1.2,colortemperature=temperature=5200,noise=c0s=14:allf=t,drawgrid=w=iw:h=4:t=1:c=black@0.22[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "VHS (look)",
+      "legacyIds": [
+        "fx-61"
+      ]
+    },
+    {
+      "id": "fx.rewind",
+      "name": "Rewind",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "rewind",
+        "reverse",
+        "vhs"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]trim=start=$[AT]:duration=$[LEN],setpts=PTS-STARTPTS,reverse,setpts=N/$[FPS]/TB,rgbashift=rh=-4:bh=4,noise=alls=12:allf=t[v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "reverse buffers every frame: cap LEN at 5 s."
+    },
+    {
+      "id": "fx.pixelate",
+      "name": "Pixelate",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "pixel",
+        "censor",
+        "retro"
+      ],
+      "tier": "Free",
+      "durationDefault": 1,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "block",
+          "label": "Block size",
+          "type": "number",
+          "min": 4,
+          "max": 64,
+          "default": 20,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][p];[p]scale=w='trunc(iw/$[block])':h=-2,scale=$[W]:$[H]:flags=neighbor[pp];[o][pp]overlay=enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.sketch",
+      "name": "Sketch",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "sketch",
+        "art"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [],
+      "engine": {
+        "ffmpeg": "[0:v]edgedetect=mode=colormix:high=0.2:low=0.05[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "lk.vivid-memory",
+      "name": "Vivid Memory",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "vivid",
+        "film",
+        "saturated"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.vivid-memory.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "contrast",
+          5.0
+        ],
+        [
+          "sat",
+          1.35
+        ],
+        [
+          "split",
+          [
+            0.2,
+            0.15,
+            0.35
+          ],
+          0.1,
+          [
+            1.0,
+            0.9,
+            0.6
+          ],
+          0.1
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.sepia-soft",
+      "name": "Soft Sepia",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "sepia",
+        "old",
+        "memory"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.sepia-soft.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "mono",
+          [
+            0.3,
+            0.59,
+            0.11
+          ]
+        ],
+        [
+          "tintmono",
+          [
+            1.0,
+            0.87,
+            0.68
+          ]
+        ],
+        [
+          "fade",
+          0.05
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.desert-dust",
+      "name": "Desert Dust",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "dusty",
+        "warm",
+        "faded"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.desert-dust.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          0.25
+        ],
+        [
+          "sat",
+          0.75
+        ],
+        [
+          "fade",
+          0.06
+        ],
+        [
+          "split",
+          [
+            0.4,
+            0.3,
+            0.2
+          ],
+          0.15,
+          [
+            1.0,
+            0.9,
+            0.7
+          ],
+          0.1
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.seventies",
+      "name": "Seventies",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "70s",
+        "vintage",
+        "warm"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.seventies.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "split",
+          [
+            0.4,
+            0.35,
+            0.1
+          ],
+          0.25,
+          [
+            1.0,
+            0.85,
+            0.6
+          ],
+          0.15
+        ],
+        [
+          "fade",
+          0.07
+        ],
+        [
+          "sat",
+          0.9
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.cross-process",
+      "name": "Cross Process",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "cross process",
+        "fashion"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.cross-process.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "chan_gamma",
+          [
+            0.77,
+            1.11,
+            1.43
+          ]
+        ],
+        [
+          "contrast",
+          4.0
+        ],
+        [
+          "sat",
+          1.2
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "ov.grain-16mm",
+      "name": "Film Grain, 16mm",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "grain",
+        "16mm",
+        "film"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "amount",
+          "label": "Grain",
+          "type": "number",
+          "min": 10,
+          "max": 120,
+          "default": 60,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W2]x$[H2]:r=$[FPS],format=gray,geq=lum='128+$[amount]*(random(1)-0.5)*2',scale=$[W]:$[H]:flags=bilinear,format=yuv420p[g];[0:v]format=yuv420p[m];[m][g]blend=c0_expr='clip(A+(B-128)*0.6,0,255)':c1_expr='A':c2_expr='A':shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Half-res grain upscaled gives 16mm-size clumps; added to luma only, chroma untouched."
+    },
+    {
+      "id": "ov.dust",
+      "name": "Dust and Scratches",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "dust",
+        "scratches",
+        "old film"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "amount",
+          "label": "Dust",
+          "type": "number",
+          "min": 0.2,
+          "max": 4,
+          "default": 1,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W2]x$[H2]:r=$[FPS],format=gray,geq=lum='255*(lt(random(1),0.0006*$[amount])+lt(abs(X-W*(0.5+0.35*sin(floor(T*3)*12.9898))),0.8)*gt(sin(floor(T*3)*78.233),0.3))',gblur=sigma=0.7,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=0.7:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Dust and scratches",
+      "legacyIds": [
+        "fx-64"
+      ]
+    },
+    {
+      "id": "ov.scanlines",
+      "name": "Scanlines",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "scanlines",
+        "crt",
+        "vhs"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "gap",
+          "label": "Line gap",
+          "type": "number",
+          "min": 2,
+          "max": 12,
+          "default": 4,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "dark",
+          "label": "Darkness",
+          "type": "number",
+          "min": 0.05,
+          "max": 0.8,
+          "default": 0.3,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS],format=rgba,drawgrid=w=iw:h=$[gap]:t=1:c=black@$[dark]:replace=1[ov];[0:v][ov]overlay=format=auto:shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "ov.rec-frame",
+      "name": "Camera REC Frame",
+      "category": "overlay",
+      "sub": "Light",
+      "tags": [
+        "camera",
+        "rec",
+        "vlog"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS],format=rgba,drawbox=x=iw*0.06:y=ih*0.05:w=iw*0.12:h=4:color=white:t=fill:replace=1,drawbox=x=iw*0.06:y=ih*0.05:w=4:h=iw*0.12:color=white:t=fill:replace=1,drawbox=x=iw*0.82:y=ih*0.95-4:w=iw*0.12:h=4:color=white:t=fill:replace=1,drawbox=x=iw*0.94-4:y=ih*0.95-iw*0.12:w=4:h=iw*0.12:color=white:t=fill:replace=1,drawtext=fontfile='$[SYMFONT]':text='\u25cf REC':fontcolor=red:fontsize=h*0.03:x=w*0.7:y=h*0.06:alpha='lt(mod(t,1),0.6)',drawtext=fontfile='$[FONT]':text='%{pts\\:hms}':fontcolor=white:fontsize=h*0.022:x=w*0.06:y=h*0.92[ov];[0:v][ov]overlay=format=auto:shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton",
+        "SYMFONT": "Noto Sans Symbols 2"
+      }
+    },
+    {
+      "id": "ov.vhs-osd",
+      "name": "VHS Play Screen",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "vhs",
+        "90s",
+        "osd"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS],format=rgba,drawtext=fontfile='$[FONT]':text='PLAY':fontcolor=white:fontsize=h*0.035:x=w*0.07:y=h*0.07:shadowx=3:shadowy=0:shadowcolor=0x00FFFF@0.6,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.03:x=w*0.07:y=h*0.9[ov];[0:v][ov]overlay=format=auto:shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "JAN. 04 2027"
+      ],
+      "note": "Font VT323 (OFL). TF1 = date text, default today like 'JAN. 04 2027'.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "JAN. 04 2027",
+          "maxLines": 1
+        }
+      ]
+    }
+  ]
+}

@@ -55,8 +55,7 @@ public static class Toon
         string band = $"16+{F(lift * 219)}+{F(1 - lift)}*{F(q)}*(floor({t})+clip(({t}-floor({t})-0.5)/{F(soft)}+0.5,0,1))";
         var col = new StringBuilder();
         for (int i = 0; i < passes; i++) col.Append($"bilateral=sigmaS={F(sigmaS)}:sigmaR={F(sigmaR)}:planes=7,");
-        col.Append($"format=yuv444p,lutyuv=y='clip({band},16,235)',eq=saturation={F(s.Saturation / 100)}");
-        if (anime) col.Append(":brightness=0.02:contrast=1.06");
+        col.Append($"format=yuv444p,lutyuv=y='clip({band},16,235)',format=gbrp,{LgplColor.Eq(brightness: anime ? 0.02 : 0, contrast: anime ? 1.06 : 1, saturation: s.Saturation / 100)}");
         col.Append(",format=gbrp");
         if (s.Lines <= 0.01 || s.Ink <= 0.5) return $"format=gbrp,{col}";
         // outlines: Canny on a blurred grey copy, thickened to the line width, inverted (black ink on white), softened by the ink amount

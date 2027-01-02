@@ -792,8 +792,8 @@ public static class SelfTest
                 NodeComp.Connect(g0, inn.Id, "out", bc.Id, "in");
                 NodeComp.Connect(g0, bc.Id, "out", outn.Id, "in");
                 string fg = NodeComp.Graph(g0, 64, 36);
-                Check("node comp: MediaIn→BrightnessContrast→MediaOut builds eq filter",
-                      NodeComp.Resolve(g0) != null && fg.Contains("eq=brightness=") && fg.Contains("contrast="));
+                Check("node comp: MediaIn→BrightnessContrast→MediaOut builds LGPL colour filters",
+                      NodeComp.Resolve(g0) != null && fg.Contains("lutrgb=") && !fg.Contains("eq="));
                 int w = 32, h = 24, stride = w * 4;
                 var buf = new byte[stride * h];
                 for (int i = 0; i < buf.Length; i += 4) { buf[i] = buf[i + 1] = buf[i + 2] = 80; buf[i + 3] = 255; }
@@ -828,7 +828,7 @@ public static class SelfTest
                 Check("node comp: pasted Comp is active with the same signature",
                       NodeComp.Active(pv2.Comp) && NodeComp.Sig(pv2.Comp) == NodeComp.Sig(pv.Comp));
                 Check("node comp: Looks.ColourGraph includes the node graph when enabled",
-                      Looks.ColourGraph(pv, 36, "", 64).Contains("eq=brightness="));
+                      Looks.ColourGraph(pv, 36, "", 64).Contains("lutrgb=") && !Looks.ColourGraph(pv, 36, "", 64).Contains("eq="));
                 pv.Comp!.Enabled = false;
                 Check("node comp: disabled graph is omitted from ColourGraph / InDecoder",
                       !NodeComp.Active(pv.Comp) && Looks.ColourGraph(pv, 36) == "" && !Looks.InDecoder(pv, false));

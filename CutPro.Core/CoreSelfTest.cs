@@ -80,6 +80,7 @@ public static class CoreSelfTest
         fail += EffectsSelfCheck.Run((name, ok, detail) => Check(name, ok, detail));
         fail += VEffectSelfTest.Run((name, ok, detail) => Check(name, ok, detail),
             Environment.GetEnvironmentVariable("VEFFECT_ARTIFACTS"));
+        fail += EffectSelfCheck.Run((name, ok, detail) => Check(name, ok, detail));
 
         int mobile = MobileSelfTest.Run(log);
         fail += mobile;

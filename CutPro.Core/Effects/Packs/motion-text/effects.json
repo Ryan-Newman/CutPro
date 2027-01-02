@@ -1,0 +1,1826 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "motion-text",
+  "items": [
+    {
+      "id": "an.fade-in",
+      "name": "Fade In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.rise",
+      "name": "Rise Up",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "slide"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2+h*0.06*(1-(1-pow(1-min(1,t/$[din]),3)))':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.drop",
+      "name": "Drop In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "slide"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2-h*0.06*(1-(1-pow(1-min(1,t/$[din]),3)))':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.slide-left",
+      "name": "Slide In Left",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "slide"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2-w*0.6*(1-(1-pow(1-min(1,t/$[din]),3)))':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.slide-right",
+      "name": "Slide In Right",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "slide"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2+w*0.6*(1-(1-pow(1-min(1,t/$[din]),3)))':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.pop",
+      "name": "Pop",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "scale",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2))':x='(w-tw)/2':y='(h-th)/2':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Sonduck 'animated subtitles' curve: 0 -> 110% -> 100%; EBACK overshoot gives the same shape.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.zoom-settle",
+      "name": "Zoom Settle",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "scale",
+        "zoom"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+0.8*pow(1-min(1,t/$[din]),3))':x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.bounce",
+      "name": "Bounce In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "bounce",
+        "fun"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2-h*0.15*abs(cos(3*PI*min(1,t/$[din])))*pow(1-min(1,t/$[din]),2)':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.slam",
+      "name": "Slam In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "scale",
+        "impact",
+        "kinetic"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+1.2*pow(1-min(1,t/$[din]),2))':x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Scales from 2.2x down to 1x with ease-in; pairs with fx.impact. SonduckFilm 'stretch letters' (non-uniform scale) is mobile/desktop-native in v2.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.wipe-reveal",
+      "name": "Wipe Reveal",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "wipe",
+        "reveal"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.08:x=(w-tw)/2:y=(h-th)/2,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*lt(X,W*min(1,T/$[din]))',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.mask-rise",
+      "name": "Mask Rise",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "mask",
+        "rise",
+        "cinematic"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.08:x=(w-tw)/2:y='(h-th)/2+th*1.2*(1-(1-pow(1-min(1,t/$[din]),3)))',geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*lt(Y,H/2+H*0.045)',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Text rises from behind an invisible baseline (Sonduck track-matte reveal).",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.blur-in",
+      "name": "Blur In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "blur",
+        "soft"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.08:x=(w-tw)/2:y=(h-th)/2:alpha='min(1,t/$[din])',gblur=sigma=18:enable='lt(t,$[din]/3)',gblur=sigma=8:enable='between(t,$[din]/3,2*$[din]/3)',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.glitch-in",
+      "name": "Glitch In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "glitch",
+        "tech"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.08:x='(w-tw)/2+lt(t,$[din])*rand(-1,1)*w*0.03':y=(h-th)/2:alpha='if(lt(t,$[din]),gt(rand(0,1),0.3),1)',rgbashift=rh=-8:bh=8:enable='lt(t,$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.flicker-in",
+      "name": "Flicker In",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "flicker",
+        "neon"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2':alpha='if(lt(t,$[din]),gt(rand(0,1),0.5),1)',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.typewriter",
+      "name": "Typewriter",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "typewriter",
+        "type-on"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "cps",
+          "label": "Characters per second",
+          "type": "number",
+          "min": 5,
+          "max": 60,
+          "default": 22,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "GENERATED",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Generator emits one drawtext per prefix k of TF1 (own textfile), enable='between(t,AT+k/cps,AT+(k+1)/cps)', final full text after; cursor = drawtext text='|' alpha='lt(mod(t,0.8),0.4)'. Cap 200 chars. Reuses the existing 'Type-on quote' graphic.",
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.word-by-word",
+      "name": "Word by Word",
+      "category": "text-animation",
+      "sub": "In",
+      "tags": [
+        "in",
+        "kinetic",
+        "word"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "wps",
+          "label": "Words per second (no timings)",
+          "type": "number",
+          "min": 1,
+          "max": 8,
+          "default": 3,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "GENERATED",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Generator: one drawtext per word, x from FreeType advance widths (same font/size), enable from caption word timings (or uniform wps); each word gets Pop (EBACK) on its own start.",
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.fade-out",
+      "name": "Fade Out",
+      "category": "text-animation",
+      "sub": "Out",
+      "tags": [
+        "out"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2':alpha='1-max(0,1-($[LEN]-t)/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.slide-out-up",
+      "name": "Slide Out Up",
+      "category": "text-animation",
+      "sub": "Out",
+      "tags": [
+        "out",
+        "slide"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2-h*0.08*pow(max(0,1-($[LEN]-t)/$[din]),2)':alpha='1-max(0,1-($[LEN]-t)/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.zoom-away",
+      "name": "Zoom Away",
+      "category": "text-animation",
+      "sub": "Out",
+      "tags": [
+        "out",
+        "scale"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+0.6*max(0,1-($[LEN]-t)/$[din]))':x='(w-tw)/2':y='(h-th)/2':alpha='1-max(0,1-($[LEN]-t)/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.drop-out",
+      "name": "Drop Out",
+      "category": "text-animation",
+      "sub": "Out",
+      "tags": [
+        "out",
+        "gravity"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2+h*0.3*pow(max(0,1-($[LEN]-t)/$[din]),2)':alpha='1-max(0,1-($[LEN]-t)/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.wipe-out",
+      "name": "Wipe Out",
+      "category": "text-animation",
+      "sub": "Out",
+      "tags": [
+        "out",
+        "wipe"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.08:x=(w-tw)/2:y=(h-th)/2,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*gt(X,W*max(0,1-($[LEN]-T)/$[din]))',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.pulse",
+      "name": "Pulse",
+      "category": "text-animation",
+      "sub": "Loop",
+      "tags": [
+        "loop",
+        "pulse",
+        "heartbeat"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.01,
+          "max": 0.3,
+          "default": 0.06,
+          "step": 0.01
+        },
+        {
+          "key": "hz",
+          "label": "Speed",
+          "type": "number",
+          "min": 0.2,
+          "max": 4,
+          "default": 1.2,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+$[amp]*sin(2*PI*t*$[hz]))':x='(w-tw)/2':y='(h-th)/2':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.float",
+      "name": "Float",
+      "category": "text-animation",
+      "sub": "Loop",
+      "tags": [
+        "loop",
+        "float",
+        "calm"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.002,
+          "max": 0.05,
+          "default": 0.012,
+          "step": 0.01
+        },
+        {
+          "key": "hz",
+          "label": "Speed",
+          "type": "number",
+          "min": 0.1,
+          "max": 2,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2+h*$[amp]*sin(2*PI*t*$[hz])':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.wiggle",
+      "name": "Wiggle",
+      "category": "text-animation",
+      "sub": "Loop",
+      "tags": [
+        "loop",
+        "wiggle",
+        "shake"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.001,
+          "max": 0.03,
+          "default": 0.006,
+          "step": 0.01
+        },
+        {
+          "key": "hz",
+          "label": "Speed",
+          "type": "number",
+          "min": 0.5,
+          "max": 8,
+          "default": 2,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2+w*$[amp]*sin(2*PI*t*$[hz])*cos(PI*t*1.7*$[hz])':y='(h-th)/2+h*$[amp]*sin(2*PI*t*1.3*$[hz])':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "After Effects wiggle(2,50) equivalent: incommensurate sines per axis.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.shimmer",
+      "name": "Shimmer",
+      "category": "text-animation",
+      "sub": "Loop",
+      "tags": [
+        "loop",
+        "shimmer",
+        "glow"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "hz",
+          "label": "Speed",
+          "type": "number",
+          "min": 0.2,
+          "max": 4,
+          "default": 1.5,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08':x='(w-tw)/2':y='(h-th)/2':alpha='0.75+0.25*sin(2*PI*t*$[hz])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "an.light-sweep",
+      "name": "Light Sweep",
+      "category": "text-animation",
+      "sub": "Loop",
+      "tags": [
+        "loop",
+        "sweep",
+        "shine",
+        "gold"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Anim time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "speed",
+          "label": "Sweep speed",
+          "type": "number",
+          "min": 0.2,
+          "max": 2,
+          "default": 0.7,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0xF0D05A:fontsize=h*0.09:x=(w-tw)/2:y=(h-th)/2,geq=r='min(255,r(X,Y)+180*exp(-pow((X+0.4*Y-mod(T*$[speed],1.6)*W+0.3*W)/(W*0.05),2)))':g='min(255,g(X,Y)+180*exp(-pow((X+0.4*Y-mod(T*$[speed],1.6)*W+0.3*W)/(W*0.05),2)))':b='min(255,b(X,Y)+180*exp(-pow((X+0.4*Y-mod(T*$[speed],1.6)*W+0.3*W)/(W*0.05),2)))':a='alpha(X,Y)',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "CC Light Sweep equivalent on the text layer only.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    }
+  ]
+}
