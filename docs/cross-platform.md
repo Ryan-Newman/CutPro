@@ -69,7 +69,7 @@ Solution entry: `CutPro.sln` (Core, Check, Desktop, WPF).
 - VideoToolbox decode and CoreML speech on Mac
 - Keychain for Mac logins; Mac VST3 bundles
 - Moving `Models` / `Editor` / `Exporter` into Core (WPF-coupled today)
-- Mac beta packaging lives in `packaging/macos/build-mac-beta.sh`. Signing needs `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATE_PASSWORD`. Notarization needs `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD`, and skips when any of those are missing. The WPF version stays on the shipping Windows release.
+- Mac beta packaging lives in `packaging/macos/build-mac-beta.sh`. `Contents/MacOS` holds only Mach-O files. Managed assemblies and runtimeconfig stay in `Contents/MonoBundle`, and the native libraries the host loads beside that runtimeconfig are copied there too. After the DMG is stapled, `packaging/macos/smoke-mac-beta.sh` mounts it and runs `V-Edit.app/Contents/MacOS/CutPro.Desktop --selftest`. Signing needs `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATE_PASSWORD`. Notarization needs `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD`, and skips when any of those are missing. The WPF version stays on the shipping Windows release.
 
 ## Next steps (when continuing the port)
 

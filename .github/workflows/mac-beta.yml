@@ -28,7 +28,12 @@ jobs:
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: bash packaging/macos/build-mac-beta.sh "$RUNNER_TEMP/mac-beta"
+      - name: Launch stapled app from DMG
+        run: |
+          dmg="$(ls "$RUNNER_TEMP"/mac-beta/V-Edit-*-osx-*.dmg | head -1)"
+          bash packaging/macos/smoke-mac-beta.sh "$dmg"
       - name: Upload Mac beta artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mac-beta
