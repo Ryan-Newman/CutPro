@@ -11,6 +11,26 @@ mkdir -p "$OUT"
 
 is_udid() { [[ "$1" =~ ^[A-F0-9-]{36}$ ]]; }
 
+layout_name() {
+  case "$1" in
+    A) echo StudioBar ;;
+    C) echo GoldGlass ;;
+    *) echo ClipFeed ;;
+  esac
+}
+
+mode_name() {
+  case "$1" in
+    light) echo Light ;;
+    *) echo Dark ;;
+  esac
+}
+
+shot_done() {
+  local dest="$1" name="$2"
+  [[ -f "$dest/Library/shots/$name" || -f "$dest/Documents/shots/$name" || -f "$dest/Library/Application Support/shots/$name" ]]
+}
+
 pick_device() {
   local want="$1"
   local line udid
@@ -89,7 +109,7 @@ run_one() {
   dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
   local shots=""
   for i in $(seq 1 45); do
-    if [[ -f "$dest/Library/shots/${layout}_${mode}_DONE" || -f "$dest/Documents/shots/${layout}_${mode}_DONE" || -f "$dest/Library/Application Support/shots/${layout}_${mode}_DONE" ]]; then
+    if shot_done "$dest" "$(layout_name "$layout")_$(mode_name "$mode")_DONE" || shot_done "$dest" "$(layout_name "$layout")_$(mode_name "$mode")_FAIL"; then
       break
     fi
     sleep 2
@@ -126,10 +146,7 @@ run_smoke() {
   dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
   local shots=""
   for i in $(seq 1 90); do
-    if [[ -f "$dest/Library/shots/smoke_${layout}_DONE" || -f "$dest/Documents/shots/smoke_${layout}_DONE" || -f "$dest/Library/Application Support/shots/smoke_${layout}_DONE" ]]; then
-      break
-    fi
-    if [[ -f "$dest/Library/shots/smoke_${layout}_FAIL" || -f "$dest/Documents/shots/smoke_${layout}_FAIL" || -f "$dest/Library/Application Support/shots/smoke_${layout}_FAIL" ]]; then
+    if shot_done "$dest" "smoke_$(layout_name "$layout")_DONE" || shot_done "$dest" "smoke_$(layout_name "$layout")_FAIL"; then
       break
     fi
     sleep 2

@@ -164,11 +164,11 @@ for layout in B A C; do
   adb logcat -c || true
   adb logcat -b crash -c || true
   adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE dark
-  marker="files/shots/smoke_${layout}_DONE"
+  marker="files/shots/smoke_$(layout_name "$layout")_DONE"
   ready=0
   for i in $(seq 1 90); do
     if app_has "$marker"; then ready=1; break; fi
-    if app_has "files/shots/smoke_${layout}_FAIL"; then break; fi
+    if app_has "files/shots/smoke_$(layout_name "$layout")_FAIL"; then break; fi
     if ! adb shell pidof app.vedit.mobile >/dev/null; then
       echo "app died during empty smoke $layout" | tee -a "$OUT/FAILED.txt"
       break

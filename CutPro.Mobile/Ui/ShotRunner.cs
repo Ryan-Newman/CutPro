@@ -278,7 +278,9 @@ public static class ShotRunner
         {
             var send = gesture.GetType().GetMethod("SendTapped", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
             if (send == null) continue;
-            send.Invoke(gesture, new object[] { view });
+            // MAUI's SendTapped takes the view and an optional tap-point callback.
+            var args = send.GetParameters().Length == 1 ? new object?[] { view } : new object?[] { view, null };
+            send.Invoke(gesture, args);
             return true;
         }
         return false;
@@ -293,15 +295,23 @@ public static class ShotRunner
 
     static View? Find(Element root, string description)
     {
+        View? fallback = null;
         foreach (var node in Walk(root))
         {
             if (node is not View view) continue;
-            if (SemanticProperties.GetDescription(view) == description) return view;
-            if (view is Label label && label.Text == description) return view;
-            if (view is Button button && button.Text == description) return view;
+            bool named = SemanticProperties.GetDescription(view) == description
+                || view is Label label && label.Text == description
+                || view is Button button && button.Text == description;
+            if (!named) continue;
+            if (CanTap(view)) return view;
+            fallback ??= view;
         }
-        return null;
+        return fallback;
     }
+
+    static bool CanTap(View view) =>
+        view is Button || view.GestureRecognizers.OfType<TapGestureRecognizer>().Any()
+        || view.Parent is View parent && parent.GestureRecognizers.OfType<TapGestureRecognizer>().Any();
 
     static IEnumerable<Element> Walk(Element root)
     {
