@@ -49,7 +49,8 @@ fi
 encode_dir="$(mktemp -d "${TMPDIR:-/tmp}/vedit-vt.XXXXXX")"
 encode_out="$encode_dir/tiny.mp4"
 encoder="h264_videotoolbox"
-if ! "$ff" -hide_banner -encoders 2>/dev/null | grep -q h264_videotoolbox; then
+encoders="$("$ff" -hide_banner -encoders)"
+if ! grep -q h264_videotoolbox <<<"$encoders"; then
   encoder="mpeg4"
 fi
 encode_args=(-y -v error -f lavfi -i color=c=black:s=320x180:d=0.4:r=30 -c:v "$encoder" -pix_fmt yuv420p)

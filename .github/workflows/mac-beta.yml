@@ -30,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/vedit-ffmpeg-lgpl
-          key: ffmpeg-lgpl-9.1-freetype-2.13.3-${{ runner.arch }}-v1
+          key: ffmpeg-lgpl-9.1-freetype-2.13.3-harfbuzz-11.5.1-${{ runner.arch }}-v2
       - name: Build Mac beta
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}

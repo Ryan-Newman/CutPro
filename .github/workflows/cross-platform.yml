@@ -38,7 +38,11 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y ffmpeg libpulse0 libportaudio2 && (sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2); fi
-          if [ "$RUNNER_OS" = "macOS" ]; then brew install ffmpeg; ffmpeg -hide_banner -filters | grep -q drawtext || brew install ffmpeg-full; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            brew install ffmpeg-full
+            echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
+            export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"
+          fi
       - name: Install ffmpeg (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -139,8 +143,8 @@ jobs:
             -p:RuntimeIdentifier=iossimulator-arm64
       - name: Core mobile export (macOS ffmpeg)
         run: |
-          brew install ffmpeg
-          ffmpeg -hide_banner -filters | grep -q drawtext || brew install ffmpeg-full
+          brew install ffmpeg-full
+          export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"
           dotnet run -c Release --project CutPro.Core.Check -- --mobile-export-ios
       - name: Capture iOS simulator screenshots
         run: |

@@ -8,8 +8,10 @@ ffmpeg_version="9.1"
 ffmpeg_sha="1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
 freetype_version="2.13.3"
 freetype_sha="0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289"
+harfbuzz_version="11.5.1"
+harfbuzz_sha="972a60a8d274d49e70361da6920c3a73dfb0fb4387f6c6811906a47ba634d8a1"
 arch="$(uname -m)"
-stamp="$cache/ffmpeg-$ffmpeg_version-freetype-$freetype_version-$arch.stamp"
+stamp="$cache/ffmpeg-$ffmpeg_version-freetype-$freetype_version-harfbuzz-$harfbuzz_version-$arch.stamp"
 prefix="$cache/prefix-$arch"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -48,6 +50,7 @@ else
   mkdir -p "$work" "$prefix"
   fetch "https://ffmpeg.org/releases/ffmpeg-${ffmpeg_version}.tar.xz" "$cache/ffmpeg-${ffmpeg_version}.tar.xz" "$ffmpeg_sha"
   fetch "https://download.savannah.gnu.org/releases/freetype/freetype-${freetype_version}.tar.xz" "$cache/freetype-${freetype_version}.tar.xz" "$freetype_sha"
+  fetch "https://github.com/harfbuzz/harfbuzz/releases/download/${harfbuzz_version}/harfbuzz-${harfbuzz_version}.tar.xz" "$cache/harfbuzz-${harfbuzz_version}.tar.xz" "$harfbuzz_sha"
 
   tar -xJf "$cache/freetype-${freetype_version}.tar.xz" -C "$work"
   (
@@ -58,10 +61,26 @@ else
     make install
   )
 
+  # FFmpeg 9 drawtext needs both libfreetype and libharfbuzz.
+  if ! command -v meson >/dev/null || ! command -v ninja >/dev/null; then
+    brew install meson ninja
+  fi
+  tar -xJf "$cache/harfbuzz-${harfbuzz_version}.tar.xz" -C "$work"
+  (
+    cd "$work/harfbuzz-${harfbuzz_version}"
+    export PKG_CONFIG_PATH="$work/freetype-prefix/lib/pkgconfig"
+    meson setup build --prefix="$work/harfbuzz-prefix" --default-library=static --buildtype=release \
+      -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled \
+      -Dfreetype=enabled -Dcoretext=disabled -Ddocs=disabled -Dtests=disabled \
+      -Dutilities=disabled -Dbenchmark=disabled
+    meson compile -C build
+    meson install -C build
+  )
+
   tar -xJf "$cache/ffmpeg-${ffmpeg_version}.tar.xz" -C "$work"
   (
     cd "$work/ffmpeg-${ffmpeg_version}"
-    export PKG_CONFIG_PATH="$work/freetype-prefix/lib/pkgconfig"
+    export PKG_CONFIG_PATH="$work/harfbuzz-prefix/lib/pkgconfig:$work/freetype-prefix/lib/pkgconfig"
     ./configure \
       --prefix="$prefix" \
       --disable-debug \
@@ -76,8 +95,9 @@ else
       --enable-videotoolbox \
       --enable-audiotoolbox \
       --enable-libfreetype \
-      --extra-cflags="-I$work/freetype-prefix/include/freetype2" \
-      --extra-ldflags="-L$work/freetype-prefix/lib" \
+      --enable-libharfbuzz \
+      --extra-cflags="-I$work/freetype-prefix/include/freetype2 -I$work/harfbuzz-prefix/include/harfbuzz" \
+      --extra-ldflags="-L$work/harfbuzz-prefix/lib -L$work/freetype-prefix/lib" \
       --pkg-config-flags="--static"
     make -j"$(sysctl -n hw.ncpu)"
     make install
@@ -94,24 +114,27 @@ if grep -Eq -- '--enable-(gpl|nonfree|libx264|libx265)' <<<"$buildconf"; then
   echo "LGPL ffmpeg build must not enable GPL, nonfree, libx264, or libx265." >&2
   exit 1
 fi
-if ! "$ff" -hide_banner -encoders 2>/dev/null | grep -q h264_videotoolbox; then
+encoders="$("$ff" -hide_banner -encoders)"
+filters="$("$ff" -hide_banner -filters)"
+if ! grep -q h264_videotoolbox <<<"$encoders"; then
   echo "LGPL ffmpeg is missing h264_videotoolbox." >&2
   exit 1
 fi
-if ! "$ff" -hide_banner -encoders 2>/dev/null | grep -q hevc_videotoolbox; then
+if ! grep -q hevc_videotoolbox <<<"$encoders"; then
   echo "LGPL ffmpeg is missing hevc_videotoolbox." >&2
   exit 1
 fi
-if ! "$ff" -hide_banner -encoders 2>/dev/null | grep -Eq '[[:space:]]aac[[:space:]]'; then
+if ! grep -Eq '[[:space:]]aac[[:space:]]' <<<"$encoders"; then
   echo "LGPL ffmpeg is missing the native AAC encoder." >&2
   exit 1
 fi
-if ! "$ff" -hide_banner -filters 2>/dev/null | grep -q drawtext; then
+if ! grep -q drawtext <<<"$filters"; then
   echo "LGPL ffmpeg is missing drawtext, which caption burn-in needs." >&2
   exit 1
 fi
 # Reject Homebrew or other non-system dylibs so the binary runs without Homebrew.
-if otool -L "$ff" "$fp" | grep -E '/opt/homebrew|/usr/local' ; then
+linked="$(otool -L "$ff" "$fp")"
+if grep -E '/opt/homebrew|/usr/local' <<<"$linked"; then
   echo "Bundled ffmpeg must not depend on Homebrew libraries." >&2
   exit 1
 fi
