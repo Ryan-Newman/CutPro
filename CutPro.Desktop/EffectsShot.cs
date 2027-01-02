@@ -12,19 +12,54 @@ static class EffectsShot
         Directory.CreateDirectory(dir);
         Program.BuildHeadlessApp().SetupWithoutStarting();
         var clip = FindClip();
+        if (clip == null) { Console.Error.WriteLine("short-portrait.mp4 missing"); return 1; }
         foreach (bool light in new[] { false, true })
         {
-            var view = new EffectsGalleryView(light, clip);
-            var win = new Window { Width = 1280, Height = 800, Content = view };
-            win.Show();
-            view.WarmPreviews(12);
-            var bmp = win.CaptureRenderedFrame();
-            if (bmp == null) return 1;
-            bmp.Save(Path.Combine(dir, light ? "avalonia-gallery-light.png" : "avalonia-gallery-dark.png"), PngBitmapEncoderOptions.Default);
-            win.Close();
+            string tag = light ? "light" : "dark";
+            Shot(dir, clip, light, "avalonia-gallery-" + tag + ".png", view =>
+            {
+                view.SeedRecents("tr.dissolve", "tr.ink-bleed", "tr.wipe-left", "tr.dip-black");
+                view.SelectFirst();
+            });
+            Shot(dir, clip, light, "avalonia-gallery-" + tag + "-hover.png", view =>
+            {
+                view.SeedRecents("tr.dissolve", "tr.ink-bleed", "tr.wipe-left", "tr.dip-black");
+                view.SelectFirst();
+                var second = CutPro.EffectLibrary.All.First(i => i.Category == "transition" && i.Id != view.FocusedItem?.Id);
+                view.ShowHover(second.Id);
+            });
+            Shot(dir, clip, light, "avalonia-gallery-" + tag + "-titles.png", view =>
+            {
+                view.ShowCategory("title");
+                view.SelectFirst();
+            });
+            Shot(dir, clip, light, "avalonia-gallery-" + tag + "-looks.png", view =>
+            {
+                view.ShowCategory("effect");
+                view.SelectFirst();
+            });
+            Shot(dir, clip, light, "avalonia-gallery-" + tag + "-packs.png", view =>
+            {
+                view.ShowCategory("packs");
+                view.SelectFirst();
+            });
         }
         Console.WriteLine("wrote gallery shots to " + dir);
         return 0;
+    }
+
+    static void Shot(string dir, string clip, bool light, string name, Action<EffectsGalleryView> setup)
+    {
+        var view = new EffectsGalleryView(light, clip);
+        var win = new Window { Width = 1280, Height = 800, Content = view };
+        win.Show();
+        view.WarmVisible(12);
+        setup(view);
+        win.CaptureRenderedFrame();
+        var bmp = win.CaptureRenderedFrame();
+        if (bmp == null) throw new InvalidOperationException("no frame");
+        bmp.Save(Path.Combine(dir, name), PngBitmapEncoderOptions.Default);
+        win.Close();
     }
 
     static string? FindClip()
