@@ -1,4 +1,5 @@
 using CutPro;
+using Microsoft.Maui.Graphics;
 using SkiaSharp;
 
 namespace CutPro.Mobile;
@@ -33,7 +34,11 @@ public sealed partial class RootPage
         root.Add(StudioDope(tok), 0, 3);
         root.Add(StudioSeg(tok, android), 0, 4);
         if (studioSheet is "Graph" or "Props" or "Masks")
-            root.Add(StudioGraphSheet(tok, android));
+        {
+            var sheet = StudioGraphSheet(tok, android);
+            root.Add(sheet);
+            Grid.SetRowSpan(sheet, 5);
+        }
         return root;
     }
 
@@ -142,7 +147,11 @@ public sealed partial class RootPage
         {
             studioDoc ??= OpenStudioDoc();
             string? clip = StudioClip();
-            if (clip == null) return;
+            if (clip == null)
+            {
+                File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "veffect-preview.txt"), "no clip");
+                return;
+            }
             var doc = studioDoc;
             double t = Vm.Time > 0 ? Vm.Time : 1.0;
             var bytes = await Task.Run(() =>
@@ -154,11 +163,12 @@ public sealed partial class RootPage
                 return data.ToArray();
             });
             studioPreview = ImageSource.FromStream(() => new MemoryStream(bytes));
+            File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "veffect-preview.txt"), "ok " + bytes.Length);
             MainThread.BeginInvokeOnMainThread(() => img.Source = studioPreview);
         }
-        catch
+        catch (Exception ex)
         {
-            // Leave the canvas empty when the clip cannot be decoded.
+            File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "veffect-preview.txt"), ex.ToString());
         }
     }
 
@@ -228,6 +238,12 @@ public sealed partial class RootPage
         };
         sheet.Add(Lbl(studioSheet == "Graph" ? "Graph" : studioSheet, android ? 22 : 17, android ? 400 : 600, tok.Text));
         sheet.Add(Lbl("Position Y", 14, 500, tok.Text2));
+        sheet.Add(new GraphicsView
+        {
+            HeightRequest = 180,
+            Drawable = new StudioCurveDrawable(tok, studioEase),
+            BackgroundColor = ThemeService.C(tok.Bg),
+        });
         var chips = new HorizontalStackLayout { Spacing = 8 };
         foreach (var e in new[] { "Linear", "Smooth", "Ease out", "Back", "Bounce" })
         {
@@ -255,6 +271,36 @@ public sealed partial class RootPage
         BindTap(apply, () => { studioSheet = "Layers"; Rebuild(); });
         sheet.Add(apply);
         return sheet;
+    }
+
+    sealed class StudioCurveDrawable : IDrawable
+    {
+        readonly VEffectsPalette pal;
+        readonly string ease;
+        public StudioCurveDrawable(VEffectsPalette pal, string ease) { this.pal = pal; this.ease = ease; }
+        public void Draw(ICanvas canvas, RectF dirty)
+        {
+            canvas.StrokeColor = ThemeService.C(pal.Border);
+            canvas.StrokeSize = 1;
+            for (int i = 0; i <= 4; i++)
+            {
+                float y = dirty.Height * i / 4f;
+                canvas.DrawLine(0, y, dirty.Width, y);
+            }
+            var path = new PathF();
+            var curve = VEffectEase.CurveOf(ease);
+            for (int i = 0; i <= 32; i++)
+            {
+                double u = i / 32.0;
+                double y = VEffectEase.ApplyEase(u, new VEffectEaseSpec { Preset = ease, In = curve });
+                float px = (float)(dirty.Width * (0.08 + 0.84 * u));
+                float py = (float)(dirty.Height * (0.86 - 0.7 * y));
+                if (i == 0) path.MoveTo(px, py); else path.LineTo(px, py);
+            }
+            canvas.StrokeColor = ThemeService.C(pal.Gold);
+            canvas.StrokeSize = 3;
+            canvas.DrawPath(path);
+        }
     }
 
     void ApplyStudioEase(string name)

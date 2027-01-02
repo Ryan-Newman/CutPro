@@ -113,9 +113,9 @@ for layout in B A C; do
     mkdir -p "$dest"
     adb logcat -c || true
     adb logcat -b crash -c || true
-    if [[ -f /data/local/tmp/short-portrait.mp4 ]] || adb shell ls /data/local/tmp/short-portrait.mp4 >/dev/null 2>&1; then
-      adb shell run-as app.vedit.mobile mkdir -p files || true
-      adb shell "cat /data/local/tmp/short-portrait.mp4 | run-as app.vedit.mobile tee files/short-portrait.mp4 >/dev/null" || true
+    if adb shell ls /data/local/tmp/short-portrait.mp4 >/dev/null 2>&1; then
+      adb shell "cat /data/local/tmp/short-portrait.mp4 | run-as app.vedit.mobile sh -c 'cat > files/short-portrait.mp4'"
+      adb shell run-as app.vedit.mobile ls -l files/short-portrait.mp4
     fi
     adb shell am start -W -n "$ACT" --es VEDIT_SHOTS 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
     sleep 6

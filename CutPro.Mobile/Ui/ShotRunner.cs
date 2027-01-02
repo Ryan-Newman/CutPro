@@ -151,7 +151,7 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, UiGuard.LastError);
             }
-            await Task.Delay(screen is AppScreen.Editor or AppScreen.VEffects ? 2800 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
+            await Task.Delay(screen is AppScreen.VEffects ? 5000 : screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
             try
             {
                 byte[]? stable = await CaptureStableAsync();
