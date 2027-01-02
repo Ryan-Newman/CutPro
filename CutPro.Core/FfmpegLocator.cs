@@ -150,7 +150,7 @@ public static class FfmpegLocator
         if (OperatingSystem.IsMacOS())
         {
             return AppInfo.Name + " needs ffmpeg and ffprobe 7 or newer for import, playback, and export.\n\n"
-                + "The Mac app does not bundle ffmpeg. It looks next to the app, then in Homebrew:\n"
+                + "This Mac build includes ffmpeg and ffprobe. If they are missing, the app looks in Homebrew:\n"
                 + "• Apple silicon: /opt/homebrew/bin/ffmpeg and /opt/homebrew/bin/ffprobe\n"
                 + "• Intel: /usr/local/bin/ffmpeg and /usr/local/bin/ffprobe\n\n"
                 + "Install with Homebrew:  brew install ffmpeg\n"
@@ -504,7 +504,8 @@ public static class FfmpegLocator
             if (OperatingSystem.IsMacOS())
                 missingOk = missingOk
                     && missing.Contains("brew install ffmpeg", StringComparison.Ordinal)
-                    && missing.Contains("/opt/homebrew/bin", StringComparison.Ordinal);
+                    && missing.Contains("/opt/homebrew/bin", StringComparison.Ordinal)
+                    && missing.Contains("includes ffmpeg", StringComparison.Ordinal);
             else if (OperatingSystem.IsWindows())
                 missingOk = missingOk
                     && missing.Contains("winget install Gyan.FFmpeg", StringComparison.Ordinal)

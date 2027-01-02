@@ -27,6 +27,61 @@ if [[ ! -f "$app/Contents/MonoBundle/libhostpolicy.dylib" ]]; then
   exit 1
 fi
 
+ff="$app/Contents/MacOS/ffmpeg"
+fp="$app/Contents/MacOS/ffprobe"
+if [[ ! -x "$ff" || ! -x "$fp" ]]; then
+  echo "Mounted DMG is missing bundled ffmpeg or ffprobe in Contents/MacOS." >&2
+  exit 1
+fi
+echo "Bundled ffmpeg version:"
+"$ff" -hide_banner -version
+"$fp" -hide_banner -version >/dev/null
+buildconf="$("$ff" -hide_banner -buildconf 2>&1 || true)"
+if grep -Eq -- '--enable-(gpl|nonfree|libx264|libx265)' <<<"$buildconf"; then
+  echo "Bundled ffmpeg is not an LGPL build." >&2
+  exit 1
+fi
+if [[ ! -f "$app/Contents/Resources/COPYING.LGPLv2.1" || ! -f "$app/Contents/Resources/FFMPEG-NOTICE.txt" ]]; then
+  echo "Mounted app is missing the FFmpeg LGPL notice." >&2
+  exit 1
+fi
+linked="$(otool -L "$ff" "$fp")"
+if grep -E '/opt/homebrew|/usr/local' <<<"$linked"; then
+  echo "Bundled ffmpeg depends on Homebrew libraries and will not run on a clean Mac." >&2
+  echo "$linked" >&2
+  exit 1
+fi
+
+encode_dir="$(mktemp -d "${TMPDIR:-/tmp}/vedit-vt.XXXXXX")"
+encode_out="$encode_dir/tiny.mp4"
+encoder="h264_videotoolbox"
+encoders="$("$ff" -hide_banner -encoders)"
+if ! grep -q h264_videotoolbox <<<"$encoders"; then
+  encoder="mpeg4"
+fi
+encode_args=(-y -v error -f lavfi -i color=c=black:s=320x180:d=0.4:r=30 -c:v "$encoder" -pix_fmt yuv420p)
+if [[ "$encoder" == "h264_videotoolbox" ]]; then
+  encode_args+=(-b:v 400k -allow_sw 1)
+else
+  encode_args+=(-q:v 5)
+fi
+if ! "$ff" "${encode_args[@]}" "$encode_out"; then
+  if [[ "$encoder" == "h264_videotoolbox" ]]; then
+    echo "VideoToolbox encode failed; retrying with the software fallback encoder mpeg4."
+    encoder="mpeg4"
+    "$ff" -y -v error -f lavfi -i color=c=black:s=320x180:d=0.4:r=30 -c:v mpeg4 -q:v 5 "$encode_out"
+  else
+    echo "Tiny encode with bundled ffmpeg failed." >&2
+    exit 1
+  fi
+fi
+if [[ ! -s "$encode_out" ]]; then
+  echo "Tiny encode produced no file." >&2
+  exit 1
+fi
+echo "Bundled ffmpeg tiny encode used $encoder ($(wc -c < "$encode_out") bytes)."
+rm -rf "$encode_dir"
+
 bundle_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Contents/Info.plist")"
 display_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Contents/Info.plist")"
 bundle_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
@@ -45,7 +100,8 @@ fi
 echo "Smoke test: $bin --selftest"
 log="$(mktemp "${TMPDIR:-/tmp}/vedit-smoke.XXXXXX")"
 set +e
-"$bin" --selftest >"$log" 2>&1 &
+# Hide Homebrew so the self-test has to use the bundled ffmpeg.
+PATH="/usr/bin:/bin:/usr/sbin:/sbin" "$bin" --selftest >"$log" 2>&1 &
 pid=$!
 elapsed=0
 while kill -0 "$pid" 2>/dev/null; do
@@ -64,10 +120,26 @@ wait "$pid"
 code=$?
 set -e
 cat "$log"
-rm -f "$log"
 
 if [[ "$code" -ne 0 ]]; then
   echo "Smoke test failed with exit $code. The stapled app did not start." >&2
+  rm -f "$log"
   exit 1
 fi
+if ! grep -q 'ffmpeg=.*/Contents/MacOS/ffmpeg' "$log"; then
+  echo "Self-test did not report the bundled ffmpeg." >&2
+  rm -f "$log"
+  exit 1
+fi
+if grep -q 'ffmpeg=not found' "$log"; then
+  echo "Self-test reported ffmpeg missing even though it is bundled." >&2
+  rm -f "$log"
+  exit 1
+fi
+if ! grep -q '9:16 caption export burned the caption' "$log"; then
+  echo "Self-test did not confirm a 9:16 export with burned-in captions." >&2
+  rm -f "$log"
+  exit 1
+fi
+rm -f "$log"
 echo "Mac beta smoke test passed."
