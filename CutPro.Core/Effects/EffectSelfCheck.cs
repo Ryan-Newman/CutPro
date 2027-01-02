@@ -72,6 +72,7 @@ public static class EffectSelfCheck
         }
 
         One("LGPL colour helper does not emit eq", !LgplColor.Eq(0.02, 1.06, 1.2).Contains("eq="));
+        One("Windows drive colon is escaped for ffmpeg", EffectTemplate.FfPath(@"C:\Temp\Anton.ttf") == @"C\:/Temp/Anton.ttf");
         fail += CheckLutSamples(One);
         One("bundled Anton font extracts", File.Exists(EffectLibrary.FontPath("Anton")));
         One("bundled symbol font extracts", File.Exists(EffectLibrary.FontPath("Noto Sans Symbols 2")));

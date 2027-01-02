@@ -49,7 +49,12 @@ public static class EffectRenderCheck
 
     static void Prep(string ffmpeg, string src, string dest, double ss)
     {
-        var args = $"-y -v error -ss {ss.ToString(CultureInfo.InvariantCulture)} -t {Clip.ToString(CultureInfo.InvariantCulture)} -i \"{src}\" -vf \"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={Fps}\" -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p \"{dest}\"";
+        var args = new List<string>
+        {
+            "-y", "-v", "error", "-ss", ss.ToString(CultureInfo.InvariantCulture), "-t", Clip.ToString(CultureInfo.InvariantCulture),
+            "-i", src, "-vf", $"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={Fps}",
+            "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", dest,
+        };
         var (code, err) = Exec(ffmpeg, args, Path.GetDirectoryName(dest)!);
         if (code != 0 || !string.IsNullOrWhiteSpace(err))
             throw new InvalidOperationException("Could not prepare test clip: " + err);
@@ -86,13 +91,11 @@ public static class EffectRenderCheck
         }
 
         string outp = Path.Combine(workDir, it.Id + ".mp4");
-        var cmd = new StringBuilder();
-        cmd.Append("-y -v error -i \"").Append(a).Append('"');
-        if (it.Inputs == 2) cmd.Append(" -i \"").Append(b).Append('"');
-        cmd.Append(" -filter_complex \"").Append(graph.Replace("\"", "\\\"")).Append("\" -map \"[v]\" -t ").Append(Clip.ToString(CultureInfo.InvariantCulture));
-        cmd.Append(" -c:v libx264 -preset ultrafast -pix_fmt yuv420p \"").Append(outp).Append('"');
+        var args = new List<string> { "-y", "-v", "error", "-i", a };
+        if (it.Inputs == 2) { args.Add("-i"); args.Add(b); }
+        args.AddRange(["-filter_complex", graph, "-map", "[v]", "-t", Clip.ToString(CultureInfo.InvariantCulture), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", outp]);
         var sw = Stopwatch.StartNew();
-        var (code, err) = Exec(ffmpeg, cmd.ToString(), workDir);
+        var (code, err) = Exec(ffmpeg, args, workDir);
         row.Sec = sw.Elapsed.TotalSeconds;
         if (code != 0 || !string.IsNullOrWhiteSpace(err))
         {
@@ -143,12 +146,14 @@ public static class EffectRenderCheck
 
     static byte[] Frame(string ffmpeg, string path, double t)
     {
-        var psi = new ProcessStartInfo(ffmpeg, $"-v error -ss {t.ToString(CultureInfo.InvariantCulture)} -i \"{path}\" -frames:v 1 -vf scale=270:480 -f rawvideo -pix_fmt rgb24 -")
+        var psi = new ProcessStartInfo(ffmpeg)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        foreach (var a in new[] { "-v", "error", "-ss", t.ToString(CultureInfo.InvariantCulture), "-i", path, "-frames:v", "1", "-vf", "scale=270:480", "-f", "rawvideo", "-pix_fmt", "rgb24", "-" })
+            psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         using var ms = new MemoryStream();
         p.StandardOutput.BaseStream.CopyTo(ms);
@@ -184,15 +189,16 @@ public static class EffectRenderCheck
         return (m, Math.Sqrt(v / Math.Max(1, n)));
     }
 
-    static (int code, string err) Exec(string ffmpeg, string args, string cwd)
+    static (int code, string err) Exec(string ffmpeg, IEnumerable<string> args, string cwd)
     {
-        var psi = new ProcessStartInfo(ffmpeg, args)
+        var psi = new ProcessStartInfo(ffmpeg)
         {
             RedirectStandardError = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             WorkingDirectory = cwd,
         };
+        foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         string err = p.StandardError.ReadToEnd();
         p.WaitForExit(120000);
