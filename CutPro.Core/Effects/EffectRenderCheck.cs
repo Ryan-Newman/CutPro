@@ -49,15 +49,21 @@ public static class EffectRenderCheck
 
     static void Prep(string ffmpeg, string src, string dest, double ss)
     {
-        var args = new List<string>
+        List<string> Args(string[] encode)
         {
-            "-y", "-v", "error", "-ss", ss.ToString(CultureInfo.InvariantCulture), "-t", Clip.ToString(CultureInfo.InvariantCulture),
-            "-i", src, "-vf", $"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={Fps}",
-            "-an",
-        };
-        args.AddRange(EncodeArgs(ffmpeg));
-        args.Add(dest);
-        var (code, err) = Exec(ffmpeg, args, Path.GetDirectoryName(dest)!);
+            var args = new List<string>
+            {
+                "-y", "-v", "error", "-ss", ss.ToString(CultureInfo.InvariantCulture), "-t", Clip.ToString(CultureInfo.InvariantCulture),
+                "-i", src, "-vf", $"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={Fps}",
+                "-an",
+            };
+            args.AddRange(encode);
+            args.Add(dest);
+            return args;
+        }
+        var (code, err) = Exec(ffmpeg, Args(EncodeArgs(ffmpeg)), Path.GetDirectoryName(dest)!);
+        if ((code != 0 || !string.IsNullOrWhiteSpace(err)) && UseMpeg4Fallback(ffmpeg))
+            (code, err) = Exec(ffmpeg, Args(EncodeMpeg4), Path.GetDirectoryName(dest)!);
         if (code != 0 || !string.IsNullOrWhiteSpace(err))
             throw new InvalidOperationException("Could not prepare test clip: " + err);
     }
@@ -96,10 +102,18 @@ public static class EffectRenderCheck
         var args = new List<string> { "-y", "-v", "error", "-i", a };
         if (it.Inputs == 2) { args.Add("-i"); args.Add(b); }
         args.AddRange(["-filter_complex", graph, "-map", "[v]", "-t", Clip.ToString(CultureInfo.InvariantCulture)]);
+        int encodeAt = args.Count;
         args.AddRange(EncodeArgs(ffmpeg));
         args.Add(outp);
         var sw = Stopwatch.StartNew();
         var (code, err) = Exec(ffmpeg, args, workDir);
+        if ((code != 0 || !string.IsNullOrWhiteSpace(err)) && UseMpeg4Fallback(ffmpeg))
+        {
+            args.RemoveRange(encodeAt, args.Count - encodeAt);
+            args.AddRange(EncodeMpeg4);
+            args.Add(outp);
+            (code, err) = Exec(ffmpeg, args, workDir);
+        }
         row.Sec = sw.Elapsed.TotalSeconds;
         if (code != 0 || !string.IsNullOrWhiteSpace(err))
         {
@@ -195,6 +209,7 @@ public static class EffectRenderCheck
 
     static string[]? encodeArgs;
     static string? encodeFor;
+    static readonly string[] EncodeMpeg4 = ["-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p"];
 
     /// <summary>LGPL Mac ffmpeg has no libx264. Prefer it when present, otherwise VideoToolbox, then MPEG-4.</summary>
     static string[] EncodeArgs(string ffmpeg)
@@ -207,8 +222,17 @@ public static class EffectRenderCheck
         else if (listing.Contains("h264_videotoolbox", StringComparison.Ordinal))
             encodeArgs = ["-c:v", "h264_videotoolbox", "-pix_fmt", "yuv420p"];
         else
-            encodeArgs = ["-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p"];
+            encodeArgs = EncodeMpeg4;
         return encodeArgs;
+    }
+
+    /// <summary>GitHub's Mac runners list VideoToolbox, then fail to open the hardware encoder.</summary>
+    static bool UseMpeg4Fallback(string ffmpeg)
+    {
+        if (EncodeArgs(ffmpeg).SequenceEqual(EncodeMpeg4)) return false;
+        encodeFor = ffmpeg;
+        encodeArgs = EncodeMpeg4;
+        return true;
     }
 
     static string EncoderListing(string ffmpeg)
