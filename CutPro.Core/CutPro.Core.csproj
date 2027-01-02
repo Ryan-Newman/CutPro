@@ -8,8 +8,8 @@
     <AssemblyName>CutPro.Core</AssemblyName>
     <Description>Portable V-Edit / CutPro core (no WPF). Builds on Windows, macOS, and Linux.</Description>
     <!-- Keep in lockstep with AppInfo.Version, CutPro.csproj, and installer/vedit.iss. website/release.json stays on the last uploaded installer until publish. -->
-    <Version>1.0.17</Version>
-    <InformationalVersion>1.0.17</InformationalVersion>
+    <Version>1.0.18</Version>
+    <InformationalVersion>1.0.18</InformationalVersion>
     <!-- Desktop and Core.Check turn this on. Mobile leaves it off: PortAudioSharp2 has no iOS native library. -->
     <IncludePortAudio Condition="'$(IncludePortAudio)' == ''">false</IncludePortAudio>
     <DefineConstants Condition="'$(IncludePortAudio)' == 'true'">$(DefineConstants);PORTAUDIO</DefineConstants>
