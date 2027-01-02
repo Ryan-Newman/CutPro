@@ -29,6 +29,10 @@ public partial class MainWindow
     TextBlock? galleryPreviewLabel;
     Border? galleryToast;
     readonly Dictionary<string, Border> galleryCards = new();
+    readonly Dictionary<string, ImageSource> galleryPosters = new(StringComparer.Ordinal);
+    readonly HashSet<string> galleryPosterBusy = new(StringComparer.Ordinal);
+    Image? galleryViewerImage;
+    int galleryPosterGen;
 
     internal bool EffectsGalleryOpen => effectsGallery is { IsVisible: true };
     internal FrameworkElement? EffectsGalleryForTest => effectsGallery;
@@ -152,9 +156,8 @@ public partial class MainWindow
     void PlaceGallery()
     {
         if (effectsGallery == null) return;
-        bool spread = galleryCat == EffectsCat.Packs || galleryInspector || galleryStates;
-        effectsGallery.HorizontalAlignment = spread ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        effectsGallery.Width = spread ? double.NaN : EffectsTokens.LibraryWidth + 28;
+        effectsGallery.HorizontalAlignment = HorizontalAlignment.Stretch;
+        effectsGallery.Width = double.NaN;
         effectsGallery.Margin = new Thickness(0, 0, 0, Math.Max(120, TimelineRowHeight() + 36));
     }
 
@@ -200,26 +203,17 @@ public partial class MainWindow
     UIElement BuildBrowse(EffectsPalette p)
     {
         var row = new Grid { Background = Brushes.Transparent };
-        if (galleryInspector)
-        {
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.InspectorWidth) });
-        }
-        else
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.LibraryWidth) });
-        var lib = PaneGal(p, BuildLibrary(p, galleryInspector ? 1 : 3, galleryInspector ? 196 : EffectsTokens.CardWidth));
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.LibraryWidth) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(EffectsTokens.InspectorWidth) });
+        var lib = PaneGal(p, BuildLibrary(p, 3, EffectsTokens.CardWidth));
         Grid.SetColumn(lib, 0); row.Children.Add(lib);
-        if (galleryInspector)
-        {
-            var gap = new Border { Background = Brushes.Transparent, IsHitTestVisible = false };
-            Grid.SetColumn(gap, 2); row.Children.Add(gap);
-            var insp = PaneGal(p, BuildGalleryInspector(p));
-            Grid.SetColumn(insp, 4); row.Children.Add(insp);
-        }
-        ShowPreviewBadge(p);
+        var viewer = PaneGal(p, BuildViewer(p));
+        Grid.SetColumn(viewer, 2); row.Children.Add(viewer);
+        var insp = PaneGal(p, BuildGalleryInspector(p));
+        Grid.SetColumn(insp, 4); row.Children.Add(insp);
         // A Grid keeps the library/inspector row stretched. A DockPanel would shrink the row
         // to its content as soon as the toast is added, which parked the inspector on the left.
         var wrap = new Grid { Background = Brushes.Transparent };
@@ -257,21 +251,12 @@ public partial class MainWindow
         title.Children.Add(new TextBlock { Text = count.ToString(), FontSize = 12, Foreground = Gb(p.Text2), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         DockPanel.SetDock(title, Dock.Left);
         head.Children.Add(title);
-        if (galleryInspector)
+        gallerySearch = SearchBox(p, "Search " + cat.Short.ToLowerInvariant());
+        var searchChrome = gallerySearch.Tag as Border ?? new Border { Child = gallerySearch };
+        DockPanel.SetDock(searchChrome, Dock.Right);
+        head.Children.Add(searchChrome);
+        if (galleryCat == EffectsCat.Sfx)
         {
-            var icon = new TextBlock { Text = "\uE721", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, Foreground = Gb(p.Text2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0), Cursor = Cursors.Hand };
-            icon.MouseLeftButtonDown += (_, _) => gallerySearch?.Focus();
-            DockPanel.SetDock(icon, Dock.Right);
-            head.Children.Add(icon);
-            gallerySearch = SearchBox(p, "Search " + cat.Short.ToLowerInvariant());
-            gallerySearch.Width = 0;
-        }
-        else
-        {
-            gallerySearch = SearchBox(p, "Search " + cat.Short.ToLowerInvariant());
-            var searchChrome = gallerySearch.Tag as Border ?? new Border { Child = gallerySearch };
-            DockPanel.SetDock(searchChrome, Dock.Right);
-            head.Children.Add(searchChrome);
             var mute = GalBtn(p, galleryMuted ? "Unmute" : "Mute", false, () => { galleryMuted = !galleryMuted; RebuildGallery(); });
             DockPanel.SetDock(mute, Dock.Right);
             mute.Margin = new Thickness(0, 0, 8, 0);
@@ -290,7 +275,7 @@ public partial class MainWindow
         var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
         chips.Children.Add(ChipGal(p, "All", gallerySub == "All", () => { gallerySub = "All"; RebuildGallery(); }));
         if (galleryCat is not EffectsCat.Fav and not EffectsCat.Packs)
-            foreach (var s in EffectsCatalog.Of(galleryCat).Subs)
+            foreach (var s in EffectsGalleryItems.Subs(galleryCat))
                 chips.Children.Add(ChipGal(p, s, gallerySub == s, () => { gallerySub = s; RebuildGallery(); }));
         DockPanel.SetDock(chips, Dock.Top);
         body.Children.Add(chips);
@@ -302,7 +287,7 @@ public partial class MainWindow
             body.Children.Add(recLab);
             var rec = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
             foreach (var id in galleryRecents.Take(cols > 1 ? 4 : 1))
-                if (EffectsCatalog.Find(id) is { } it) rec.Children.Add(RecentChip(p, it));
+                if (EffectsGalleryItems.Find(id) is { } it) rec.Children.Add(RecentChip(p, it));
             DockPanel.SetDock(rec, Dock.Top);
             body.Children.Add(rec);
         }
@@ -330,7 +315,7 @@ public partial class MainWindow
     IEnumerable<EffectsItem> VisibleItems()
     {
         var favs = galleryFavs ?? new HashSet<string>();
-        foreach (var it in EffectsCatalog.BuiltIn)
+        foreach (var it in EffectsGalleryItems.All)
         {
             if (galleryCat == EffectsCat.Fav) { if (!favs.Contains(it.Id) && !favs.Contains(it.Name)) continue; }
             else if (it.Cat != galleryCat) continue;
@@ -446,11 +431,83 @@ public partial class MainWindow
 
     ImageSource PreviewSource(EffectsItem it, double w, double h, double q)
     {
+        if (galleryPosters.TryGetValue(PosterKey(it.Id, w, h, q), out var cached)) return cached;
+        if (EffectLibrary.Find(it.Id) is { } def && PreviewClipPath() is { } clip)
+        {
+            // The first card renders now so the self-test sees a real frame. The rest fill in behind it.
+            if (galleryPosters.Count == 0)
+            {
+                var sync = RenderPoster(def, clip, q, w, h);
+                if (sync != null)
+                {
+                    galleryPosters[PosterKey(it.Id, w, h, q)] = sync;
+                    return sync;
+                }
+            }
+            QueuePoster(def, clip, q, w, h);
+        }
+        if (GalleryClipPath() == null) return PlaceholderImage(w, h);
         if (it.Engine == EffectsEngine.Overlay) return OverlayPreview(it, w, h);
         if (it.Engine == EffectsEngine.ColorLook) return ColorLookPreview(it, w, h);
         var lib = LibOf(it);
         if (lib != null) return LibPreview.Frame(lib, q, w, h, badge: false);
         return ClipStill(w, h);
+    }
+
+    static string PosterKey(string id, double w, double h, double q) => id + "|" + (int)w + "x" + (int)h + "|" + q.ToString("0.00");
+
+    string? GalleryClipPath()
+    {
+        LibPreview.BindFootage(ed);
+        var clip = ed.Clips.FirstOrDefault(c => c.Kind is ClipKind.Video or ClipKind.Image && ed.MediaOf(c) is { } m && File.Exists(m.Path));
+        if (clip != null && ed.MediaOf(clip) is { } media) return media.Path;
+        return null;
+    }
+
+    string? PreviewClipPath() => GalleryClipPath() ?? EffectPlaceholder.ClipPath();
+
+    ImageSource PlaceholderImage(double w, double h)
+    {
+        int pw = Math.Max(8, (int)Math.Round(w)) & ~1;
+        int ph = Math.Max(8, (int)Math.Round(h)) & ~1;
+        var bgra = EffectPlaceholder.StillBgra(pw, ph);
+        var bmp = BitmapSource.Create(pw, ph, 96, 96, PixelFormats.Bgra32, null, bgra, pw * 4);
+        bmp.Freeze();
+        return bmp;
+    }
+
+    string PreviewLabel(string name) => GalleryClipPath() == null ? EffectPlaceholder.Hint : "Preview: " + name;
+
+    static ImageSource? RenderPoster(EffectDef def, string clip, double q, double w, double h)
+    {
+        int pw = Math.Max(8, (int)Math.Round(w)) & ~1;
+        int ph = Math.Max(8, (int)Math.Round(h)) & ~1;
+        var bgra = EffectPreview.Bgra(def, clip, EffectPreview.PreviewTime(def, q), pw, ph);
+        if (bgra == null) return null;
+        var bmp = BitmapSource.Create(pw, ph, 96, 96, PixelFormats.Bgra32, null, bgra, pw * 4);
+        bmp.Freeze();
+        return bmp;
+    }
+
+    void QueuePoster(EffectDef def, string clip, double q, double w, double h)
+    {
+        string key = PosterKey(def.Id, w, h, q);
+        if (!galleryPosterBusy.Add(key)) return;
+        int gen = galleryPosterGen;
+        Task.Run(() =>
+        {
+            var img = RenderPoster(def, clip, q, w, h);
+            Dispatcher.BeginInvoke(() =>
+            {
+                galleryPosterBusy.Remove(key);
+                if (img == null || gen != galleryPosterGen) return;
+                galleryPosters[key] = img;
+                if (galleryCards.TryGetValue(def.Id, out var card) && FindPreview(card) is Image preview)
+                    preview.Source = img;
+                if (galleryFocus?.Id == def.Id && galleryViewerImage != null)
+                    galleryViewerImage.Source = img;
+            });
+        });
     }
 
     static LibItem? LibOf(EffectsItem it) => it.Engine switch
@@ -519,7 +576,8 @@ public partial class MainWindow
     UIElement PackHeroArt(PackManifest pack, double w, double h)
     {
         var g = new Grid { ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
-        g.Children.Add(new Image { Source = ClipStill(w, h), Stretch = Stretch.UniformToFill });
+        var heroItem = EffectsGalleryItems.InPack(pack.Id).FirstOrDefault();
+        g.Children.Add(new Image { Source = heroItem == null ? ClipStill(w, h) : PreviewSource(heroItem, w, h, 0.45), Stretch = Stretch.UniformToFill });
         g.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(40, 0, 0, 0), Color.FromArgb(210, 0, 0, 0), 90) });
         _ = pack;
         return g;
@@ -543,8 +601,6 @@ public partial class MainWindow
         if (on)
         {
             PreviewGalleryItem(it, 0.4);
-            if (!ReduceMotion() && FindPreview(card) is Image preview && LibOf(it) is { } lib)
-                LibPreview.Animate(preview, lib, () => card.IsMouseOver, Math.Max(8, preview.Width), Math.Max(8, preview.Height), badge: false);
         }
     }
 
@@ -557,9 +613,10 @@ public partial class MainWindow
     void PreviewGalleryItem(EffectsItem it, double u)
     {
         galleryFocus = it;
+        if (galleryViewerImage != null) galleryViewerImage.Source = PreviewSource(it, 640, 360, u);
         if (galleryPreviewLabel != null)
         {
-            galleryPreviewLabel.Text = it.Cat switch
+            galleryPreviewLabel.Text = GalleryClipPath() == null ? EffectPlaceholder.Hint : it.Cat switch
             {
                 EffectsCat.Trans => $"Preview: {it.Name} on your cut",
                 EffectsCat.Titles => $"Preview: {it.Name}",
@@ -614,45 +671,63 @@ public partial class MainWindow
 
     UIElement BuildViewer(EffectsPalette p)
     {
-        var dock = new DockPanel();
+        var dock = new DockPanel { Background = Brushes.Black };
+        var transport = new DockPanel { Height = 40, Margin = new Thickness(12, 0, 12, 0), LastChildFill = true };
+        transport.Children.Add(new TextBlock { Text = "00:00:00:12", FontFamily = new FontFamily(EffectsTokens.MonoFont), FontSize = 13, Foreground = Gb(p.GoldText), VerticalAlignment = VerticalAlignment.Center });
+        var end = new TextBlock { Text = "00:00:03:00", FontFamily = new FontFamily(EffectsTokens.MonoFont), FontSize = 12, Foreground = Gb(p.Text2), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        DockPanel.SetDock(end, Dock.Right);
+        transport.Children.Add(end);
+        var play = new Border
+        {
+            Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Gb(p.Gold),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = "\uE768", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Foreground = Gb(p.OnGold), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        };
+        transport.Children.Add(play);
+        DockPanel.SetDock(transport, Dock.Bottom);
+        dock.Children.Add(transport);
+
         galleryPreviewLabel = new TextBlock
         {
-            Text = galleryFocus == null ? "Hover a card to preview it on your clip" : "Preview: " + galleryFocus.Name,
+            Text = GalleryClipPath() == null ? EffectPlaceholder.Hint : galleryFocus == null ? "Hover a card to preview it on your clip" : "Preview: " + galleryFocus.Name,
             FontSize = 11, Foreground = Gb("#F4EEDF"), Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
-            Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(12, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(12, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
         };
+        galleryViewerImage = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 640, Tag = "fx-viewer" };
+        if (galleryFocus != null) galleryViewerImage.Source = PreviewSource(galleryFocus, 640, 360, 0.5);
         var box = new Grid { Background = Brushes.Black };
+        box.Children.Add(galleryViewerImage);
         box.Children.Add(galleryPreviewLabel);
         dock.Children.Add(box);
+        _ = p;
         return dock;
     }
 
     UIElement BuildGalleryInspector(EffectsPalette p)
     {
-        var it = galleryApplied ?? galleryFocus;
+        var it = galleryFocus ?? galleryApplied ?? VisibleItems().FirstOrDefault();
+        if (galleryFocus == null && it != null) galleryFocus = it;
         var stack = new StackPanel { Margin = new Thickness(14) };
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var close = GalBtn(p, "Close", false, () => { galleryInspector = false; RebuildGallery(); });
-        DockPanel.SetDock(close, Dock.Right);
-        head.Children.Add(close);
         head.Children.Add(new TextBlock { Text = it?.Name ?? "Inspector", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Gb(p.Text), VerticalAlignment = VerticalAlignment.Center });
         stack.Children.Add(head);
         if (it == null) return stack;
+        var def = EffectLibrary.Find(it.Id);
+        stack.Children.Add(new TextBlock { Text = (def?.PackId ?? it.PackId) + " · Free", FontSize = 12, Foreground = Gb(p.Text2), Margin = new Thickness(0, 0, 0, 10) });
         if (it.Cat == EffectsCat.Titles)
         {
             stack.Children.Add(Sec(p, "Style"));
             var styles = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-            int si = 0;
-            foreach (var style in EffectsCatalog.BuiltIn.Where(x => x.Cat == EffectsCat.Titles).Take(4))
+            foreach (var style in EffectsGalleryItems.All.Where(x => x.Cat == EffectsCat.Titles && x.Sub == it.Sub).Take(4))
             {
+                bool on = style.Id == it.Id;
                 var thumb = new Border
                 {
                     Width = 66, Height = 37, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 0, 8, 0),
-                    BorderBrush = Gb(si == 0 ? p.Ring : p.Border), BorderThickness = new Thickness(si == 0 ? 2 : 1),
+                    BorderBrush = Gb(on ? p.Ring : p.Border), BorderThickness = new Thickness(on ? 2 : 1),
                     Child = CardArt(style, 66, 37),
                 };
                 styles.Children.Add(thumb);
-                si++;
             }
             stack.Children.Add(styles);
             stack.Children.Add(Sec(p, "Verse"));
@@ -666,9 +741,23 @@ public partial class MainWindow
             trans.Children.Add(tchips);
             stack.Children.Add(trans);
             stack.Children.Add(FieldGal(p, "Text", VerseText(it.VerseRef)));
-            stack.Children.Add(Sec(p, "Look"));
-            stack.Children.Add(SliderGal(p, "Text size", "34 px"));
-            var pos = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        }
+        stack.Children.Add(Sec(p, KindHeading(def?.Category ?? CategoryOf(it.Cat))));
+        if (def != null)
+        {
+            foreach (var param in def.Params)
+            {
+                if (param.Type is "number" or "seconds" || param.Min != null)
+                    stack.Children.Add(ParamSlider(p, param));
+                else
+                    stack.Children.Add(FieldGal(p, param.Label, param.DefaultText()));
+            }
+        }
+        else if (it.Cat == EffectsCat.Trans)
+            stack.Children.Add(FieldGal(p, "Duration", it.Dur.ToString("0.0") + " s"));
+        if (it.Cat == EffectsCat.Titles)
+        {
+            var pos = new DockPanel { Margin = new Thickness(0, 6, 0, 6) };
             pos.Children.Add(new TextBlock { Text = "Position", Width = 100, Foreground = Gb(p.Text2), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
             var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Width = 54, Height = 38 };
             for (int i = 0; i < 9; i++)
@@ -676,44 +765,77 @@ public partial class MainWindow
             pos.Children.Add(grid);
             pos.Children.Add(new TextBlock { Text = "Lower left", Foreground = Gb(p.Text2), FontSize = 11.5, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             stack.Children.Add(pos);
-            stack.Children.Add(Sec(p, "Animation"));
-            var chips = new WrapPanel();
-            chips.Children.Add(ChipGal(p, "Slide up", true, () => { }));
-            chips.Children.Add(ChipGal(p, "Fade", false, () => { }));
-            chips.Children.Add(ChipGal(p, "Typewriter", false, () => { }));
-            chips.Children.Add(ChipGal(p, "Pop by word", false, () => { }));
-            stack.Children.Add(chips);
-            var actions = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            actions.Children.Add(GalBtn(p, "Save as my style", false, () => SetTask("Saved style", 1500)));
-            actions.Children.Add(GalBtn(p, "Use for all verses", true, () => SetTask("Applied this style to the verse titles", 1500)));
-            stack.Children.Add(actions);
         }
-        else if (it.Cat == EffectsCat.Trans)
-        {
-            stack.Children.Add(FieldGal(p, "Duration", it.Dur.ToString("0.00") + " s"));
-            stack.Children.Add(FieldGal(p, "Alignment", "Center at cut"));
-            stack.Children.Add(SliderGal(p, "Intensity", "70%"));
-            stack.Children.Add(FieldGal(p, "Sound", it.HasSound ? "Air whoosh · −6.0 dB" : "None"));
-        }
-        else
-        {
-            stack.Children.Add(SliderGal(p, "Amount", "70%"));
-            stack.Children.Add(FieldGal(p, "Duration", it.Dur > 0 ? it.Dur.ToString("0.00") + " s" : "Clip"));
-        }
-        stack.Children.Add(new TextBlock { Text = "Advanced: timing and keyframes", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Gb(p.Text), Margin = new Thickness(0, 12, 0, 0) });
+        var apply = GalBtn(p, "Apply", true, () => ApplyGalleryItem(it));
+        apply.HorizontalAlignment = HorizontalAlignment.Stretch;
+        stack.Children.Add(apply);
         return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
+    static string CategoryOf(EffectsCat cat) => cat switch
+    {
+        EffectsCat.Trans => "transition",
+        EffectsCat.Titles => "title",
+        EffectsCat.Sfx => "sfx",
+        EffectsCat.Looks => "effect",
+        EffectsCat.Over => "overlay",
+        _ => "effect",
+    };
+
+    static string KindHeading(string category) => category switch
+    {
+        "transition" => "Transition",
+        "title" => "Title",
+        "text-animation" => "Text animation",
+        "caption-style" => "Caption style",
+        "effect" => "Effect",
+        "color-look" => "Look",
+        "overlay" => "Overlay",
+        "sticker" => "Sticker",
+        "sfx" => "Sound",
+        _ => "Effect",
+    };
+
+    UIElement ParamSlider(EffectsPalette p, EffectParam param)
+    {
+        double min = ParamNum(param.Min, 0), max = Math.Max(min + 0.01, ParamNum(param.Max, 1));
+        double val = param.DefaultNumber();
+        bool seconds = param.Unit == "s" || param.Type == "seconds" || param.Label.Contains("Duration");
+        string shown = (seconds ? val.ToString("0.0") : val.ToString("0.##")) + (seconds ? " s" : string.IsNullOrWhiteSpace(param.Unit) ? "" : " " + param.Unit);
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4), MinHeight = 30 };
+        row.Children.Add(new TextBlock { Text = param.Label, Width = 100, FontSize = 11.5, Foreground = Gb(p.Text2), VerticalAlignment = VerticalAlignment.Center });
+        var value = new TextBlock { Text = shown, Width = 62, FontSize = 11.5, Foreground = Gb(p.Text), TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(value, Dock.Right);
+        row.Children.Add(value);
+        var sl = GoldSlider(p);
+        sl.Minimum = min;
+        sl.Maximum = max;
+        sl.Value = Math.Clamp(val, min, max);
+        row.Children.Add(sl);
+        return row;
+    }
+
+    static double ParamNum(System.Text.Json.JsonElement? el, double fallback) =>
+        el is { } d && d.ValueKind == System.Text.Json.JsonValueKind.Number ? d.GetDouble() : fallback;
+
     UIElement BuildStore(EffectsPalette p)
     {
-        var pack = EffectsCatalog.StarterCatalog.Packs.FirstOrDefault(x => !x.Builtin) ?? EffectsCatalog.StarterCatalog.Packs[0];
-        galleryPackId = pack.Id;
+        galleryPackId = "scripture-essentials";
         return BuildPackPage(p);
     }
 
     UIElement BuildPackPage(EffectsPalette p)
     {
-        var pack = EffectsCatalog.StarterCatalog.Of(galleryPackId ?? "") ?? EffectsCatalog.StarterCatalog.Packs[1];
+        var libPack = EffectLibrary.AllPacks.FirstOrDefault(x => x.Id == galleryPackId)
+            ?? EffectLibrary.AllPacks.First(x => x.Id == "scripture-essentials");
+        var pack = EffectsCatalog.StarterCatalog.Of(libPack.Id) ?? new PackManifest
+        {
+            Id = libPack.Id, Name = libPack.Name, Blurb = libPack.Blurb, Builtin = true, Creator = libPack.Creator, Items = libPack.Items,
+        };
+        pack.Name = libPack.Name;
+        pack.Blurb = libPack.Blurb;
+        pack.Items = libPack.Items;
+        pack.Creator = libPack.Creator;
         var row = new Grid { Background = Gb(p.Bg) };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
@@ -756,9 +878,10 @@ public partial class MainWindow
         heroGrid.Children.Add(heroText);
         hero.Child = heroGrid;
         body.Children.Add(hero);
-        body.Children.Add(new TextBlock { Text = "INCLUDED · " + pack.Items + " ITEMS", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Gb(p.Text2), Margin = new Thickness(0, 0, 0, 8) });
+        int included = EffectsGalleryItems.InPack(pack.Id).Count();
+        body.Children.Add(new TextBlock { Text = "INCLUDED · " + included + " ITEMS", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Gb(p.Text2), Margin = new Thickness(0, 0, 0, 8) });
         var items = new WrapPanel();
-        foreach (var it in EffectsCatalog.InPack(pack.Id).Take(6)) items.Children.Add(BuildCard(p, it, 160));
+        foreach (var it in EffectsGalleryItems.InPack(pack.Id).Take(6)) items.Children.Add(BuildCard(p, it, 160));
         body.Children.Add(items);
         left.Children.Add(new ScrollViewer { Content = body });
         var leftPane = PaneGal(p, left);
@@ -781,10 +904,10 @@ public partial class MainWindow
         Row("Creator", pack.Creator);
         Row("Price", "Free");
         about.Children.Add(new TextBlock { Text = "More from " + pack.Creator, FontWeight = FontWeights.Bold, Foreground = Gb(p.Text), Margin = new Thickness(0, 8, 0, 8) });
-        foreach (var x in EffectsCatalog.StarterCatalog.Packs.Where(x => x.Id != pack.Id).Take(3))
+        foreach (var x in EffectLibrary.AllPacks.Where(x => x.Id != pack.Id).Take(3))
         {
             var line = new DockPanel { Margin = new Thickness(0, 0, 0, 6), Cursor = Cursors.Hand };
-            var thumbItem = EffectsCatalog.InPack(x.Id).FirstOrDefault() ?? EffectsCatalog.BuiltIn[0];
+            var thumbItem = EffectsGalleryItems.InPack(x.Id).FirstOrDefault() ?? EffectsGalleryItems.All[0];
             var thumb = new Border { Width = 52, Height = 29, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 0, 8, 0), Child = CardArt(thumbItem, 52, 29) };
             DockPanel.SetDock(thumb, Dock.Left);
             line.Children.Add(thumb);
@@ -934,7 +1057,7 @@ public partial class MainWindow
 
     internal void DropEffectsItem(string id, double time)
     {
-        if (EffectsCatalog.Find(id) is not { } it) return;
+        if (EffectsGalleryItems.Find(id) is not { } it) return;
         ed.Seek(time);
         ApplyGalleryItem(it);
     }
@@ -960,15 +1083,25 @@ public partial class MainWindow
     {
         var box = new TextBox
         {
-            Width = 200, Height = EffectsTokens.SearchHeight, Text = galleryQuery,
+            Height = EffectsTokens.SearchHeight, Text = galleryQuery,
             Background = Brushes.Transparent, Foreground = Gb(p.Text), BorderThickness = new Thickness(0),
             Padding = new Thickness(8, 4, 8, 4), VerticalContentAlignment = VerticalAlignment.Center,
         };
         var hint = new TextBlock { Text = placeholder, Foreground = Gb(p.Text2), FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Visibility = string.IsNullOrEmpty(galleryQuery) ? Visibility.Visible : Visibility.Collapsed };
-        var host = new Grid { Width = 200, Height = EffectsTokens.SearchHeight };
+        var host = new Grid { Width = 220, Height = EffectsTokens.SearchHeight };
+        host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        host.ColumnDefinitions.Add(new ColumnDefinition());
+        host.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var icon = new TextBlock { Text = "\uE721", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Foreground = Gb(p.Text2), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var shortcut = new TextBlock { Text = "Ctrl+F", FontSize = 10, Foreground = Gb(p.Text2), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        Grid.SetColumn(box, 1);
+        Grid.SetColumn(hint, 1);
+        Grid.SetColumn(shortcut, 2);
         var chrome = new Border { Background = Gb(p.Raised), BorderBrush = Gb(string.IsNullOrEmpty(galleryQuery) ? p.Border : p.Gold), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(EffectsTokens.ControlRadius), Child = host };
+        host.Children.Add(icon);
         host.Children.Add(box);
         host.Children.Add(hint);
+        host.Children.Add(shortcut);
         AutomationProperties.SetName(box, "Search effects");
         box.TextChanged += (_, _) => { galleryQuery = box.Text ?? ""; RebuildGalleryKeepSearch(); };
         box.Tag = chrome;
@@ -1024,8 +1157,11 @@ public partial class MainWindow
         {
             Background = Gb(p.Raised), BorderBrush = Gb(p.Border), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(4, 4, 8, 4), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand,
-            Child = new TextBlock { Text = it.Name, FontSize = 11, Foreground = Gb(p.Text), MaxWidth = 90, TextTrimming = TextTrimming.CharacterEllipsis },
         };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new Border { Width = 40, Height = 23, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 0, 6, 0), Child = CardArt(it, 40, 23) });
+        row.Children.Add(new TextBlock { Text = it.Name, FontSize = 11, Foreground = Gb(p.Text), MaxWidth = 90, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        b.Child = row;
         b.MouseLeftButtonDown += (_, _) => { galleryFocus = it; ApplyGalleryItem(it); };
         return b;
     }
@@ -1221,7 +1357,7 @@ public partial class MainWindow
     {
         var stack = new StackPanel { Margin = new Thickness(10) };
         stack.Children.Add(OfflineBanner(p));
-        foreach (var it in EffectsCatalog.BuiltIn.Where(i => i.Cat == EffectsCat.Trans).Take(5))
+        foreach (var it in EffectsGalleryItems.All.Where(i => i.Cat == EffectsCat.Trans).Take(5))
         {
             var line = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
             line.Children.Add(new TextBlock { Text = it.Name, Foreground = Gb(p.Text), FontSize = 12 });

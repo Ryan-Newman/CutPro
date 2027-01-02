@@ -31,6 +31,7 @@ static class PackStore
     {
         Load();
         if (EffectsCatalog.StarterCatalog.Of(id) is { Builtin: true }) return PackInstallState.Builtin;
+        if (EffectLibrary.AllPacks.Any(p => p.Id == id)) return PackInstallState.Builtin;
         return states!.GetValueOrDefault(id, PackInstallState.Missing);
     }
 
