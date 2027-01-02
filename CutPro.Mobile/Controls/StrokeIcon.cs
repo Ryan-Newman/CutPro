@@ -35,7 +35,7 @@ public sealed class StrokeIcon : GraphicsView
             canvas.Scale(size / 24f, size / 24f);
             canvas.StrokeColor = color;
             canvas.FillColor = color;
-            canvas.StrokeSize = 1.8f;
+            canvas.StrokeSize = (float)DesignTokens.StrokeWidth(ThemeService.Store.Layout);
             canvas.StrokeLineCap = LineCap.Round;
             canvas.StrokeLineJoin = LineJoin.Round;
 

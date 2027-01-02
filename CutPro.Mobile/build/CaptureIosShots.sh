@@ -108,7 +108,7 @@ run_one() {
 for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
   size="${size_udid%%:*}"
   udid="${size_udid##*:}"
-  for layout in C A B; do
+  for layout in B A C; do
     for mode in dark light; do
       echo "shots $size $layout $mode on $(device_name "$udid")"
       run_one "$udid" "$size" "$layout" "$mode"

@@ -25,6 +25,7 @@ public static class MauiProgram
 				fonts.AddFont("VEditDisplay-Regular.ttf", "VEditDisplay");
 				fonts.AddFont("VEditDisplay-SemiBold.ttf", "VEditDisplaySemiBold");
 				fonts.AddFont("VEditDisplay-Bold.ttf", "VEditDisplayBold");
+				fonts.AddFont("Montserrat-ExtraBold.ttf", "MontserratExtraBold");
 			});
 
 #if DEBUG

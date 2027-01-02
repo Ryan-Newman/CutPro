@@ -58,22 +58,20 @@ public static class ShotRunner
     static readonly (AppScreen screen, string name)[] Screens =
     {
         (AppScreen.Home, "home"),
-        (AppScreen.Picker, "picker"),
+        (AppScreen.ClipSetup, "import"),
+        (AppScreen.Results, "results"),
         (AppScreen.Editor, "editor"),
         (AppScreen.Captions, "captions"),
-        (AppScreen.ClipSetup, "setup"),
-        (AppScreen.Processing, "processing"),
-        (AppScreen.Results, "results"),
         (AppScreen.Export, "export"),
     };
 
     public static void Attach(RootPage page)
     {
-        var layout = DesignTokens.ParseLayout(LaunchValue("VEDIT_LAYOUT", Preferences.Default.Get("vedit.shotLayout", "C")));
+        var layout = DesignTokens.ParseLayout(LaunchValue("VEDIT_LAYOUT", Preferences.Default.Get("vedit.shotLayout", "B")));
         var mode = DesignTokens.ParseMode(LaunchValue("VEDIT_MODE", Preferences.Default.Get("vedit.shotMode", "dark")));
         ThemeService.Store.Layout = layout;
         ThemeService.Store.Mode = mode;
-        ThemeService.Store.FirstRunDone = layout != MobileLayoutKind.ClipFirst;
+        ThemeService.Store.FirstRunDone = true;
         page.VmSet();
     }
 
@@ -86,7 +84,8 @@ public static class ShotRunner
         string prefix = $"{layout}_{mode}";
         foreach (var (screen, name) in Screens)
         {
-            RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != MobileLayoutKind.ClipFirst;
+            RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != MobileLayoutKind.ClipFeed;
+            RootPage.Vm.TimelineMode = false;
             if (screen == AppScreen.Processing)
             {
                 RootPage.Vm.ClipProgress.Fraction = 0.62;

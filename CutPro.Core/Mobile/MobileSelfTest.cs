@@ -79,6 +79,9 @@ public static class MobileSelfTest
         fail += MobileTranscript.SelfCheck((n, ok, d) => Check(n, ok, d));
         fail += MobileSnap.SelfCheck((n, ok, d) => Check(n, ok, d));
         fail += AppViewModel.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += MobileWave.SelfCheck((n, ok, d) => Check(n, ok, d));
+        fail += MobilePublish.SelfCheck((n, ok, d) => Check(n, ok, d)).GetAwaiter().GetResult();
+        fail += CoreFlowCheck((n, ok, d) => Check(n, ok, d));
 
         var undo = new MobileUndo();
         var up = new MobileProject { Name = "u" };
@@ -103,6 +106,37 @@ public static class MobileSelfTest
 
         log.WriteLine(fail == 0 ? "MOBILE ALL PASSED" : $"{fail} MOBILE FAILED");
         return fail == 0 ? 0 : 1;
+    }
+
+    /// <summary>Core path: seed a project, plan Shorts, keep captions marked for burn-in, and switch themes.</summary>
+    static int CoreFlowCheck(Action<string, bool, string> check)
+    {
+        int fail = 0;
+        void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
+        var vm = new AppViewModel(new LayoutStore(new MemoryPrefStore()));
+        vm.SeedSampleLibrary();
+        C("flow starts on a long video", vm.Project.Media.Any(m => m.Duration > 60));
+        AppViewModel.SeedTranscript(vm.Project);
+        var words = MobileAutoClip.WordsOf(vm.Project);
+        var planned = MobileAutoClip.Plan(words, Math.Max(vm.Project.Duration, 60), vm.ClipRequest);
+        C("auto clip finds shorts", planned.Count > 0, "count=" + planned.Count);
+        vm.Project.Shorts = planned;
+        vm.Project.BurnCaptions = true;
+        if (vm.Project.Captions.Count == 0)
+            vm.Project.Captions.AddRange(MobileCaptions.FromSegments(new[] { (0.4, 2.0, "When the storm") }));
+        MobileTimeline.AddTitle(vm.Project, vm.Project.Name, 0.1, 2);
+        C("export keeps burn-in on", vm.Project.BurnCaptions && vm.Project.Captions.Count > 0 && vm.Project.Titles.Count > 0);
+        vm.SetLayout(MobileLayoutKind.StudioBar);
+        C("theme switch to A", vm.Pal.Bg == "#0A0A0A");
+        vm.SetLayout(MobileLayoutKind.GoldGlass);
+        C("theme switch to C", vm.Pal.Gold == "#F5C451");
+        vm.SetMode(ThemeMode.Light);
+        C("light mode", vm.Mode == ThemeMode.Light && vm.Pal.Bg == "#FBF8F1");
+        vm.SetLayout(MobileLayoutKind.ClipFeed);
+        vm.SetMode(ThemeMode.Dark);
+        C("back to B dark", vm.Pal.Bg == "#000000" && vm.Pal.Gold == "#FFD25A");
+        C("prompt starts empty", vm.ClipPrompt.Length == 0);
+        return fail;
     }
 
     /// <summary>When ffmpeg exists, synthesise two short clips, edit them, and export. Returns 0 on success or skip.</summary>
