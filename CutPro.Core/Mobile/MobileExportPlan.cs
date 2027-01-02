@@ -89,7 +89,11 @@ public static class MobileExportPlan
 
         filters.Append($"[{vlast}]null[vout];[{alast}]anull[aout]");
         string graph = filters.ToString();
-        args.AddRange(new[] { "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", F(Math.Max(0.1, p.Duration)), outputPath });
+        args.AddRange(new[] { "-filter_complex", graph, "-map", "[vout]", "-map", "[aout]" });
+        DesktopVideoEncoder.AddH264(args, "6M");
+        if (!OperatingSystem.IsMacOS())
+            args.AddRange(new[] { "-preset", "veryfast", "-crf", "20" });
+        args.AddRange(new[] { "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", F(Math.Max(0.1, p.Duration)), outputPath });
         return new Plan(args, graph, outputPath);
     }
 

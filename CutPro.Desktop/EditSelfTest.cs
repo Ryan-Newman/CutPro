@@ -45,7 +45,14 @@ static class EditSelfTest
         var ff = tools.Ffmpeg;
         Console.WriteLine("  ..  ffmpeg=" + (ff ?? "not found") + " ffprobe=" + (tools.Ffprobe ?? "not found"));
         if (OperatingSystem.IsMacOS())
-            Console.WriteLine("  ..  Mac ffmpeg search: app bundle, then PATH, then /opt/homebrew/bin and /usr/local/bin. ffmpeg is not bundled.");
+            Console.WriteLine("  ..  Mac ffmpeg search: bundled Contents/MacOS first, then PATH, then /opt/homebrew/bin and /usr/local/bin.");
+        if (OperatingSystem.IsMacOS())
+        {
+            Check("macOS ffmpeg found", tools.Ok, ff ?? "not found");
+            var bundled = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
+            if (File.Exists(bundled))
+                Check("macOS uses the bundled ffmpeg", ff != null && Path.GetFullPath(ff) == Path.GetFullPath(bundled), ff ?? "null");
+        }
         if (ff == null)
         {
             Check("program monitor skipped (no ffmpeg)", true);

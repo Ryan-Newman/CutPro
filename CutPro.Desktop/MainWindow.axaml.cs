@@ -557,7 +557,8 @@ public partial class MainWindow : Window
         var dir = Path.Combine(Path.GetTempPath(), "vedit-export");
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, reframeVertical ? "Grace in the Storm 9x16.mp4" : "Grace in the Storm.mp4");
-        var result = reframeVertical ? DesktopExport.RunVertical(edit, path, 0.5) : DesktopExport.Run(edit, path);
+        var captions = captionCues.Count > 0 ? captionCues : DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+        var result = reframeVertical ? DesktopExport.RunVertical(edit, path, 0.5, captions) : DesktopExport.Run(edit, path);
         featureNote = result.Ok ? "Exported " + result.Path : "Export failed: " + result.Detail;
         Rebuild();
     }
@@ -1472,13 +1473,24 @@ public partial class MainWindow : Window
         {
             Title = "About " + AppInfo.Name,
             Width = 420,
-            Height = 220,
+            Height = 360,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = ui.Bg,
         };
         var col = new StackPanel { Margin = new Thickness(24), Spacing = 10 };
         col.Children.Add(ui.T(AppInfo.Name, 22, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
         col.Children.Add(ui.T("Version " + AppInfo.Version, 14, ui.Text2));
+        col.Children.Add(ui.T("This Mac app includes FFmpeg 9.1 under the LGPL 2.1. Source and the license offer are at https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz. The license text ships in the app bundle.", 13, ui.Text2));
+        var source = ui.Btn("FFmpeg source", false);
+        source.Click += (_, _) =>
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz") { UseShellExecute = true });
+            }
+            catch { }
+        };
+        col.Children.Add(source);
         var close = ui.Btn("OK", true);
         close.Click += (_, _) => win.Close();
         col.Children.Add(close);

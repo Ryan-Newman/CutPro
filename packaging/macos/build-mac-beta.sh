@@ -29,6 +29,13 @@ dotnet publish "$root/CutPro.Desktop/CutPro.Desktop.csproj" \
   -p:IncludePortAudio=true \
   -o "$publish"
 
+# LGPL ffmpeg/ffprobe. The Mac app ships arm64 only, so this build is arm64.
+bash "$root/packaging/macos/build-ffmpeg-lgpl.sh"
+ffmpeg_prefix="${VEDIT_FFMPEG_CACHE:-$HOME/.cache/vedit-ffmpeg-lgpl}/prefix-$(uname -m)"
+cp "$ffmpeg_prefix/bin/ffmpeg" "$publish/ffmpeg"
+cp "$ffmpeg_prefix/bin/ffprobe" "$publish/ffprobe"
+chmod +x "$publish/ffmpeg" "$publish/ffprobe"
+
 app="$out/stage/V-Edit.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/MonoBundle" "$app/Contents/Resources"
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
@@ -71,11 +78,25 @@ echo "Contents/MacOS contains only Mach-O files."
 # holds only Mach-O files, so codesign --strict stays valid.
 while IFS= read -r -d '' bin; do
   name="$(basename "$bin")"
-  if [[ "$name" == "CutPro.Desktop" ]]; then
+  if [[ "$name" == "CutPro.Desktop" || "$name" == "ffmpeg" || "$name" == "ffprobe" ]]; then
     continue
   fi
   cp "$bin" "$app/Contents/MonoBundle/$name"
 done < <(find "$app/Contents/MacOS" -type f -print0)
+for tool in ffmpeg ffprobe; do
+  if [[ ! -x "$app/Contents/MacOS/$tool" ]]; then
+    echo "Contents/MacOS is missing bundled $tool." >&2
+    exit 1
+  fi
+  if ! file "$app/Contents/MacOS/$tool" | grep -q 'Mach-O'; then
+    echo "Bundled $tool is not a Mach-O executable." >&2
+    exit 1
+  fi
+done
+cp "$root/packaging/macos/licenses/COPYING.LGPLv2.1" "$app/Contents/Resources/COPYING.LGPLv2.1"
+cp "$root/packaging/macos/licenses/FFMPEG-NOTICE.txt" "$app/Contents/Resources/FFMPEG-NOTICE.txt"
+cp "$root/packaging/macos/licenses/FFMPEG-LICENSE.md" "$app/Contents/Resources/FFMPEG-LICENSE.md"
+echo "Bundled LGPL ffmpeg and ffprobe in Contents/MacOS."
 for lib in libhostfxr.dylib libhostpolicy.dylib libcoreclr.dylib; do
   if [[ ! -f "$app/Contents/MonoBundle/$lib" ]]; then
     echo "Contents/MonoBundle is missing $lib, which the .NET host loads beside the runtimeconfig." >&2

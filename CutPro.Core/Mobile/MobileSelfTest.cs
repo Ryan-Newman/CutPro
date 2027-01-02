@@ -190,7 +190,12 @@ public static class MobileSelfTest
     static async Task Synth(string ffmpeg, string path, string color, double seconds)
     {
         var psi = new System.Diagnostics.ProcessStartInfo(ffmpeg) { RedirectStandardError = true, UseShellExecute = false };
-        foreach (var a in new[] { "-y", "-v", "error", "-f", "lavfi", "-i", $"color=c={color}:s=1280x720:d={seconds}:r=30", "-f", "lavfi", "-i", $"sine=f=440:d={seconds}", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path })
+        var synth = new List<string> { "-y", "-v", "error", "-f", "lavfi", "-i", $"color=c={color}:s=1280x720:d={seconds}:r=30", "-f", "lavfi", "-i", $"sine=f=440:d={seconds}", "-shortest" };
+        DesktopVideoEncoder.AddH264(synth, "2M");
+        synth.Add("-c:a");
+        synth.Add("aac");
+        synth.Add(path);
+        foreach (var a in synth)
             psi.ArgumentList.Add(a);
         using var p = System.Diagnostics.Process.Start(psi)!;
         await p.WaitForExitAsync();
