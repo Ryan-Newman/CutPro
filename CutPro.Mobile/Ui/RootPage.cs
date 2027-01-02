@@ -121,6 +121,7 @@ public sealed partial class RootPage : ContentPage
         shownMode = Vm.Mode;
         bool hideTabs = Vm.Screen is AppScreen.Editor or AppScreen.Timeline or AppScreen.Picker
             or AppScreen.ClipSetup or AppScreen.Processing or AppScreen.Results or AppScreen.Captions or AppScreen.Export
+            or AppScreen.VEffects
             || !Vm.Store.FirstRunDone && !ShotRunner.Active;
         tabs.IsVisible = !hideTabs && !Vm.SheetOpen;
         tabs.Content = BuildTabs();
@@ -139,6 +140,7 @@ public sealed partial class RootPage : ContentPage
                 AppScreen.Processing => BuildProcessing(),
                 AppScreen.Results => BuildResults(),
                 AppScreen.Export => BuildEditor(),
+                AppScreen.VEffects => BuildVEffectsStudio(),
                 AppScreen.Settings => BuildSettings(),
                 AppScreen.Calendar => BuildCalendar(),
                 AppScreen.Projects => BuildProjects(),

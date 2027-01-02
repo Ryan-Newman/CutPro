@@ -596,6 +596,7 @@ public sealed partial class RootPage
                 if (name == "Captions") Vm.Go(AppScreen.Captions);
                 else if (name == "Reframe") _ = Reframe();
                 else if (name == "Trim") Split();
+                else if (name == "Effects") Vm.Go(AppScreen.VEffects);
             });
             rail.Add(col);
         }
@@ -650,6 +651,11 @@ public sealed partial class RootPage
         layers.Add(Lbl("Audio", 11, 600, pal.Text2));
         layers.Add(new WaveformView(FrameLibrary.PeaksOrEmpty(), ThemeService.C(pal.Success), 16));
         g.Add(new ScrollView { Content = layers }, 0, 3);
+        var openFx = GoldPill("V-Effects", () => Vm.Go(AppScreen.VEffects));
+        g.Add(openFx, 0, 3);
+        openFx.VerticalOptions = LayoutOptions.Start;
+        openFx.HorizontalOptions = LayoutOptions.End;
+        openFx.Margin = new Thickness(0, 8, 12, 0);
         g.Add(SelectionToolbar(), 0, 4);
         return g;
     }
@@ -704,6 +710,7 @@ public sealed partial class RootPage
                 Vm.EditorTool = items[k].Item2;
                 if (items[k].Item2 == "Captions") Vm.Go(AppScreen.Captions);
                 else if (items[k].Item2 == "Timeline") { Vm.TimelineMode = true; Vm.Go(AppScreen.Timeline); }
+                else if (items[k].Item2 == "Effects") Vm.Go(AppScreen.VEffects);
                 else if (items[k].Item2 == "Reframe") _ = Reframe();
                 else Rebuild();
             });

@@ -2,7 +2,7 @@
 
 First mobile MVP of V-Edit. The shipping desktop editor stays Windows WPF (`CutPro`). Mobile is a **.NET MAUI** app (`CutPro.Mobile`) that shares portable edit logic in `CutPro.Core`.
 
-Default look: **Clip Feed 2.0** (Direction B) in **Black & Gold** dark. Studio Bar (A) and Gold Glass (C) stay selectable in Me and on first run. B's Timeline mode uses A's layered editor. Light mode is available for every layout. App version 0.2.1.
+Default look: **Clip Feed 2.0** (Direction B) in **Black & Gold** dark. Studio Bar (A) and Gold Glass (C) stay selectable in Me and on first run. B's Timeline mode uses A's layered editor. Light mode is available for every layout. App version 0.3.0. V-Effects Studio opens from the timeline.
 
 The app is free and local-first: media is copied into app storage, edits stay on the device, and Whisper captions (when used) run on-device after an optional model download.
 

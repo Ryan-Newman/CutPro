@@ -69,6 +69,7 @@ public static class ShotRunner
         (AppScreen.Editor, "editor"),
         (AppScreen.Captions, "captions"),
         (AppScreen.Export, "export"),
+        (AppScreen.VEffects, "veffects"),
     };
 
     public static void Attach(RootPage page)

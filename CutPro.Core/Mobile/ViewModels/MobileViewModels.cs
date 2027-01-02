@@ -3,7 +3,7 @@ namespace CutPro;
 public enum AppScreen
 {
     Home, Picker, Editor, Timeline, Captions, ClipSetup, Processing, Results, Export,
-    Settings, Calendar, Projects, Search
+    Settings, Calendar, Projects, Search, VEffects
 }
 
 /// <summary>Root app state: layout, theme, navigation, sample seed for screenshots.</summary>

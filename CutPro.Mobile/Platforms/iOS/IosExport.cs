@@ -4,6 +4,7 @@ using CoreGraphics;
 using CoreImage;
 using CoreMedia;
 using CutPro;
+using SkiaSharp;
 using Foundation;
 using UIKit;
 
@@ -217,6 +218,8 @@ public static partial class PlatformExport
             {
                 double pan = MobileTimeline.At(project, request.CompositionTime.Seconds)?.clip.Pan ?? 0;
                 var frame = FitFrame(request.SourceImage, render, pan);
+                if (!string.IsNullOrWhiteSpace(project.VEffectJson))
+                    frame = CompositeVEffect(project, frame, request.CompositionTime.Seconds, render) ?? frame;
                 var overlay = OverlayImage(project, request.CompositionTime.Seconds, render);
                 if (overlay != null)
                     frame = overlay.CreateByCompositingOverImage(frame);
@@ -230,6 +233,26 @@ public static partial class PlatformExport
         videoComposition.RenderSize = render;
         videoComposition.FrameDuration = new CMTime(1, (int)Math.Max(1, Math.Round(project.Fps)));
         return videoComposition;
+    }
+
+    static CIImage? CompositeVEffect(MobileProject project, CIImage frame, double time, CGSize render)
+    {
+        try
+        {
+            var doc = VEffectIo.Read(project.VEffectJson!);
+            string? clip = project.Clips.Select(c => project.MediaOf(c)?.Path).FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+            if (clip == null) return frame;
+            var compositor = new VEffectCompositor(new FfmpegFrameSource(), new Dictionary<string, string> { ["clip"] = clip });
+            using var bmp = compositor.Render(doc, time, (int)render.Width, (int)render.Height);
+            using var image = SKImage.FromBitmap(bmp);
+            using var data = image.Encode(SKEncodedImageFormat.Png, 90);
+            using var ns = NSData.FromArray(data.ToArray());
+            return CIImage.FromData(ns);
+        }
+        catch
+        {
+            return frame;
+        }
     }
 
     static CIImage FitFrame(CIImage source, CGSize render, double pan)

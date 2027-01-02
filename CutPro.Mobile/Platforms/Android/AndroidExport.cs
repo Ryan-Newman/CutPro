@@ -3,6 +3,7 @@ using Android.Graphics;
 using Android.Provider;
 using Android.Text;
 using CutPro;
+using SkiaSharp;
 using AndroidX.Media3.Common;
 using AndroidX.Media3.Effect;
 using AndroidX.Media3.Transformer;
@@ -41,6 +42,8 @@ public static partial class PlatformExport
                     Presentation.CreateForWidthAndHeight(project.OutWidth, project.OutHeight, Presentation.LayoutScaleToFit),
                 };
                 if (overlay != null) videoEffects.Add(overlay);
+                if (!string.IsNullOrWhiteSpace(project.VEffectJson))
+                    videoEffects.Add(new OverlayEffect(new List<TextureOverlay> { new VEffectOverlay(project) }));
                 var effects = new Effects(new List<AndroidX.Media3.Common.Audio.IAudioProcessor>(), videoEffects);
                 compositionBuilder.SetEffects(effects);
                 var composition = compositionBuilder.Build();
@@ -64,6 +67,49 @@ public static partial class PlatformExport
         }
         if (overlays.Count == 0) return null;
         return new OverlayEffect(overlays);
+    }
+
+    /// <summary>Draws the shared V-Effects composition over the Media3 frame.</summary>
+    sealed class VEffectOverlay : BitmapOverlay
+    {
+        readonly MobileProject project;
+        readonly VEffectDoc doc;
+        readonly int width;
+        readonly int height;
+
+        public VEffectOverlay(MobileProject project)
+        {
+            this.project = project;
+            doc = VEffectIo.Read(project.VEffectJson!);
+            width = Math.Max(2, project.OutWidth);
+            height = Math.Max(2, project.OutHeight);
+        }
+
+        public override Bitmap GetBitmap(long presentationTimeUs)
+        {
+            var bmp = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!)!;
+            try
+            {
+                string? clip = project.Clips.Select(c => project.MediaOf(c)?.Path).FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p));
+                if (clip == null) return bmp;
+                var compositor = new VEffectCompositor(new FfmpegFrameSource(), new Dictionary<string, string> { ["clip"] = clip });
+                using var sk = compositor.Render(doc, presentationTimeUs / 1_000_000.0, width, height);
+                using var canvas = new Canvas(bmp);
+                var pixels = new int[width * height];
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    var p = sk.GetPixel(x, y);
+                    pixels[y * width + x] = (p.Alpha << 24) | (p.Red << 16) | (p.Green << 8) | p.Blue;
+                }
+                bmp.SetPixels(pixels, 0, width, 0, 0, width, height);
+            }
+            catch
+            {
+                // Keep the source frame if the compositor cannot draw this device frame.
+            }
+            return bmp;
+        }
     }
 
     /// <summary>Draws one title or caption onto the exported frame while its time range is active.</summary>
