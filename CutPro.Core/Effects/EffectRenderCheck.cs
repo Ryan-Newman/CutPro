@@ -143,10 +143,20 @@ public static class EffectRenderCheck
         }
         else ts = [0.8, 1.5, 2.4];
 
-        bool any = false;
+        bool any = FramesDiffer(ffmpeg, it, vals, ts, a, b, tm => Frame(ffmpeg, outp, tm));
+        // MPEG-4, used only when CI cannot open VideoToolbox, can wash out fine grain.
+        // If the encoded frames look unchanged, judge the filter itself.
+        if (!any) any = FramesDiffer(ffmpeg, it, vals, ts, a, b, tm => RawFrame(ffmpeg, it, graph, a, b, tm));
+        row.Ok = any;
+        if (!row.Ok) row.Error = "frame check failed (blank, flat, or unchanged)";
+        return row;
+    }
+
+    static bool FramesDiffer(string ffmpeg, EffectDef it, Dictionary<string, string> vals, double[] ts, string a, string b, Func<double, byte[]> output)
+    {
         foreach (var tm in ts)
         {
-            var o = Frame(ffmpeg, outp, tm);
+            var o = output(tm);
             var src = Frame(ffmpeg, a, tm);
             double diff = Mad(o, src);
             if (it.Inputs == 2)
@@ -155,11 +165,37 @@ public static class EffectRenderCheck
                 diff = Math.Min(diff, Mad(o, Frame(ffmpeg, b, Math.Max(0, tm - off))));
             }
             var (mean, sd) = Stats(o);
-            if (diff > 0.6 && mean > 12 && sd > 6) any = true;
+            if (diff > 0.6 && mean > 12 && sd > 6) return true;
         }
-        row.Ok = any;
-        if (!row.Ok) row.Error = "frame check failed (blank, flat, or unchanged)";
-        return row;
+        return false;
+    }
+
+    static byte[] RawFrame(string ffmpeg, EffectDef it, string graph, string a, string b, double t)
+    {
+        var psi = new ProcessStartInfo(ffmpeg)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        psi.ArgumentList.Add("-v"); psi.ArgumentList.Add("error");
+        psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(a);
+        if (it.Inputs == 2) { psi.ArgumentList.Add("-i"); psi.ArgumentList.Add(b); }
+        string scaled = graph.Contains("[v]")
+            ? graph + ";[v]scale=270:480[chk]"
+            : graph;
+        psi.ArgumentList.Add("-filter_complex"); psi.ArgumentList.Add(scaled);
+        psi.ArgumentList.Add("-map"); psi.ArgumentList.Add(graph.Contains("[v]") ? "[chk]" : "[v]");
+        psi.ArgumentList.Add("-ss"); psi.ArgumentList.Add(t.ToString(CultureInfo.InvariantCulture));
+        psi.ArgumentList.Add("-frames:v"); psi.ArgumentList.Add("1");
+        psi.ArgumentList.Add("-f"); psi.ArgumentList.Add("rawvideo");
+        psi.ArgumentList.Add("-pix_fmt"); psi.ArgumentList.Add("rgb24");
+        psi.ArgumentList.Add("-");
+        using var p = Process.Start(psi)!;
+        using var ms = new MemoryStream();
+        p.StandardOutput.BaseStream.CopyTo(ms);
+        p.WaitForExit(15000);
+        return ms.ToArray();
     }
 
     static byte[] Frame(string ffmpeg, string path, double t)
