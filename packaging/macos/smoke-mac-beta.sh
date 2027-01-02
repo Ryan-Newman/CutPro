@@ -45,6 +45,12 @@ if [[ ! -f "$app/Contents/Resources/COPYING.LGPLv2.1" || ! -f "$app/Contents/Res
   echo "Mounted app is missing the FFmpeg LGPL notice." >&2
   exit 1
 fi
+linked="$(otool -L "$ff" "$fp")"
+if grep -E '/opt/homebrew|/usr/local' <<<"$linked"; then
+  echo "Bundled ffmpeg depends on Homebrew libraries and will not run on a clean Mac." >&2
+  echo "$linked" >&2
+  exit 1
+fi
 
 encode_dir="$(mktemp -d "${TMPDIR:-/tmp}/vedit-vt.XXXXXX")"
 encode_out="$encode_dir/tiny.mp4"

@@ -11,7 +11,7 @@ freetype_sha="0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289"
 harfbuzz_version="11.5.1"
 harfbuzz_sha="972a60a8d274d49e70361da6920c3a73dfb0fb4387f6c6811906a47ba634d8a1"
 arch="$(uname -m)"
-stamp="$cache/ffmpeg-$ffmpeg_version-freetype-$freetype_version-harfbuzz-$harfbuzz_version-$arch.stamp"
+stamp="$cache/ffmpeg-$ffmpeg_version-freetype-$freetype_version-harfbuzz-$harfbuzz_version-$arch-system-dylibs.stamp"
 prefix="$cache/prefix-$arch"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -55,6 +55,9 @@ else
   tar -xJf "$cache/freetype-${freetype_version}.tar.xz" -C "$work"
   (
     cd "$work/freetype-${freetype_version}"
+    # Do not pick up Homebrew pkg-config files. zlib comes from the macOS SDK.
+    export PKG_CONFIG_LIBDIR="$work/empty-pkgconfig"
+    mkdir -p "$PKG_CONFIG_LIBDIR"
     ./configure --prefix="$work/freetype-prefix" --disable-shared --enable-static \
       --without-png --without-harfbuzz --without-brotli --without-bzip2
     make -j"$(sysctl -n hw.ncpu)"
@@ -69,6 +72,7 @@ else
   (
     cd "$work/harfbuzz-${harfbuzz_version}"
     export PKG_CONFIG_PATH="$work/freetype-prefix/lib/pkgconfig"
+    export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATH"
     meson setup build --prefix="$work/harfbuzz-prefix" --default-library=static --buildtype=release \
       -Dglib=disabled -Dgobject=disabled -Dcairo=disabled -Dicu=disabled \
       -Dfreetype=enabled -Dcoretext=disabled -Ddocs=disabled -Dtests=disabled \
@@ -81,6 +85,8 @@ else
   (
     cd "$work/ffmpeg-${ffmpeg_version}"
     export PKG_CONFIG_PATH="$work/harfbuzz-prefix/lib/pkgconfig:$work/freetype-prefix/lib/pkgconfig"
+    # Homebrew's pkg-config path would otherwise autodetect X11/XCB and link those dylibs.
+    export PKG_CONFIG_LIBDIR="$PKG_CONFIG_PATH"
     ./configure \
       --prefix="$prefix" \
       --disable-debug \
@@ -96,6 +102,12 @@ else
       --enable-audiotoolbox \
       --enable-libfreetype \
       --enable-libharfbuzz \
+      --disable-libxcb \
+      --disable-libxcb-shm \
+      --disable-libxcb-shape \
+      --disable-libxcb-xfixes \
+      --disable-xlib \
+      --disable-sdl2 \
       --extra-cflags="-I$work/freetype-prefix/include/freetype2 -I$work/harfbuzz-prefix/include/harfbuzz" \
       --extra-ldflags="-L$work/harfbuzz-prefix/lib -L$work/freetype-prefix/lib" \
       --pkg-config-flags="--static"
@@ -134,6 +146,7 @@ if ! grep -q drawtext <<<"$filters"; then
 fi
 # Reject Homebrew or other non-system dylibs so the binary runs without Homebrew.
 linked="$(otool -L "$ff" "$fp")"
+echo "$linked"
 if grep -E '/opt/homebrew|/usr/local' <<<"$linked"; then
   echo "Bundled ffmpeg must not depend on Homebrew libraries." >&2
   exit 1
