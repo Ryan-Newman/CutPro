@@ -97,7 +97,34 @@ static class EditSelfTest
         }
         finally { try { File.Delete(media); } catch { } }
 
+        var gallery = new EffectsGalleryView(light: false, clipPath: FindEffectsClip());
+        var gwin = new Window { Width = 1280, Height = 800, Content = gallery };
+        gwin.Show();
+        var gframe = gwin.CaptureRenderedFrame();
+        Check("effects gallery renders", gframe != null && gallery.CardCount > 0, gallery.StatusText);
+        Check("effects gallery lists transitions", gallery.CardCount == EffectLibrary.All.Count(i => i.Category == "transition"), gallery.CardCount.ToString());
+        Check("effects rail uses the Card Gallery labels", gallery.RailLabels == "Transitions|Titles|Sounds|Looks|Overlays|Packs|Favorites", gallery.RailLabels);
+        Check("effects gallery selects a default item", gallery.FocusedItem != null, gallery.FocusedItem?.Id ?? "none");
+        var gap = EffectLibrary.All.First(i => i.Id == "tr.ink-bleed");
+        double mid = EffectPreview.SampleTime(gap);
+        Check("gap transition thumbnail samples the cut midpoint", mid > 2.0 && mid < 2.8, mid.ToString("0.00"));
+        var applied = EditSession.Sample();
+        Check("gallery apply records the library id", applied.ApplyEffect("tr.dip-black", applied.Clips[0].Id) && applied.Clips[0].EffectId == "tr.dip-black");
+        gwin.Close();
+
         Console.WriteLine(fail == 0 ? "EDIT SELFTEST PASSED" : $"EDIT SELFTEST {fail} FAILED");
         return fail == 0 ? 0 : 1;
+    }
+
+    static string? FindEffectsClip()
+    {
+        var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (dir != null)
+        {
+            var p = Path.Combine(dir.FullName, "tests", "effects", "short-portrait.mp4");
+            if (File.Exists(p)) return p;
+            dir = dir.Parent;
+        }
+        return null;
     }
 }

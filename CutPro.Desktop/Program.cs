@@ -27,6 +27,12 @@ static class Program
             return LayoutShot.Run(dir);
         }
 
+        if (args.Length >= 1 && args[0] == "--effectsshot")
+        {
+            var dir = args.ElementAtOrDefault(1) ?? Path.Combine(Path.GetTempPath(), "vedit-effectsshot");
+            return EffectsShot.Run(dir);
+        }
+
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

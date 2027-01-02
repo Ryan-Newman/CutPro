@@ -64,6 +64,15 @@ jobs:
         run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --effects-render tests/effects/short-portrait.mp4
       - name: Desktop headless self-test
         run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --selftest
+      - name: Effects gallery screenshots
+        run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --effectsshot "${{ runner.temp }}/effectsshot"
+      - name: Upload effects gallery screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: effectsshot-${{ matrix.os }}
+          path: ${{ runner.temp }}/effectsshot
+          if-no-files-found: warn
       - name: Layout screenshots
         run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --layoutshot "${{ runner.temp }}/layoutshot"
       - name: Upload layout screenshots
