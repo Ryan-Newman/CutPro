@@ -31,7 +31,7 @@ static class EffectsShot
             Shot(dir, clip, light, "avalonia-gallery-" + tag + "-titles.png", view =>
             {
                 view.ShowCategory("title");
-                view.SelectFirst();
+                view.SelectItem("ti.verse-lower");
             });
             Shot(dir, clip, light, "avalonia-gallery-" + tag + "-looks.png", view =>
             {
@@ -51,8 +51,9 @@ static class EffectsShot
     static void Shot(string dir, string clip, bool light, string name, Action<EffectsGalleryView> setup)
     {
         var view = new EffectsGalleryView(light, clip);
-        var win = new Window { Width = 1280, Height = 800, Content = view };
+        var win = new Window { Width = 1680, Height = 945, Content = view };
         win.Show();
+        setup(view);
         view.WarmVisible(12);
         setup(view);
         win.CaptureRenderedFrame();

@@ -86,6 +86,12 @@ public static class EffectPreview
         // Card sources are 16:9, so a portrait composition letterboxes them. Crop that picture band.
         int picH = Math.Min(rh, (int)Math.Round(rw * 9 / 16.0)) & ~1;
         int y0 = Math.Max(0, (rh - picH) / 2);
+        double textY = doc.Layers.Where(l => l.Type == "text" && l.Transform.Position.Value.Length > 1).Select(l => l.Transform.Position.Value[1]).DefaultIfEmpty(-1).Max();
+        if (textY >= 0)
+        {
+            int anchor = (int)Math.Round(textY / Math.Max(1, doc.Canvas.H) * rh);
+            y0 = Math.Clamp(anchor - picH + Math.Max(16, picH / 8), 0, Math.Max(0, rh - picH));
+        }
         var band = new byte[rw * picH * 4];
         for (int y = 0; y < picH; y++)
             Buffer.BlockCopy(full, (y0 + y) * rw * 4, band, y * rw * 4, rw * 4);
@@ -152,6 +158,25 @@ public static class EffectPreview
         return VEffectPixels.Bgra(to);
     }
 
+    static string[] CardEncodeArgs(string ffmpeg)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(ffmpeg) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
+            psi.ArgumentList.Add("-hide_banner");
+            psi.ArgumentList.Add("-encoders");
+            using var p = Process.Start(psi);
+            string listing = (p?.StandardOutput.ReadToEnd() ?? "") + (p?.StandardError.ReadToEnd() ?? "");
+            p?.WaitForExit(8000);
+            if (listing.Contains("libx264", StringComparison.Ordinal))
+                return ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"];
+            if (listing.Contains("h264_videotoolbox", StringComparison.Ordinal))
+                return ["-c:v", "h264_videotoolbox", "-pix_fmt", "yuv420p"];
+        }
+        catch { }
+        return ["-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p"];
+    }
+
     static string PrepareCardClip(string clipPath, double start, string tag)
     {
         string dir = Path.Combine(Path.GetTempPath(), "vedit-card-clips");
@@ -164,8 +189,10 @@ public static class EffectPreview
             ? "scale=640:360:force_original_aspect_ratio=increase,crop=640:360"
             : $"crop={band.Value.W}:{band.Value.H}:{band.Value.X}:{band.Value.Y},scale=640:360:force_original_aspect_ratio=increase,crop=640:360";
         var psi = new ProcessStartInfo(ff) { UseShellExecute = false, RedirectStandardError = true };
-        foreach (var a in new[] { "-y", "-v", "error", "-ss", start.ToString("0.###", CultureInfo.InvariantCulture), "-t", "3.2", "-i", clipPath, "-vf", vf, "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", dest })
+        foreach (var a in new[] { "-y", "-v", "error", "-ss", start.ToString("0.###", CultureInfo.InvariantCulture), "-t", "3.2", "-i", clipPath, "-vf", vf, "-an" })
             psi.ArgumentList.Add(a);
+        foreach (var a in CardEncodeArgs(ff)) psi.ArgumentList.Add(a);
+        psi.ArgumentList.Add(dest);
         using var p = Process.Start(psi);
         p?.StandardError.ReadToEnd();
         p?.WaitForExit(20000);
