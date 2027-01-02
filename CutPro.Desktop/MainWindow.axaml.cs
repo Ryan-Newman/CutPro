@@ -32,6 +32,9 @@ public partial class MainWindow : Window
     bool sampleMode;
     int importGen;
     Task? importTask;
+    bool downloadingModel;
+    double downloadProgress;
+    string? modelSizeLabel;
     IReadOnlyList<AutoClipCandidate> foundClips = [];
     IReadOnlyList<CaptionCue> captionCues = [];
     IReadOnlyList<CleanupCut> cleanupCuts = [];
@@ -153,9 +156,12 @@ public partial class MainWindow : Window
         imported = info;
         probing = false;
         DesktopRecents.Remember(info);
-        featureNote = "Imported " + info.Name;
+        featureNote = DesktopWhisper.Present
+            ? "Writing the transcript…"
+            : "Download the transcription model to write the transcript.";
         Rebuild();
-        _ = StartTranscriptionAsync(path, gen);
+        if (DesktopWhisper.Present)
+            _ = StartTranscriptionAsync(path, gen);
         if (openCheck) await FinishOpenCheck(missing: false);
     }
 
@@ -164,11 +170,11 @@ public partial class MainWindow : Window
         if (!DesktopWhisper.Present)
         {
             if (gen != importGen) return;
-            featureNote = "Imported " + Path.GetFileName(path) + ". Download the Whisper model to write the transcript.";
+            featureNote = "Download the transcription model to write the transcript.";
             await Dispatcher.UIThread.InvokeAsync(Rebuild);
             return;
         }
-        featureNote = "Imported " + Path.GetFileName(path) + ". Writing the transcript…";
+        featureNote = "Writing the transcript…";
         await Dispatcher.UIThread.InvokeAsync(Rebuild);
         try
         {
@@ -176,15 +182,21 @@ public partial class MainWindow : Window
             if (gen != importGen) return;
             captionCues = cues;
             featureNote = cues.Count == 0
-                ? "Imported " + Path.GetFileName(path) + ". Whisper found no speech."
-                : "Imported " + Path.GetFileName(path) + $". Transcript has {cues.Count} lines.";
+                ? "Whisper found no speech."
+                : $"Transcript has {cues.Count} lines.";
         }
         catch (Exception ex)
         {
             if (gen != importGen) return;
-            featureNote = "Imported " + Path.GetFileName(path) + ". Transcription failed: " + ex.Message;
+            featureNote = "Transcription failed: " + ex.Message;
         }
-        await Dispatcher.UIThread.InvokeAsync(Rebuild);
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (!openCheck && shell.Layout == DesktopLayoutKind.GuidedScript)
+                shell.Show(DesktopScreen.Edit);
+            else
+                Rebuild();
+        });
     }
 
     async Task FinishOpenCheck(bool missing)
@@ -252,7 +264,7 @@ public partial class MainWindow : Window
             "thumbnailKind=" + thumbKind,
             "thumbnailColors=" + colors,
             "status=" + featureNote,
-            "ready=" + ReadyLabel(),
+            "ready=" + (imported != null && !probing ? "Next" : ""),
             "samples=" + (sampleHit ? "present" : "none"),
             "customTrafficLights=" + customLights,
             "windowControls=" + sets,
@@ -264,9 +276,6 @@ public partial class MainWindow : Window
 
     static bool IsCustomTrafficLight(Border border) =>
         Math.Abs(border.Width - 12) < 0.1 && Math.Abs(border.Height - 12) < 0.1 && border.CornerRadius.TopLeft >= 5;
-
-    string ReadyLabel() =>
-        imported != null && !probing ? "Ready: " + imported.Name : "";
 
     bool ImportReady => imported != null && !probing && imported.ThumbnailPath != null;
 
@@ -433,9 +442,8 @@ public partial class MainWindow : Window
         var row = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         if (shell.Layout == DesktopLayoutKind.GuidedScript)
         {
-            string nextLabel = shell.Screen == DesktopScreen.Export ? "Export" : ImportReady && shell.Screen == DesktopScreen.Home ? ReadyLabel() : "Next";
+            string nextLabel = shell.Screen == DesktopScreen.Export ? "Export" : "Next";
             var next = ui.Btn(nextLabel, true);
-            next.MaxWidth = 320;
             next.Click += (_, _) => { if (shell.Screen == DesktopScreen.Export) shell.Show(DesktopScreen.Export); else shell.Next(); };
             DockPanel.SetDock(next, Dock.Right);
             var back = ui.Btn("Back");
@@ -493,8 +501,7 @@ public partial class MainWindow : Window
     Control BuildStepBar()
     {
         int active = DesktopTokens.StepOf(shell.Screen);
-        // The ready button is wider than Next, so the Mac header keeps only the current step name.
-        bool compactSteps = shell.Compact || ImportReady;
+        bool compactSteps = shell.Compact;
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         for (int i = 0; i < 5; i++)
         {
@@ -644,10 +651,11 @@ public partial class MainWindow : Window
             Grid.SetColumn(box, i++);
             cards.Children.Add(box);
         }
+        if (ImportReady && !DesktopWhisper.Present)
+            col.Children.Add(DownloadModelButton());
         col.Children.Add(cards);
         if (!shell.Compact)
             col.Children.Add(RecentPane(compactThumbs: true));
-        col.Children.Add(SampleLink());
         return new ScrollViewer { Content = col, Background = ui.Bg };
     }
 
@@ -656,22 +664,13 @@ public partial class MainWindow : Window
         var row = new DockPanel { Margin = new Thickness(4) };
         Control thumb;
         if (!probing && imported?.ThumbnailPath is string png && File.Exists(png))
-        {
-            thumb = new Border
-            {
-                Width = 220,
-                Height = 124,
-                CornerRadius = new CornerRadius(8),
-                ClipToBounds = true,
-                Child = new Image { Source = new Bitmap(png), Stretch = Stretch.UniformToFill, Width = 220, Height = 124 },
-            };
-        }
+            thumb = LetterboxedThumb(png, imported.Width, imported.Height, 220, 160);
         else
         {
             thumb = new Border
             {
                 Width = 220,
-                Height = 124,
+                Height = 160,
                 CornerRadius = new CornerRadius(8),
                 Background = ui.Raised,
                 Child = ui.T(probing ? "Reading…" : "No frame yet", 13, ui.Text2),
@@ -689,8 +688,6 @@ public partial class MainWindow : Window
         else if (imported != null)
         {
             text.Children.Add(ui.T(imported.DurationLabel + " · " + imported.ResolutionLabel, 13, ui.Text2));
-            text.Children.Add(ui.T("Imported " + imported.Name, 13, ui.GoldText, FontWeight.SemiBold));
-            text.Children.Add(ui.T(ReadyLabel(), 13, ui.GoldText, FontWeight.SemiBold));
         }
         row.Children.Add(thumb);
         row.Children.Add(text);
@@ -711,7 +708,7 @@ public partial class MainWindow : Window
             foreach (var item in recents.Take(compactThumbs ? 4 : 8))
             {
                 var row = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Cursor = new Cursor(StandardCursorType.Hand) };
-                Control th = RecentThumb(item, compactThumbs ? 72 : 160, compactThumbs ? 40 : 90);
+                Control th = RecentThumb(item, compactThumbs ? 72 : 160, compactThumbs ? 72 : 90);
                 DockPanel.SetDock(th, Dock.Left);
                 th.Margin = new Thickness(0, 0, 12, 0);
                 row.Children.Add(th);
@@ -727,37 +724,103 @@ public partial class MainWindow : Window
     Control RecentThumb(DesktopRecent item, double w, double h)
     {
         if (item.ThumbnailPath != null && File.Exists(item.ThumbnailPath))
-        {
-            return new Border
-            {
-                Width = w,
-                Height = h,
-                CornerRadius = new CornerRadius(6),
-                ClipToBounds = true,
-                Child = new Image { Source = new Bitmap(item.ThumbnailPath), Stretch = Stretch.UniformToFill, Width = w, Height = h },
-            };
-        }
+            return LetterboxedThumb(item.ThumbnailPath, item.Width, item.Height, w, h);
         return new Border { Width = w, Height = h, CornerRadius = new CornerRadius(6), Background = ui.Raised };
     }
 
-    Control SampleLink()
+    Control LetterboxedThumb(string png, int displayW, int displayH, double boxW, double boxH)
     {
-        var link = ui.T("Try a sample", 12.5, ui.GoldText, FontWeight.SemiBold);
-        link.Cursor = new Cursor(StandardCursorType.Hand);
-        link.PointerPressed += (_, _) => LoadSampleProject();
-        return link;
+        var image = new Image
+        {
+            Source = new Bitmap(png),
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        return new Border
+        {
+            Width = boxW,
+            Height = boxH,
+            CornerRadius = new CornerRadius(8),
+            ClipToBounds = true,
+            Background = Brushes.Black,
+            Child = image,
+        };
     }
 
-    void LoadSampleProject()
+    Control DownloadModelButton()
     {
-        sampleMode = true;
-        probing = false;
-        imported = null;
-        captionCues = [];
-        edit.ReplaceWith(EditSession.Sample());
-        featureNote = "Sample project. Import your own video when you are ready.";
-        shell.Show(DesktopScreen.Home);
+        string size = modelSizeLabel ?? DesktopWhisper.ModelSizeLabel;
+        var col = new StackPanel { Spacing = 6 };
+        var btn = ui.Btn(downloadingModel
+            ? $"Downloading transcription model… {downloadProgress:P0}"
+            : "Download transcription model (" + size + ")", true);
+        btn.IsEnabled = !downloadingModel;
+        btn.Click += async (_, _) => await DownloadModelAndContinue();
+        col.Children.Add(btn);
+        if (downloadingModel)
+        {
+            col.Children.Add(new ProgressBar
+            {
+                Minimum = 0,
+                Maximum = 1,
+                Value = downloadProgress,
+                Height = 8,
+            });
+        }
+        if (modelSizeLabel == null)
+        {
+            modelSizeLabel = DesktopWhisper.ModelSizeLabel;
+            _ = RefreshModelSizeAsync();
+        }
+        return col;
+    }
+
+    async Task RefreshModelSizeAsync()
+    {
+        try
+        {
+            long total = 0;
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            foreach (var file in DesktopWhisper.Files)
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Head, file.url);
+                using var resp = await http.SendAsync(req);
+                if (resp.Content.Headers.ContentLength is long n && n > 0) total += n;
+            }
+            if (total > 0)
+                modelSizeLabel = Math.Max(1, (int)Math.Round(total / 1024.0 / 1024.0)) + " MB";
+        }
+        catch { modelSizeLabel = DesktopWhisper.ModelSizeLabel; }
+        await Dispatcher.UIThread.InvokeAsync(Rebuild);
+    }
+
+    async Task DownloadModelAndContinue()
+    {
+        if (downloadingModel || imported == null) return;
+        downloadingModel = true;
+        downloadProgress = 0;
+        featureNote = "Downloading the transcription model…";
         Rebuild();
+        try
+        {
+            var progress = new Progress<double>(p =>
+            {
+                downloadProgress = p;
+                featureNote = $"Downloading the transcription model… {p:P0}";
+                Rebuild();
+            });
+            await DesktopWhisper.EnsureAsync(progress, CancellationToken.None);
+            downloadingModel = false;
+            downloadProgress = 1;
+            await StartTranscriptionAsync(imported.Path, importGen);
+        }
+        catch (Exception ex)
+        {
+            downloadingModel = false;
+            featureNote = "Could not download the transcription model: " + ex.Message;
+            Rebuild();
+        }
     }
 
     string MediaSummary()
@@ -1317,8 +1380,9 @@ public partial class MainWindow : Window
         var rightCol = new StackPanel { Margin = new Thickness(20) };
         if (featureNote.Length > 0) rightCol.Children.Add(ui.T(featureNote, 12, ui.GoldText));
         if (probing || imported != null) rightCol.Children.Add(ImportCard());
+        if (ImportReady && !DesktopWhisper.Present)
+            rightCol.Children.Add(DownloadModelButton());
         rightCol.Children.Add(RecentPane(compactThumbs: false));
-        rightCol.Children.Add(SampleLink());
         rightCol.Children.Add(ui.T("Start from a template", 15, ui.Text, FontWeight.SemiBold));
         var temps = new WrapPanel();
         foreach (var t in new[] { ("Sermon to Shorts", "Auto Clip, captions, 9:16"), ("Weekly recap", "16:9, music bed, titles"), ("Event invite", "30 s, square or 9:16"), ("Testimony", "Interview, lower thirds") })
