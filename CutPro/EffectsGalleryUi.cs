@@ -432,7 +432,7 @@ public partial class MainWindow
     ImageSource PreviewSource(EffectsItem it, double w, double h, double q)
     {
         if (galleryPosters.TryGetValue(PosterKey(it.Id, w, h, q), out var cached)) return cached;
-        if (EffectLibrary.Find(it.Id) is { } def && GalleryClipPath() is { } clip)
+        if (EffectLibrary.Find(it.Id) is { } def && PreviewClipPath() is { } clip)
         {
             // The first card renders now so the self-test sees a real frame. The rest fill in behind it.
             if (galleryPosters.Count == 0)
@@ -446,6 +446,7 @@ public partial class MainWindow
             }
             QueuePoster(def, clip, q, w, h);
         }
+        if (GalleryClipPath() == null) return PlaceholderImage(w, h);
         if (it.Engine == EffectsEngine.Overlay) return OverlayPreview(it, w, h);
         if (it.Engine == EffectsEngine.ColorLook) return ColorLookPreview(it, w, h);
         var lib = LibOf(it);
@@ -460,15 +461,22 @@ public partial class MainWindow
         LibPreview.BindFootage(ed);
         var clip = ed.Clips.FirstOrDefault(c => c.Kind is ClipKind.Video or ClipKind.Image && ed.MediaOf(c) is { } m && File.Exists(m.Path));
         if (clip != null && ed.MediaOf(clip) is { } media) return media.Path;
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
-        {
-            var path = System.IO.Path.Combine(dir.FullName, "tests", "effects", "short-portrait.mp4");
-            if (File.Exists(path)) return path;
-            dir = dir.Parent;
-        }
         return null;
     }
+
+    string? PreviewClipPath() => GalleryClipPath() ?? EffectPlaceholder.ClipPath();
+
+    ImageSource PlaceholderImage(double w, double h)
+    {
+        int pw = Math.Max(8, (int)Math.Round(w)) & ~1;
+        int ph = Math.Max(8, (int)Math.Round(h)) & ~1;
+        var bgra = EffectPlaceholder.StillBgra(pw, ph);
+        var bmp = BitmapSource.Create(pw, ph, 96, 96, PixelFormats.Bgra32, null, bgra, pw * 4);
+        bmp.Freeze();
+        return bmp;
+    }
+
+    string PreviewLabel(string name) => GalleryClipPath() == null ? EffectPlaceholder.Hint : "Preview: " + name;
 
     static ImageSource? RenderPoster(EffectDef def, string clip, double q, double w, double h)
     {
@@ -608,7 +616,7 @@ public partial class MainWindow
         if (galleryViewerImage != null) galleryViewerImage.Source = PreviewSource(it, 640, 360, u);
         if (galleryPreviewLabel != null)
         {
-            galleryPreviewLabel.Text = it.Cat switch
+            galleryPreviewLabel.Text = GalleryClipPath() == null ? EffectPlaceholder.Hint : it.Cat switch
             {
                 EffectsCat.Trans => $"Preview: {it.Name} on your cut",
                 EffectsCat.Titles => $"Preview: {it.Name}",
@@ -681,7 +689,7 @@ public partial class MainWindow
 
         galleryPreviewLabel = new TextBlock
         {
-            Text = galleryFocus == null ? "Hover a card to preview it on your clip" : "Preview: " + galleryFocus.Name,
+            Text = GalleryClipPath() == null ? EffectPlaceholder.Hint : galleryFocus == null ? "Hover a card to preview it on your clip" : "Preview: " + galleryFocus.Name,
             FontSize = 11, Foreground = Gb("#F4EEDF"), Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
             Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(12, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
         };

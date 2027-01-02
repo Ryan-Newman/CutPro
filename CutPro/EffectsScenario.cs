@@ -47,6 +47,7 @@ static class EffectsScenario
 
         main.SetDesktopLayout(DesktopLayoutKind.GuidedScript, persist: false);
         main.ShowDesktopScreenForTest(DesktopScreen.Edit);
+        EnsureFixtureClip(main);
         main.OpenEffectsGallery();
         ShortsUiTest.Pump(120);
         check("gallery shows Transitions cards", main.EffectsGalleryForTest is { IsVisible: true });
@@ -109,6 +110,32 @@ static class EffectsScenario
         if (export.IsFaulted) check("effects export threw: " + export.Exception?.GetBaseException(), false);
         else if (!export.IsCompleted) check("effects export timed out", false);
         try { Directory.Delete(mock, true); } catch { }
+    }
+
+    static void EnsureFixtureClip(MainWindow main)
+    {
+        var ed = main.EditorForTest;
+        if (ed.Clips.Any(c => c.Kind == ClipKind.Video && ed.MediaOf(c) is { } m && File.Exists(m.Path))) return;
+        string? clip = FindShort();
+        if (clip == null) { EnsureTwoClips(main); return; }
+        var probe = MediaProbe.ProbeAsync(clip);
+        ShortsUiTest.Wait(() => probe.IsCompleted, 30_000);
+        var media = probe.IsCompletedSuccessfully ? probe.Result : null;
+        if (media == null) { EnsureTwoClips(main); return; }
+        ed.Media.Add(media);
+        ed.AddMedia(media, null, ed.End);
+    }
+
+    static string? FindShort()
+    {
+        var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (dir != null)
+        {
+            var path = Path.Combine(dir.FullName, "tests", "effects", "short-portrait.mp4");
+            if (File.Exists(path)) return path;
+            dir = dir.Parent;
+        }
+        return null;
     }
 
     static void EnsureTwoClips(MainWindow main)
