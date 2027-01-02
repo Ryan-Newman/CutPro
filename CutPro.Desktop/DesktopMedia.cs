@@ -49,6 +49,7 @@ static class DesktopMedia
         }
         if (duration <= 0) duration = DesktopOpenQueue.ProbeDuration(path);
         string? thumb = WriteThumbnail(path, duration);
+        if (thumb != null) thumb = MatchDisplayAspect(thumb, width, height);
         return new DesktopMediaInfo(path, name, duration, width, height, thumb);
     }
 
@@ -66,10 +67,11 @@ static class DesktopMedia
             foreach (var a in new[]
             {
                 "-y", "-v", "error", "-nostdin",
-                "-ss", at.ToString("0.###", CultureInfo.InvariantCulture),
                 "-i", path,
+                // Seek after the input so ffmpeg still applies the display rotation.
+                "-ss", at.ToString("0.###", CultureInfo.InvariantCulture),
                 "-frames:v", "1",
-                "-vf", "scale=320:-2",
+                "-vf", "scale=320:320:force_original_aspect_ratio=decrease",
                 dest,
             })
                 psi.ArgumentList.Add(a);
@@ -80,6 +82,55 @@ static class DesktopMedia
             return File.Exists(dest) && new FileInfo(dest).Length > 200 ? dest : null;
         }
         catch { return null; }
+    }
+
+    public static (int Width, int Height) ImageSize(string png)
+    {
+        var fp = FfmpegLocator.Find().Ffprobe;
+        if (fp == null || !File.Exists(png)) return (0, 0);
+        try
+        {
+            var psi = Start(fp);
+            foreach (var a in new[] { "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", png })
+                psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            if (p == null) return (0, 0);
+            string text = p.StandardOutput.ReadToEnd().Trim();
+            p.StandardError.ReadToEnd();
+            p.WaitForExit(10000);
+            var parts = text.Split(',');
+            if (parts.Length >= 2 && int.TryParse(parts[0], out var w) && int.TryParse(parts[1], out var h))
+                return (w, h);
+        }
+        catch { }
+        return (0, 0);
+    }
+
+    static string MatchDisplayAspect(string png, int displayW, int displayH)
+    {
+        if (displayW < 2 || displayH < 2) return png;
+        var (w, h) = ImageSize(png);
+        if (w < 2 || h < 2) return png;
+        bool displayPortrait = displayH > displayW;
+        bool thumbPortrait = h > w;
+        if (displayPortrait == thumbPortrait) return png;
+        var ff = FfmpegLocator.Find().Ffmpeg;
+        if (ff == null) return png;
+        string rotated = Path.Combine(Path.GetDirectoryName(png)!, Path.GetFileNameWithoutExtension(png) + "-display.png");
+        try
+        {
+            var psi = Start(ff);
+            // A phone clip can report portrait display size while the decoded frame is still sideways.
+            string turn = displayPortrait ? "transpose=1" : "transpose=2";
+            foreach (var a in new[] { "-y", "-v", "error", "-i", png, "-vf", turn, rotated })
+                psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            if (p == null) return png;
+            p.StandardError.ReadToEnd();
+            p.WaitForExit(10000);
+            return File.Exists(rotated) ? rotated : png;
+        }
+        catch { return png; }
     }
 
     public static int CountColors(string png, int limit = 4000)
@@ -142,7 +193,7 @@ static class DesktopMedia
     static string ThumbName(string path)
     {
         var info = new FileInfo(path);
-        string key = path + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
+        string key = "v2|" + path + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16].ToLowerInvariant();
     }
 

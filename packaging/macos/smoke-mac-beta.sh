@@ -28,8 +28,18 @@ assert_import_ui() {
     cat "$result" >&2 || true
     exit 1
   fi
-  if ! grep -q 'kevin-carter-interview.mp4' "$result" || ! grep -q '320×240' "$result" || ! grep -q 'Imported kevin-carter-interview.mp4' "$result"; then
-    echo "Import step after $label did not show the file name, resolution, and imported status." >&2
+  if ! grep -q 'kevin-carter-interview.mp4' "$result" || ! grep -q '320×240' "$result"; then
+    echo "Import step after $label did not show the file name and display resolution." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  if grep -q 'Try a sample' "$result" || grep -q 'Ready:' "$result"; then
+    echo "Import step after $label still shows a sample link or a repeated Ready label." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  if ! grep -q 'Download transcription model' "$result"; then
+    echo "Import step after $label did not offer the transcription model download." >&2
     cat "$result" >&2 || true
     exit 1
   fi
@@ -239,7 +249,7 @@ if [[ "$code" -ne 0 || ! -f "$home_result" ]] || ! grep -q '^samples=none$' "$ho
   cat "$home_result" >&2 || true
   exit 1
 fi
-if grep -Eiq 'Grace in the Storm|Youth Night recap|Easter invite' "$home_result"; then
+if grep -Eiq 'Grace in the Storm|Youth Night recap|Easter invite|Try a sample' "$home_result"; then
   echo "Home check text still contains a sample project name." >&2
   cat "$home_result" >&2 || true
   exit 1
@@ -291,5 +301,71 @@ if [[ ! -f "$open_result" ]] || ! grep -q "clip=$open_media" "$open_result"; the
 fi
 assert_import_ui "$open_result" "$shot_dir/import-open-event.png" "open event"
 echo "Open event imported $open_media"
+
+portrait_media="$open_dir/kevin-carter-portrait.mp4"
+# Crop the real talking head to an upright portrait frame, store those pixels sideways,
+# and tag the display rotation so playback shows the face upright at 240×320.
+sideways="$open_dir/kevin-carter-sideways.mp4"
+upright="$open_dir/kevin-carter-upright.mp4"
+if ! "$ff" -y -v error -i "$open_media" -vf "crop=180:240:70:0,scale=240:320" -c:v mpeg4 -q:v 3 -an "$upright" \
+  || ! "$ff" -y -v error -i "$upright" -vf transpose=1 -c:v mpeg4 -q:v 3 -an "$sideways" \
+  || ! "$ff" -y -v error -display_rotation 90 -i "$sideways" -c copy "$portrait_media"; then
+  echo "Could not build a portrait display clip from the real talking head." >&2
+  exit 1
+fi
+rm -f "$open_result"
+echo "Smoke test: portrait display rotation"
+set +e
+PATH="/usr/bin:/bin:/usr/sbin:/sbin" VEDIT_OPEN_RESULT="$open_result" VEDIT_OPEN_SHOT="$shot_dir/import-portrait.png" "$bin" --open-check "$portrait_media" >"$open_dir/portrait.log" 2>&1 &
+pid=$!
+elapsed=0
+while kill -0 "$pid" 2>/dev/null; do
+  if (( elapsed >= 90 )); then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    echo "Portrait import launch timed out." >&2
+    cat "$open_dir/portrait.log" >&2 || true
+    exit 1
+  fi
+  sleep 1
+  elapsed=$((elapsed + 1))
+done
+wait "$pid"
+code=$?
+set -e
+if [[ "$code" -ne 0 || ! -f "$open_result" ]] || ! grep -q '^resolution=240×320$' "$open_result"; then
+  echo "Portrait clip did not report display size 240×320." >&2
+  cat "$open_dir/portrait.log" >&2 || true
+  cat "$open_result" >&2 || true
+  exit 1
+fi
+portrait_thumb="$(sed -n 's/^thumbnail=//p' "$open_result" | head -1)"
+thumb_size="$("$fp" -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$portrait_thumb")"
+thumb_w="${thumb_size%,*}"
+thumb_h="${thumb_size#*,}"
+if [[ -z "$thumb_w" || -z "$thumb_h" || "$thumb_h" -le "$thumb_w" ]]; then
+  echo "Portrait thumbnail is not taller than it is wide ($thumb_size)." >&2
+  exit 1
+fi
+portrait_ref="$open_dir/kevin-carter-portrait-ref.png"
+if ! "$ff" -y -v error -i "$portrait_media" -ss 1 -frames:v 1 -vf "scale=320:320:force_original_aspect_ratio=decrease" "$portrait_ref"; then
+  echo "Could not decode the upright portrait reference frame." >&2
+  exit 1
+fi
+portrait_ssim="$("$ff" -v info -i "$portrait_thumb" -i "$portrait_ref" -lavfi ssim -f null - 2>&1 | sed -n 's/.*All:\([0-9.]*\).*/\1/p' | tail -1)"
+if [[ -z "$portrait_ssim" ]] || ! awk -v s="$portrait_ssim" 'BEGIN { exit !(s+0 >= 0.90) }'; then
+  echo "Portrait thumbnail does not match the upright display frame (SSIM ${portrait_ssim:-missing})." >&2
+  exit 1
+fi
+if grep -q 'Try a sample' "$open_result" || grep -q 'Ready:' "$open_result" || ! grep -q 'Download transcription model' "$open_result"; then
+  echo "Portrait import page still repeats status text or hides the model download." >&2
+  cat "$open_result" >&2 || true
+  exit 1
+fi
+if [[ ! -s "$shot_dir/import-portrait.png" ]]; then
+  echo "Portrait import did not save a screenshot." >&2
+  exit 1
+fi
+echo "Portrait import shows a $thumb_size thumbnail at 240×320."
 rm -rf "$open_dir"
 echo "Mac beta smoke test passed."

@@ -14,6 +14,9 @@ public static class DesktopWhisper
 
     public static string Dir => Path.Combine(AppPaths.Local, "Models", "whisper-base");
     public static bool Present => Files.All(f => File.Exists(Path.Combine(Dir, f.file)));
+    // Measured from the pinned whisper-base downloads: encoder, decoder, and tokenizer.
+    public const long ModelBytes = 23_201_314 + 53_310_178 + 2_480_466;
+    public static string ModelSizeLabel => Math.Max(1, (int)Math.Round(ModelBytes / 1024.0 / 1024.0)) + " MB";
 
     public static async Task EnsureAsync(IProgress<double>? progress, CancellationToken ct)
     {
@@ -29,7 +32,19 @@ public static class DesktopWhisper
             resp.EnsureSuccessStatusCode();
             await using (var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
             await using (var dst = File.Create(part))
-                await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+            {
+                var buffer = new byte[81920];
+                long got = 0;
+                long total = resp.Content.Headers.ContentLength ?? 0;
+                int n;
+                while ((n = await src.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                {
+                    await dst.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
+                    got += n;
+                    if (total > 0)
+                        progress?.Report((i + got / (double)total) / Files.Length);
+                }
+            }
             File.Move(part, dest, overwrite: true);
             progress?.Report((i + 1) / (double)Files.Length);
         }
