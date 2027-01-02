@@ -2,10 +2,11 @@ using System.Globalization;
 
 namespace CutPro;
 
-public enum MobileLayoutKind { StudioRail = 0, GuidedSteps = 1, ClipFirst = 2 }
+/// <summary>A Studio Bar, B Clip Feed 2.0 (default), C Gold Glass.</summary>
+public enum MobileLayoutKind { StudioBar = 0, ClipFeed = 1, GoldGlass = 2 }
 public enum ThemeMode { Dark = 0, Light = 1 }
 
-/// <summary>One Black &amp; Gold palette from the mobile redesign spec.</summary>
+/// <summary>One Black &amp; Gold palette from the mobile UX audit spec.</summary>
 public sealed record Palette(
     string Bg, string Surface, string Raised, string Border,
     string Text, string Text2, string Gold, string GoldText, string OnGold,
@@ -26,29 +27,33 @@ public sealed record ContrastPair(string Name, string Fg, string Bg, double Rati
 public static class DesignTokens
 {
     public const string WordmarkFont = "VEditDisplay";
+    public const string CaptionFont = "MontserratExtraBold";
     public const double MinTouchIos = 44;
     public const double MinTouchAndroid = 48;
     public const double AaText = 4.5;
+    public const string VideoWhite = "#FFFFFF";
+    public const string VideoGold = "#FFD25A";
+    public const string VideoInk = "#0B0B0B";
 
     public static readonly Palette[][] Palettes =
     {
-        // A Studio Rail
+        // A Studio Bar
         new[]
         {
-            new Palette("#0A0A0A", "#17150F", "#221E15", "#3A3222", "#F4EEDF", "#B8AE95", "#E9BE3E", "#F0D05A", "#1A1408", "#5FD68A", "#F5B14A", "#FF7A6B", "#7CC0FF"),
-            new Palette("#FAF7F0", "#FFFFFF", "#F1EBDD", "#DCD2BC", "#17140D", "#5E5544", "#C9A227", "#7A5C08", "#1A1408", "#1E7A43", "#855300", "#B8322A", "#1D5FA8"),
+            new Palette("#0A0A0A", "#161616", "#222222", "#333333", "#F5F5F5", "#A6A6A6", "#FFC83D", "#FFC83D", "#1A1300", "#5EDB94", "#FFB347", "#FF7A70", "#7FC8FF"),
+            new Palette("#F7F7F5", "#FFFFFF", "#EDEDEA", "#D6D6D1", "#121212", "#5A5A56", "#F0B72A", "#765500", "#1A1300", "#14713B", "#8A5300", "#B42318", "#0F5C99"),
         },
-        // B Guided Steps
+        // B Clip Feed 2.0 (default). Black and Gold.
         new[]
         {
-            new Palette("#0D0B08", "#1B1711", "#262016", "#40372A", "#FFF8E7", "#CBBFA3", "#F2C94C", "#F2C94C", "#1A1408", "#7ED29A", "#F7B955", "#FF8A7A", "#8CC8FF"),
-            new Palette("#FFFCF5", "#FFFFFF", "#F6EEDC", "#E2D6BC", "#1C170E", "#5A4F3B", "#D4A62A", "#7F5F0A", "#1A1408", "#1F7A45", "#8C5800", "#B03328", "#1B5E9E"),
+            new Palette("#000000", "#121212", "#1E1C18", "#34302A", "#FFFFFF", "#ABA59B", "#FFD25A", "#FFD25A", "#140F00", "#5EDB94", "#FFB347", "#FF7A70", "#7FC8FF"),
+            new Palette("#F6F4EF", "#FFFFFF", "#ECE8DF", "#D8D2C4", "#0F0E0B", "#57524A", "#E0B43A", "#7A5A00", "#140F00", "#14713B", "#8A5300", "#B42318", "#0F5C99"),
         },
-        // C Clip First (default)
+        // C Gold Glass
         new[]
         {
-            new Palette("#000000", "#121212", "#1E1C18", "#34302A", "#FFFFFF", "#ABA59B", "#FFD25A", "#FFD25A", "#140F00", "#6EE7A0", "#FFB347", "#FF6B6B", "#7FD1FF"),
-            new Palette("#F6F4EF", "#FFFFFF", "#ECE8DF", "#D8D2C4", "#0F0E0B", "#57524A", "#E0B43A", "#7A5A00", "#140F00", "#16753F", "#8A5500", "#B42318", "#0F5C99"),
+            new Palette("#0B0A08", "#1A1713", "#262119", "#3D362A", "#FBF7EE", "#BDB39E", "#F5C451", "#F5C451", "#1C1400", "#5EDB94", "#FFB347", "#FF7A70", "#7FC8FF"),
+            new Palette("#FBF8F1", "#FFFFFF", "#F2ECDF", "#E0D6C2", "#1B160D", "#5B513E", "#D9A935", "#7D5C06", "#1C1400", "#14713B", "#8A5300", "#B42318", "#0F5C99"),
         },
     };
 
@@ -57,51 +62,54 @@ public static class DesignTokens
 
     public static string FontFamily(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.GuidedSteps => "Nunito",
-        MobileLayoutKind.ClipFirst => "Inter",
-        _ => "", // system SF Pro / Roboto
+        MobileLayoutKind.GoldGlass => "",
+        _ => "Inter",
     };
 
-    public static string FontFile(MobileLayoutKind layout, int weight) => layout switch
+    public static string FontFile(MobileLayoutKind layout, int weight)
     {
-        MobileLayoutKind.GuidedSteps => weight >= 800 ? "NunitoExtraBold" : weight >= 700 ? "NunitoBold" : weight >= 600 ? "NunitoSemiBold" : "NunitoRegular",
-        MobileLayoutKind.ClipFirst => weight >= 800 ? "InterExtraBold" : weight >= 700 ? "InterBold" : weight >= 600 ? "InterSemiBold" : weight >= 500 ? "InterMedium" : "InterRegular",
-        _ => weight >= 600 ? "OpenSansSemibold" : "OpenSansRegular",
+        if (layout == MobileLayoutKind.GoldGlass) return "";
+        return weight >= 800 ? "InterExtraBold" : weight >= 700 ? "InterBold" : weight >= 600 ? "InterSemiBold" : weight >= 500 ? "InterMedium" : "InterRegular";
+    }
+
+    public static double StrokeWidth(MobileLayoutKind layout) => layout switch
+    {
+        MobileLayoutKind.StudioBar => 1.5,
+        MobileLayoutKind.GoldGlass => 1.3,
+        _ => 2.0,
     };
 
     public static IReadOnlyList<TypeStyle> TypeScale(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.StudioRail => new[]
+        MobileLayoutKind.StudioBar => new[]
         {
-            new TypeStyle("Large title", 28, 34, 700, "Home header"),
-            new TypeStyle("Title", 20, 25, 600, "Sheet titles"),
-            new TypeStyle("Headline", 17, 22, 600, "Section heads"),
+            new TypeStyle("Display", 28, 34, 800, "Screen titles (Projects)"),
+            new TypeStyle("Title", 20, 26, 700, "Sheet titles"),
+            new TypeStyle("Headline", 17, 22, 650, "Section heads, clip names"),
             new TypeStyle("Body", 15, 20, 400, "Lists, settings"),
-            new TypeStyle("Label", 13, 18, 500, "Chips, rail labels"),
-            new TypeStyle("Caption", 11, 13, 500, "Timeline ruler, meta"),
-            new TypeStyle("Timecode", 13, 16, 600, "00:12.4 / 00:48.0"),
-            new TypeStyle("Score", 15, 18, 700, "Score rings"),
+            new TypeStyle("Callout", 13, 18, 600, "Chips, toolbar labels"),
+            new TypeStyle("Caption", 11, 14, 600, "Badges, ruler"),
+            new TypeStyle("Timecode", 12, 16, 650, "00:12.4 / 00:52.0"),
         },
-        MobileLayoutKind.GuidedSteps => new[]
+        MobileLayoutKind.GoldGlass => new[]
         {
-            new TypeStyle("Screen question", 28, 34, 800, "What are you making today?"),
-            new TypeStyle("Step title", 22, 28, 800, "Trim the start and end"),
-            new TypeStyle("Card title", 17, 22, 800, "Sermon clip"),
-            new TypeStyle("Body", 17, 24, 400, "Tips, descriptions"),
-            new TypeStyle("Button", 17, 22, 700, "Next: Words"),
-            new TypeStyle("Label", 15, 20, 600, "Step 2 of 5"),
-            new TypeStyle("Caption", 13, 18, 400, "Durations, dates"),
-            new TypeStyle("Score", 28, 34, 800, "92 Great hook"),
+            new TypeStyle("Large title", 34, 41, 800, "Projects, 8 Shorts"),
+            new TypeStyle("Title", 22, 28, 750, "Card titles"),
+            new TypeStyle("Headline", 17, 22, 700, "Section heads"),
+            new TypeStyle("Body", 16, 21, 400, "Lists"),
+            new TypeStyle("Footnote", 13, 18, 600, "Capsule labels"),
+            new TypeStyle("Caption 2", 11, 13, 650, "Tool labels"),
+            new TypeStyle("Progress", 28, 28, 800, "68%"),
         },
         _ => new[]
         {
-            new TypeStyle("Score hero", 34, 38, 800, "Ring on the feed"),
-            new TypeStyle("Title", 22, 28, 700, "Turn a sermon into Shorts"),
-            new TypeStyle("Clip title", 17, 22, 700, "When the storm doesn't stop"),
-            new TypeStyle("Transcript", 17, 27, 400, "Editable words"),
-            new TypeStyle("Body", 15, 20, 400, "Descriptions"),
-            new TypeStyle("Chip", 13, 16, 600, "Hook 95"),
-            new TypeStyle("Caption", 11, 14, 500, "12:04 · 0:52"),
+            new TypeStyle("Wordmark", 17, 20, 850, "V-Edit, gold"),
+            new TypeStyle("Display", 26, 32, 800, "Results headline"),
+            new TypeStyle("Title", 19, 24, 800, "Sheet titles, clip title on video"),
+            new TypeStyle("Body", 15, 21, 450, "Transcript, lists"),
+            new TypeStyle("Callout", 13, 18, 650, "Chips, grades"),
+            new TypeStyle("Caption", 11, 14, 600, "Meta lines, badges"),
+            new TypeStyle("Score", 15, 15, 800, "92 inside the ring"),
         },
     };
 
@@ -110,116 +118,115 @@ public static class DesignTokens
 
     public static IReadOnlyList<double> Spacing(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.GuidedSteps => new[] { 8.0, 16, 24, 32, 48 },
-        MobileLayoutKind.ClipFirst => new[] { 4.0, 8, 12, 20, 28 },
+        MobileLayoutKind.GoldGlass => new[] { 8.0, 16, 24, 32 },
+        MobileLayoutKind.ClipFeed => new[] { 4.0, 8, 12, 16, 20, 28 },
         _ => new[] { 4.0, 8, 12, 16, 24, 32 },
     };
 
-    public static double ScreenMargin(MobileLayoutKind layout) => layout == MobileLayoutKind.GuidedSteps ? 20 : 16;
+    public static double ScreenMargin(MobileLayoutKind layout) => 16;
 
     public static double RadiusClip(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.GuidedSteps => 14,
-        MobileLayoutKind.ClipFirst => 12,
-        _ => 6,
+        MobileLayoutKind.StudioBar => 5,
+        MobileLayoutKind.GoldGlass => 16,
+        _ => 12,
     };
 
     public static double RadiusControl(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.GuidedSteps => 14,
-        MobileLayoutKind.ClipFirst => 12,
-        _ => 8,
+        MobileLayoutKind.StudioBar => 8,
+        _ => 999,
     };
 
     public static double RadiusCard(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.GuidedSteps => 18,
-        MobileLayoutKind.ClipFirst => 16,
-        _ => 12,
+        MobileLayoutKind.StudioBar => 12,
+        MobileLayoutKind.GoldGlass => 22,
+        _ => 16,
     };
 
     public static double RadiusSheet(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.GuidedSteps => 28,
-        MobileLayoutKind.ClipFirst => 22,
-        _ => 16,
+        MobileLayoutKind.StudioBar => 18,
+        MobileLayoutKind.GoldGlass => 30,
+        _ => 24,
     };
 
-    public static double PrimaryButtonHeight(MobileLayoutKind layout) => layout == MobileLayoutKind.GuidedSteps ? 56 : 44;
+    public static double PrimaryButtonHeight(MobileLayoutKind layout) => layout == MobileLayoutKind.GoldGlass ? 44 : 42;
 
-    public static double TrackHeight(MobileLayoutKind layout) => layout == MobileLayoutKind.StudioRail ? 36 : 34;
+    public static double TrackHeight(MobileLayoutKind layout) => layout == MobileLayoutKind.StudioBar ? 30 : 28;
+
+    public static double MinTouch(bool android) => android ? MinTouchAndroid : MinTouchIos;
 
     public static string Elevation(MobileLayoutKind layout, ThemeMode mode) => layout switch
     {
-        MobileLayoutKind.StudioRail => "flat-tonal",
-        MobileLayoutKind.GuidedSteps => mode == ThemeMode.Light ? "card-shadow-0-2-8-6" : "raised-tone",
-        _ => "glass-over-video",
+        MobileLayoutKind.StudioBar => "flat-border",
+        MobileLayoutKind.GoldGlass => "glass-18-blur",
+        _ => "tonal-steps",
     };
 
     public static (double y, double blur, double opacity) CardShadow(MobileLayoutKind layout, ThemeMode mode) =>
-        layout == MobileLayoutKind.GuidedSteps && mode == ThemeMode.Light ? (2, 8, 0.06) : (0, 0, 0);
+        layout == MobileLayoutKind.GoldGlass ? (8, 28, 0.28) : (0, 0, 0);
 
     public static IReadOnlyList<MotionToken> Motion(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.StudioRail => new[]
+        MobileLayoutKind.StudioBar => new[]
         {
-            new MotionToken("Tool rail swaps on selection", 220, "spring 0.30/0.86", "120 ms crossfade"),
-            new MotionToken("Bottom sheet opens", 350, "spring 0.38/0.90", "150 ms fade"),
-            new MotionToken("Clip snaps to an edit point", 90, "ease out (0.2, 0, 0, 1)", "instant"),
-            new MotionToken("Scrub and pinch-zoom", 0, "follow finger 1:1, deceleration 0.998", "same, no fling"),
-            new MotionToken("Split", 160, "spring 0.25/0.80", "no gap animation"),
-            new MotionToken("Export progress", 0, "linear ring", "percentage text only"),
+            new MotionToken("Toolbar swaps to clip tools", 200, "cubic-bezier(.2,0,0,1), slide 12 pt + fade", "Crossfade 100 ms"),
+            new MotionToken("Clip select border", 100, "ease-out", "Instant"),
+            new MotionToken("Sheet open", 350, "spring response .35, damping .9", "Fade 150 ms"),
+            new MotionToken("Snap to playhead", 80, "ease-out pull", "Instant"),
+            new MotionToken("Tab change", 150, "crossfade", "Instant"),
+            new MotionToken("Timeline pinch zoom", 0, "follows fingers at 60 fps", "Same, no inertia"),
         },
-        MobileLayoutKind.GuidedSteps => new[]
+        MobileLayoutKind.GoldGlass => new[]
         {
-            new MotionToken("Next step", 280, "slide+fade ease in-out (0.4, 0, 0.2, 1)", "150 ms crossfade"),
-            new MotionToken("Tip appears", 200, "fade and rise 6 pt ease out", "fade only"),
-            new MotionToken("Checklist item completes", 240, "spring 0.35/0.70", "swap the icon"),
-            new MotionToken("Choice card selected", 150, "border and fill ease out", "instant"),
-            new MotionToken("Clip ready", 400, "gold check 1 to 1.08 to 1", "static check"),
+            new MotionToken("Project card to editor", 420, "shared-element zoom, spring bounce .15", "Crossfade 150 ms"),
+            new MotionToken("Tab capsule highlight", 350, "spring morph between icons", "Instant"),
+            new MotionToken("Card stack swipe", 450, "spring response .45, damping .8", "Crossfade, no scale"),
+            new MotionToken("Style wheel", 240, "snap, center grows 42 to 56 pt", "Instant select"),
+            new MotionToken("Glass on scroll", 0, "blur follows content at 60 fps", "Reduce Transparency: solid surface"),
+            new MotionToken("Export ring", 0, "linear, tracks real progress", "Same"),
         },
         _ => new[]
         {
-            new MotionToken("Found clip card appears", 320, "spring 0.42/0.82, scale 0.96 to 1, 60 ms stagger", "fade in, no stagger"),
-            new MotionToken("Score ring fills", 600, "ease out (0.22, 1, 0.36, 1)", "final value"),
-            new MotionToken("Feed swipe to next clip", 0, "paging spring 0.35/1.0", "same, no parallax"),
-            new MotionToken("Word struck out", 160, "strike line draws left to right", "instant strike"),
-            new MotionToken("Transcript to timeline", 320, "shared-element morph", "crossfade"),
+            new MotionToken("Swipe to next clip", 380, "spring response .38, damping .86, vertical paging", "Crossfade 120 ms, no slide"),
+            new MotionToken("Like", 280, "scale 1 to 1.25 to 1 spring + fill", "Fill only"),
+            new MotionToken("Score ring on appear", 600, "ease-out arc sweep", "Drawn full"),
+            new MotionToken("Filler word struck", 120, "strike line wipes left to right", "Instant"),
+            new MotionToken("Sheet open", 400, "spring response .4, damping .88", "Fade 150 ms"),
+            new MotionToken("Auto Clip progress", 1600, "ring breathes 0.9 to 1", "Static ring"),
         },
     };
 
     public static IReadOnlyList<HapticToken> Haptics(MobileLayoutKind layout) => layout switch
     {
-        MobileLayoutKind.StudioRail => new[]
+        MobileLayoutKind.StudioBar => new[]
         {
-            new HapticToken("Clip edge or playhead snaps", "Selection changed", "SEGMENT_TICK"),
-            new HapticToken("Split", "Impact rigid", "CONTEXT_CLICK"),
-            new HapticToken("Grab a trim handle", "Impact light", "GESTURE_START"),
-            new HapticToken("Trim hits the end of the source", "Notification warning", "REJECT"),
-            new HapticToken("Long-press to reorder", "Impact medium", "LONG_PRESS"),
-            new HapticToken("Pick a caption preset", "Selection changed", "CLOCK_TICK"),
-            new HapticToken("Export finished", "Notification success", "CONFIRM"),
-            new HapticToken("Whisper or export failed", "Notification error", "REJECT"),
+            new HapticToken("Clip selected", "Light impact", "CONTEXT_CLICK"),
+            new HapticToken("Edge snaps to playhead", "Selection tick", "CLOCK_TICK"),
+            new HapticToken("Split", "Medium impact", "KEYBOARD_TAP"),
+            new HapticToken("Trim handle grab / release", "Soft / rigid impact", "GESTURE_START / END"),
+            new HapticToken("Export finished", "Success notification", "CONFIRM"),
+            new HapticToken("Action failed", "Error notification", "REJECT"),
         },
-        MobileLayoutKind.GuidedSteps => new[]
+        MobileLayoutKind.GoldGlass => new[]
         {
-            new HapticToken("Step completed", "Impact light", "CONFIRM"),
-            new HapticToken("Choice card selected", "Selection changed", "CLOCK_TICK"),
-            new HapticToken("Trim handle grabbed", "Impact medium", "GESTURE_START"),
-            new HapticToken("Trim handle snaps to a sentence", "Selection changed", "SEGMENT_TICK"),
-            new HapticToken("Split here", "Impact rigid", "CONTEXT_CLICK"),
-            new HapticToken("Clips ready", "Notification success", "CONFIRM"),
-            new HapticToken("Something went wrong", "Notification error", "REJECT"),
+            new HapticToken("Tab change", "Selection tick", "CLOCK_TICK"),
+            new HapticToken("Card stack snaps", "Soft impact", "GESTURE_END"),
+            new HapticToken("Style wheel detent", "Selection tick", "CLOCK_TICK"),
+            new HapticToken("Split / delete", "Medium / rigid impact", "KEYBOARD_TAP"),
+            new HapticToken("Export done", "Success notification", "CONFIRM"),
+            new HapticToken("Can't post (not signed in)", "Warning notification", "REJECT"),
         },
         _ => new[]
         {
-            new HapticToken("Score revealed on a new card", "Impact soft", "CLOCK_TICK"),
-            new HapticToken("Like a clip", "Impact light", "VIRTUAL_KEY"),
-            new HapticToken("Selection snaps to a sentence edge", "Selection changed", "SEGMENT_TICK"),
-            new HapticToken("Words cut", "Impact rigid", "CONTEXT_CLICK"),
-            new HapticToken("Feed reaches the last clip", "Notification warning", "REJECT"),
-            new HapticToken("All Shorts exported", "Notification success", "CONFIRM"),
-            new HapticToken("Processing failed", "Notification error", "REJECT"),
+            new HapticToken("Swipe lands on next clip", "Selection tick", "CLOCK_TICK"),
+            new HapticToken("Like", "Light impact", "CONTEXT_CLICK"),
+            new HapticToken("Skip", "Soft impact", "VIRTUAL_KEY"),
+            new HapticToken("Cut filler words", "Rigid impact", "KEYBOARD_TAP"),
+            new HapticToken("Caption preset applied", "Selection tick", "CLOCK_TICK"),
+            new HapticToken("Shorts ready or post published", "Success notification", "CONFIRM"),
         },
     };
 
@@ -239,24 +246,45 @@ public static class DesignTokens
         "Bold outline, all caps",
     };
 
-    public static readonly string[] HighlightColors = { "#FFD25A", "#FFFFFF", "#FF8A3D", "#7FD1FF" };
+    public static readonly string[] HighlightColors = { "#FFD25A", "#FFFFFF", "#6EE7A0", "#7FD1FF", "#FF7EB6" };
 
     public static string LayoutName(MobileLayoutKind k) => k switch
     {
-        MobileLayoutKind.StudioRail => "Studio Rail",
-        MobileLayoutKind.GuidedSteps => "Guided Steps",
-        _ => "Clip First",
+        MobileLayoutKind.StudioBar => "Studio Bar",
+        MobileLayoutKind.GoldGlass => "Gold Glass",
+        _ => "Clip Feed 2.0",
+    };
+
+    public static string LayoutLetter(MobileLayoutKind k) => k switch
+    {
+        MobileLayoutKind.StudioBar => "A",
+        MobileLayoutKind.GoldGlass => "C",
+        _ => "B",
     };
 
     public static MobileLayoutKind ParseLayout(string? s) => s?.Trim().ToUpperInvariant() switch
     {
-        "A" or "STUDIO" or "STUDIO RAIL" or "0" => MobileLayoutKind.StudioRail,
-        "B" or "GUIDED" or "GUIDED STEPS" or "1" => MobileLayoutKind.GuidedSteps,
-        _ => MobileLayoutKind.ClipFirst,
+        "A" or "STUDIO" or "STUDIO BAR" or "STUDIO RAIL" or "0" => MobileLayoutKind.StudioBar,
+        "C" or "GLASS" or "GOLD GLASS" => MobileLayoutKind.GoldGlass,
+        "B" or "CLIP" or "CLIP FEED" or "CLIP FEED 2.0" or "CLIP FIRST" or "1" => MobileLayoutKind.ClipFeed,
+        _ => MobileLayoutKind.ClipFeed,
     };
 
     public static ThemeMode ParseMode(string? s) =>
         string.Equals(s, "light", StringComparison.OrdinalIgnoreCase) ? ThemeMode.Light : ThemeMode.Dark;
+
+    /// <summary>Letter grade for a 0–100 Hook, Flow or Value score.</summary>
+    public static string Grade(int score) => score switch
+    {
+        >= 93 => "A",
+        >= 90 => "A−",
+        >= 87 => "B+",
+        >= 83 => "B",
+        >= 80 => "B−",
+        >= 73 => "C+",
+        >= 67 => "C",
+        _ => "C−",
+    };
 
     public static double Luminance(string hex)
     {
@@ -309,7 +337,7 @@ public static class DesignTokens
             ["Text"] = p.Text, ["Text2"] = p.Text2, ["Gold"] = p.Gold, ["GoldText"] = p.GoldText,
             ["OnGold"] = p.OnGold, ["Success"] = p.Success, ["Warning"] = p.Warning,
             ["Danger"] = p.Danger, ["Info"] = p.Info,
-            ["VideoWhite"] = "#FFFFFF", ["VideoGold"] = "#FFD25A", ["VideoInk"] = "#0B0B0B",
+            ["VideoWhite"] = VideoWhite, ["VideoGold"] = VideoGold, ["VideoInk"] = VideoInk,
             ["PreviewBlack"] = "#000000", ["Scrim"] = "#66000000",
         };
     }
@@ -319,22 +347,33 @@ public static class DesignTokens
         int fail = 0;
         void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
 
-        C("default layout is Clip First", ParseLayout(null) == MobileLayoutKind.ClipFirst);
-        C("parse A", ParseLayout("A") == MobileLayoutKind.StudioRail);
-        C("parse B", ParseLayout("Guided Steps") == MobileLayoutKind.GuidedSteps);
-        C("C dark bg is black", PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Dark).Bg == "#000000");
-        C("C dark gold", PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Dark).Gold == "#FFD25A");
-        C("C light bg", PaletteOf(MobileLayoutKind.ClipFirst, ThemeMode.Light).Bg == "#F6F4EF");
-        C("A dark bg", PaletteOf(MobileLayoutKind.StudioRail, ThemeMode.Dark).Bg == "#0A0A0A");
-        C("B dark gold", PaletteOf(MobileLayoutKind.GuidedSteps, ThemeMode.Dark).Gold == "#F2C94C");
+        C("default layout is Clip Feed", ParseLayout(null) == MobileLayoutKind.ClipFeed);
+        C("parse A", ParseLayout("A") == MobileLayoutKind.StudioBar);
+        C("parse B", ParseLayout("Clip Feed") == MobileLayoutKind.ClipFeed);
+        C("parse C", ParseLayout("C") == MobileLayoutKind.GoldGlass);
+        C("old Clip First maps to B", ParseLayout("Clip First") == MobileLayoutKind.ClipFeed);
+        C("B dark bg is black", PaletteOf(MobileLayoutKind.ClipFeed, ThemeMode.Dark).Bg == "#000000");
+        C("B dark gold", PaletteOf(MobileLayoutKind.ClipFeed, ThemeMode.Dark).Gold == "#FFD25A");
+        C("B light bg", PaletteOf(MobileLayoutKind.ClipFeed, ThemeMode.Light).Bg == "#F6F4EF");
+        C("A dark bg", PaletteOf(MobileLayoutKind.StudioBar, ThemeMode.Dark).Bg == "#0A0A0A");
+        C("A dark surface", PaletteOf(MobileLayoutKind.StudioBar, ThemeMode.Dark).Surface == "#161616");
+        C("C dark bg", PaletteOf(MobileLayoutKind.GoldGlass, ThemeMode.Dark).Bg == "#0B0A08");
+        C("C dark gold", PaletteOf(MobileLayoutKind.GoldGlass, ThemeMode.Dark).Gold == "#F5C451");
         C("six caption presets", CaptionPresets.Length == 6);
-        C("C uses Inter", FontFamily(MobileLayoutKind.ClipFirst) == "Inter");
-        C("B uses Nunito", FontFamily(MobileLayoutKind.GuidedSteps) == "Nunito");
-        C("C screen margin 16", ScreenMargin(MobileLayoutKind.ClipFirst) == 16);
-        C("B primary button 56", PrimaryButtonHeight(MobileLayoutKind.GuidedSteps) == 56);
-        C("C sheet radius 22", RadiusSheet(MobileLayoutKind.ClipFirst) == 22);
-        C("A motion has 6 rows", Motion(MobileLayoutKind.StudioRail).Count == 6);
-        C("C haptics include like", Haptics(MobileLayoutKind.ClipFirst).Any(h => h.Moment.Contains("Like")));
+        C("A and B use Inter", FontFamily(MobileLayoutKind.ClipFeed) == "Inter" && FontFamily(MobileLayoutKind.StudioBar) == "Inter");
+        C("C uses system font", FontFamily(MobileLayoutKind.GoldGlass) == "");
+        C("B screen margin 16", ScreenMargin(MobileLayoutKind.ClipFeed) == 16);
+        C("A clip radius 5", RadiusClip(MobileLayoutKind.StudioBar) == 5);
+        C("B sheet radius 24", RadiusSheet(MobileLayoutKind.ClipFeed) == 24);
+        C("C sheet radius 30", RadiusSheet(MobileLayoutKind.GoldGlass) == 30);
+        C("B stroke 2", StrokeWidth(MobileLayoutKind.ClipFeed) == 2);
+        C("A stroke 1.5", StrokeWidth(MobileLayoutKind.StudioBar) == 1.5);
+        C("C stroke 1.3", StrokeWidth(MobileLayoutKind.GoldGlass) == 1.3);
+        C("A motion has 6 rows", Motion(MobileLayoutKind.StudioBar).Count == 6);
+        C("B haptics include like", Haptics(MobileLayoutKind.ClipFeed).Any(h => h.Moment.Contains("Like")));
+        C("grade 95 is A", Grade(95) == "A");
+        C("grade 88 is B+", Grade(88) == "B+");
+        C("five highlight colors", HighlightColors.Length == 5);
 
         foreach (MobileLayoutKind layout in Enum.GetValues<MobileLayoutKind>())
         foreach (ThemeMode mode in Enum.GetValues<ThemeMode>())

@@ -35,7 +35,7 @@ public sealed class StrokeIcon : GraphicsView
             canvas.Scale(size / 24f, size / 24f);
             canvas.StrokeColor = color;
             canvas.FillColor = color;
-            canvas.StrokeSize = 1.8f;
+            canvas.StrokeSize = (float)DesignTokens.StrokeWidth(ThemeService.Store.Layout);
             canvas.StrokeLineCap = LineCap.Round;
             canvas.StrokeLineJoin = LineJoin.Round;
 
@@ -104,6 +104,13 @@ public sealed class StrokeIcon : GraphicsView
         ["book"] = "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5",
         ["user"] = "M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8M4 21a8 8 0 0 1 16 0",
         ["film"] = "M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M16 9h4M4 15h4M16 15h4",
+        ["send"] = "M4 12l16-8-6 16-3-7z",
+        ["wand"] = "M4 20L15 9M14 4v2M19 9h2M17.5 5.5l1.4-1.4M14 8l2 2",
+        ["bolt"] = "M13 3L5 14h6l-1 7 8-11h-6z",
+        ["more"] = "M5 12h.01M12 12h.01M19 12h.01",
+        ["image"] = "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",
+        ["type"] = "M5 7V5h14v2M12 5v14M9 19h6",
+        ["split"] = "M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5",
     };
 }
 

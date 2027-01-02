@@ -89,9 +89,9 @@ pull_shots() {
 
 layout_name() {
   case "$1" in
-    A) echo StudioRail ;;
-    B) echo GuidedSteps ;;
-    *) echo ClipFirst ;;
+    A) echo StudioBar ;;
+    C) echo GoldGlass ;;
+    *) echo ClipFeed ;;
   esac
 }
 
@@ -102,7 +102,7 @@ mode_name() {
   esac
 }
 
-for layout in C A B; do
+for layout in B A C; do
   for mode in dark light; do
     adb shell am force-stop app.vedit.mobile || true
     adb shell run-as app.vedit.mobile rm -rf files/shots || true
@@ -179,13 +179,13 @@ if [[ "$count" -lt 8 ]]; then
   exit 1
 fi
 
-# Clip First results must be the full-bleed feed, not a stale earlier screen.
+# Clip Feed results must be the full-bleed feed, not a stale earlier screen.
 python3 - "$OUT" <<'PY' || echo "Android results screenshot is not the feed" | tee -a "$OUT/FAILED.txt"
 import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1])
-shots = sorted(root.glob("C/*/ClipFirst_*_results.png"))
+shots = sorted(root.glob("B/*/ClipFeed_*_results.png"))
 if not shots:
-    print("no Clip First results screenshots")
+    print("no Clip Feed results screenshots")
     sys.exit(1)
 failed = False
 for shot in shots:
@@ -213,13 +213,15 @@ if not shots:
     sys.exit(1)
 failed = False
 for shot in shots:
-    # Sample the video picture above the caption band. A black PlayerView stays near Y=16.
-    raw = subprocess.check_output([
-        "ffmpeg", "-v", "error", "-i", str(shot),
-        "-vf", "crop=iw*0.28:ih*0.07:iw*0.36:ih*0.16,scale=32:16,format=rgb24",
-        "-frames:v", "1", "-f", "rawvideo", "-",
-    ])
-    yavg = (sum(raw) / len(raw)) if raw else 0
+    # Look through the upper half for a non-black video picture. Layouts place the preview differently.
+    yavg = 0
+    for y in ("0.12", "0.22", "0.32"):
+        raw = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-i", str(shot),
+            "-vf", f"crop=iw*0.28:ih*0.07:iw*0.36:ih*{y},scale=32:16,format=rgb24",
+            "-frames:v", "1", "-f", "rawvideo", "-",
+        ])
+        yavg = max(yavg, (sum(raw) / len(raw)) if raw else 0)
     debug = shot.parent / "preview-debug.txt"
     extra = debug.read_text().strip() if debug.exists() else "no-debug"
     print(f"{shot.relative_to(root)} previewRGB={yavg:.1f} {extra}")

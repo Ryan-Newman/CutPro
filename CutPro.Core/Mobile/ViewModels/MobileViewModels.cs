@@ -34,7 +34,6 @@ public sealed class AppViewModel
     public bool SaveToPhotos { get; set; } = true;
     public bool ShareAfter { get; set; } = true;
     public bool AddToCalendar { get; set; } = true;
-    public string CaptionTab { get; set; } = "Style";
     public double PickerZoom { get; set; } = 1;
     public event Action? Changed;
 
@@ -146,7 +145,7 @@ public sealed class AppViewModel
     public IEnumerable<MobileShort> VisibleShorts()
     {
         var list = Project.Shorts.Where(s => !s.Skipped);
-        if (Screen == AppScreen.Results && Layout == MobileLayoutKind.ClipFirst && !ShowGrid)
+        if (Screen == AppScreen.Results && Layout == MobileLayoutKind.ClipFeed && !ShowGrid)
             return list;
         return list.OrderByDescending(s => s.Score);
     }
@@ -198,34 +197,52 @@ public sealed class AppViewModel
 
     public string HomeTitle => Layout switch
     {
-        MobileLayoutKind.StudioRail => "Projects",
-        MobileLayoutKind.GuidedSteps => "What are you making today?",
-        _ => "Turn a sermon into Shorts",
+        MobileLayoutKind.StudioBar => "Projects",
+        MobileLayoutKind.GoldGlass => "Projects",
+        _ => "V-Edit",
     };
 
     public string[] Tabs => Layout switch
     {
-        MobileLayoutKind.StudioRail => new[] { "Home", "Shorts", "Calendar", "Settings" },
-        MobileLayoutKind.GuidedSteps => new[] { "Make", "Projects", "Schedule" },
-        _ => new[] { "Clips", "Edit", "+", "Calendar", "Me" },
+        MobileLayoutKind.StudioBar => new[] { "Projects", "Templates", "Clips", "Me" },
+        MobileLayoutKind.GoldGlass => new[] { "Home", "Templates", "Clips", "Me" },
+        _ => new[] { "Create", "Clips", "Calendar", "Me" },
     };
+
+    public string PostCaption { get; set; } = "";
+    public bool PostYouTube { get; set; } = true;
+    public bool PostTikTok { get; set; } = true;
+    public bool PostInstagram { get; set; }
+    public bool PostFacebook { get; set; }
+    public bool SchedulePost { get; set; }
+    public DateTime ScheduleAt { get; set; } = new DateTime(2027, 1, 3, 9, 0, 0);
+    public string CaptionTab { get; set; } = "Presets";
+    public int ResultFilter { get; set; }
+    public string ClipPrompt { get; set; } = "";
+    public double RangeStart { get; set; } = 240;
+    public double RangeEnd { get; set; } = 2670;
+    public bool TimelineMode { get; set; }
+    public string EditorTool { get; set; } = "Words";
+    public int WordsOnScreen { get; set; } = 3;
+    public string QualityLabel => ExportHeight >= 2160 ? "4K" : ExportHeight <= 720 ? "720p" : "1080p";
 
     public static int SelfCheck(Action<string, bool, string> check)
     {
         int fail = 0;
         void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
         var vm = new AppViewModel(new LayoutStore(new MemoryPrefStore()));
-        C("vm default C", vm.Layout == MobileLayoutKind.ClipFirst);
+        C("vm default B", vm.Layout == MobileLayoutKind.ClipFeed);
         C("vm default dark gold", vm.Pal.Gold == "#FFD25A");
         vm.SeedSampleLibrary();
         C("library has 4 projects", vm.Library.Count == 4);
         C("sample shorts 8", vm.Project.Shorts.Count == 8);
         C("liked top 3", vm.Project.Shorts.Count(s => s.Liked) == 3);
-        C("C tabs include plus", vm.Tabs.Contains("+"));
-        vm.SetLayout(MobileLayoutKind.StudioRail);
-        C("switch to A", vm.Layout == MobileLayoutKind.StudioRail && vm.Tabs[0] == "Home");
-        vm.SetLayout(MobileLayoutKind.GuidedSteps);
-        C("B home question", vm.HomeTitle.Contains("making"));
+        C("B tabs are Create Clips Calendar Me", vm.Tabs.SequenceEqual(new[] { "Create", "Clips", "Calendar", "Me" }));
+        vm.SetLayout(MobileLayoutKind.StudioBar);
+        C("switch to A", vm.Layout == MobileLayoutKind.StudioBar && vm.Tabs[0] == "Projects");
+        vm.SetLayout(MobileLayoutKind.GoldGlass);
+        C("C home is Projects", vm.HomeTitle == "Projects");
+        vm.SetLayout(MobileLayoutKind.ClipFeed);
         vm.SetMode(ThemeMode.Light);
         C("light C/B palette switches", vm.Mode == ThemeMode.Light);
         vm.Edit(p => MobileTimeline.AddTitle(p, "x", 0, 1));

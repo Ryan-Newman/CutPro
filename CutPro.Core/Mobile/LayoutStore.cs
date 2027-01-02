@@ -27,16 +27,35 @@ public sealed class LayoutStore
     public const string KeyFirstRun = "vedit.firstRunDone";
     public const string KeyReduceMotion = "vedit.reduceMotion";
     public const string KeyReduceTransparency = "vedit.reduceTransparency";
+    public const string KeySchema = "vedit.layoutSchema";
+    public const string Schema = "2";
 
     readonly IPrefStore prefs;
     public event Action? Changed;
 
-    public LayoutStore(IPrefStore prefs) => this.prefs = prefs;
+    public LayoutStore(IPrefStore prefs)
+    {
+        this.prefs = prefs;
+        Migrate();
+    }
+
+    void Migrate()
+    {
+        if (prefs.Get(KeySchema, "") == Schema) return;
+        string old = prefs.Get(KeyLayout, "");
+        // Schema 1: A Studio Rail, B Guided Steps, C Clip First.
+        // Clip First and Guided Steps both continue as Clip Feed 2.0. Studio Rail continues as Studio Bar.
+        if (old is "C" or "B" or "")
+            prefs.Set(KeyLayout, "B");
+        else if (old == "A")
+            prefs.Set(KeyLayout, "A");
+        prefs.Set(KeySchema, Schema);
+    }
 
     public MobileLayoutKind Layout
     {
-        get => DesignTokens.ParseLayout(prefs.Get(KeyLayout, "C"));
-        set { prefs.Set(KeyLayout, value switch { MobileLayoutKind.StudioRail => "A", MobileLayoutKind.GuidedSteps => "B", _ => "C" }); Changed?.Invoke(); }
+        get => DesignTokens.ParseLayout(prefs.Get(KeyLayout, "B"));
+        set { prefs.Set(KeyLayout, DesignTokens.LayoutLetter(value)); prefs.Set(KeySchema, Schema); Changed?.Invoke(); }
     }
 
     public ThemeMode Mode
@@ -65,10 +84,10 @@ public sealed class LayoutStore
 
     public Palette Colors => DesignTokens.PaletteOf(Layout, Mode);
 
-    /// <summary>Clip First first-run uses Guided Steps plain language and the Sermon clip template.</summary>
-    public bool UsePlainLanguage => Layout == MobileLayoutKind.GuidedSteps || (Layout == MobileLayoutKind.ClipFirst && !FirstRunDone);
+    /// <summary>Kept so older call sites compile. The new directions use their own copy.</summary>
+    public bool UsePlainLanguage => false;
 
-    public bool UseSermonTemplate => Layout == MobileLayoutKind.GuidedSteps || Layout == MobileLayoutKind.ClipFirst;
+    public bool UseSermonTemplate => Layout == MobileLayoutKind.ClipFeed;
 
     public static int SelfCheck(Action<string, bool, string> check)
     {
@@ -76,22 +95,26 @@ public sealed class LayoutStore
         void C(string n, bool ok, string d = "") { check(n, ok, d); if (!ok) fail++; }
         var mem = new MemoryPrefStore();
         var store = new LayoutStore(mem);
-        C("default layout C", store.Layout == MobileLayoutKind.ClipFirst);
+        C("default layout B", store.Layout == MobileLayoutKind.ClipFeed);
         C("default dark", store.Mode == ThemeMode.Dark);
         C("first run not done", !store.FirstRunDone);
-        C("C first-run uses plain language", store.UsePlainLanguage);
-        store.Layout = MobileLayoutKind.StudioRail;
-        C("persist A", new LayoutStore(mem).Layout == MobileLayoutKind.StudioRail);
+        store.Layout = MobileLayoutKind.StudioBar;
+        C("persist A", new LayoutStore(mem).Layout == MobileLayoutKind.StudioBar);
         store.Mode = ThemeMode.Light;
         C("persist light", new LayoutStore(mem).Mode == ThemeMode.Light);
-        store.Layout = MobileLayoutKind.ClipFirst;
+        store.Layout = MobileLayoutKind.GoldGlass;
+        C("persist C", new LayoutStore(mem).Layout == MobileLayoutKind.GoldGlass);
+        store.Layout = MobileLayoutKind.ClipFeed;
         store.FirstRunDone = true;
-        C("after first run C drops forced plain language", !store.UsePlainLanguage);
-        store.Layout = MobileLayoutKind.GuidedSteps;
-        C("B always plain language", store.UsePlainLanguage);
-        C("sermon template on C and B", store.UseSermonTemplate);
-        store.Layout = MobileLayoutKind.StudioRail;
-        C("A does not force sermon template", !store.UseSermonTemplate);
+        C("first run sticks", new LayoutStore(mem).FirstRunDone);
+
+        var legacy = new MemoryPrefStore();
+        legacy.Set(KeyLayout, "C");
+        var migrated = new LayoutStore(legacy);
+        C("legacy Clip First becomes Clip Feed", migrated.Layout == MobileLayoutKind.ClipFeed);
+        var legacyA = new MemoryPrefStore();
+        legacyA.Set(KeyLayout, "A");
+        C("legacy Studio Rail stays A", new LayoutStore(legacyA).Layout == MobileLayoutKind.StudioBar);
         return fail;
     }
 }
