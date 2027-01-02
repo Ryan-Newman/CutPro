@@ -8,6 +8,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Pull request runs cancel the previous run for the same ref. Main pushes and
+# manual runs stay queued so a signed Mac beta is not cancelled mid-notarization.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   mac-beta:
     name: Mac beta (.app, DMG, Velopack)

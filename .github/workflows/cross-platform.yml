@@ -9,6 +9,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Pull request runs cancel the previous run for the same ref. Main pushes stay
+# queued so a merge to main is not cancelled by the next merge.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   portable:
     name: Core + Desktop (${{ matrix.os }})
