@@ -20,6 +20,8 @@ static class EditSelfTest
 
         Program.BuildHeadlessApp().SetupWithoutStarting();
         Check("macOS application name is V-Edit", Application.Current?.Name == AppInfo.Name, Application.Current?.Name ?? "null");
+        var studioDir = Path.Combine(Path.GetTempPath(), "vedit-studio-selftest");
+        Check("studio mode screenshots", StudioModeWindow.Capture(studioDir) == 0, studioDir);
         var shell = new DesktopShell();
         shell.Load("B", true, startOnEdit: true);
         var ui = new UiKit(shell, mac: false);

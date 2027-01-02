@@ -276,8 +276,13 @@ public partial class MainWindow : Window
             back.IsVisible = !shell.Compact;
             DockPanel.SetDock(back, Dock.Right);
             back.Margin = new Thickness(0, 0, 8, 0);
+            var studio = ui.Btn(macChrome ? "V-Effects  ⌘E" : "V-Effects  Ctrl+E");
+            studio.Click += (_, _) => OpenVEffects();
+            DockPanel.SetDock(studio, Dock.Right);
+            studio.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(next);
             row.Children.Add(back);
+            row.Children.Add(studio);
             row.Children.Add(BuildStepBar());
         }
         else if (shell.Layout == DesktopLayoutKind.StudioPages)
@@ -637,6 +642,16 @@ public partial class MainWindow : Window
         int ff = frames % 30;
         int s = frames / 30;
         return $"{s / 3600:00}:{(s / 60) % 60:00}:{s % 60:00}:{ff:00}";
+    }
+
+    internal void OpenVEffects()
+    {
+        var media = edit.Clips.FirstOrDefault(c => c.Track == 0 && c.Path.Length > 0 && File.Exists(c.Path))?.Path
+            ?? FfmpegFrameSource.FindTestClip();
+        bool light = shell.Mode == DesktopThemeMode.Light;
+        var win = new StudioModeWindow(macChrome, light, screenshotMode, media);
+        if (screenshotMode) win.Show();
+        else win.Show(this);
     }
 
     void ExportTimeline()
@@ -1447,6 +1462,12 @@ public partial class MainWindow : Window
         if (cmd && e.Key == Key.I)
         {
             _ = ChooseImportFile();
+            e.Handled = true;
+            return;
+        }
+        if (cmd && e.Key == Key.E)
+        {
+            OpenVEffects();
             e.Handled = true;
             return;
         }

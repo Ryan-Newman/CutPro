@@ -8,6 +8,8 @@ public static class AppInfo
     /// <summary>Installed marketing version. Keep this, <c>CutPro.Core.csproj</c> <c>Version</c>, <c>CutPro/CutPro.csproj</c> <c>Version</c>,
     /// and <c>installer/vedit.iss</c> on the same value. <c>website/release.json</c> stays on the last uploaded installer until publish updates it.</summary>
     public const string Version = "1.0.18";
+    /// <summary>Avalonia desktop version. WPF stays on <see cref="Version"/> and is not given a V-Effects release.</summary>
+    public const string DesktopVersion = "1.1.0";
     /// <summary>Marketing site root (Help menu / About / download page). The live host is <c>https://v-edit.app</c>.</summary>
     public const string Website = "https://v-edit.app";
     public const string ReleaseUrl = Website + "/release.json";
