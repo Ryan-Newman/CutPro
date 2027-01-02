@@ -28,10 +28,10 @@ public static class UploadTest
         string? current = null;
         using var browser = new HttpClient();
         Accounts.OpenBrowser = url =>
-        {   // the "user" signs in and the platform redirects back to CutPro's loopback listener
+        {   // the "user" signs in. A loopback redirect hits the listener directly; the HTTPS relay forwards the same query there.
             authUrls[current!] = url;
             var q = HttpUtility.ParseQueryString(new Uri(url).Query);
-            _ = Task.Run(async () => { await Task.Delay(30); await browser.GetStringAsync($"{q["redirect_uri"]}?code=code-{current}&state={q["state"]}"); });
+            _ = Task.Run(async () => { await Task.Delay(30); await browser.GetStringAsync(LoopbackReturn(q, $"code=code-{current}&state={q["state"]}")); });
         };
 
         // test "video": 9 MB + a bit, so chunked uploads take several requests
@@ -55,9 +55,10 @@ public static class UploadTest
                     var tokReq = mock.Log.First(r => r.Url.Contains(new Uri(p.Auth!.TokenUrl).AbsolutePath.TrimEnd('/')) && !r.Url.Contains("fb_exchange_token"));
                     var form = HttpUtility.ParseQueryString(meta ? tokReq.Query : tokReq.Text);
                     string idParam = p.Auth!.ClientIdParam;
-                    bool ok = q[idParam] == a.ClientId && q["response_type"] == "code" && q["redirect_uri"] == Accounts.Redirect(p) && q["scope"] == p.Auth.Scopes
+                    string expectedRedirect = Accounts.UsesRelay(p) ? "https://v-edit.app/callback" : "http://127.0.0.1:53682/callback";
+                    bool ok = q[idParam] == a.ClientId && q["response_type"] == "code" && q["redirect_uri"] == expectedRedirect && q["redirect_uri"] == Accounts.Redirect(p) && q["scope"] == p.Auth.Scopes
                               && (pkce ? q["code_challenge_method"] == "S256" && q["code_challenge"]?.Length is 43 or 64 && form["code_verifier"]?.Length > 40 : q["code_challenge"] == null)
-                              && form["code"] == "code-" + p.Id && form["grant_type"] == "authorization_code" && form["redirect_uri"] == Accounts.Redirect(p)
+                              && form["code"] == "code-" + p.Id && form["grant_type"] == "authorization_code" && form["redirect_uri"] == expectedRedirect && form["redirect_uri"] == q["redirect_uri"]
                               && (p.Auth.BasicAuthToken ? tokReq.Header("Authorization")?.StartsWith("Basic ") == true : form["client_secret"] == a.ClientSecret)
                               && a.Connected && a.UserName != null;
                     if (p.Id == "tiktok") ok &= q["code_challenge"]!.Length == 64 && q["code_challenge"]!.All(Uri.IsHexDigit) && a.Extra.GetValueOrDefault("privacyOptions") == "PUBLIC_TO_EVERYONE,SELF_ONLY";
@@ -80,6 +81,12 @@ public static class UploadTest
                   "accounts saved encrypted (DPAPI) and read back");
 
             await CheckYouTubeCallbacks((ok, what) => Check(ok, what), mock, browser);
+            Check(Platforms.All.Where(p => p.Auth != null).All(p =>
+            {
+                string redirect = Accounts.Redirect(p);
+                return Accounts.UsesRelay(p) ? redirect == Accounts.RelayRedirect : redirect == Accounts.LoopbackRedirect;
+            }) && Accounts.RelayRedirect == "https://v-edit.app/callback",
+                  "Meta and TikTok use https://v-edit.app/callback; YouTube, X, LinkedIn, Pinterest and Vimeo keep the loopback redirect");
 
             // ---- uploads ----
             async Task<(string? url, string? err)> Up(string id, Dictionary<string, string> v)
@@ -260,6 +267,14 @@ public static class UploadTest
         return fails == 0 ? 0 : 1;
     }
 
+    /// <summary>Where the test browser delivers the platform redirect. The HTTPS relay page forwards the query to the loopback listener.</summary>
+    static string LoopbackReturn(NameValueCollection q, string query)
+    {
+        string redirect = q["redirect_uri"] ?? "";
+        string target = redirect.StartsWith(Accounts.RelayRedirect, StringComparison.Ordinal) ? Accounts.LoopbackRedirect : redirect;
+        return query.Length == 0 ? target : target + "?" + query;
+    }
+
     /// <summary>Stale callback, empty callback, access_denied, and a second Connect while the first listener is still waiting.</summary>
     static async Task CheckYouTubeCallbacks(Action<bool, string> Check, MockApi mock, HttpClient browser)
     {
@@ -274,7 +289,7 @@ public static class UploadTest
             {
                 opened.TrySetResult(url);
                 var q = HttpUtility.ParseQueryString(new Uri(url).Query);
-                _ = Task.Run(() => browserSteps(q, q["redirect_uri"]!));
+                _ = Task.Run(() => browserSteps(q, LoopbackReturn(q, "")));
             };
             mock.Clear();
             var connect = Accounts.ConnectAsync(yt, CancellationToken.None);

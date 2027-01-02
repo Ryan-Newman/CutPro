@@ -157,6 +157,15 @@ public partial class MainWindow
             secret.PasswordChanged += (_, _) => { a.ClientSecret = secret.Password.Trim(); Accounts.Save(); };
             Field(p.Auth?.ClientIdParam == "client_key" ? "Client key" : "Client ID / App ID", id);
             Field("Client secret", secret);
+            string redirect = Accounts.Redirect(p);
+            var redirectBox = new TextBox { Text = redirect, IsReadOnly = true, VerticalContentAlignment = VerticalAlignment.Center };
+            var copy = new Button { Content = "Copy", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Copy the redirect URI" };
+            copy.Click += (_, _) => { try { Clipboard.SetText(redirect); copy.Content = "Copied"; } catch (Exception ex) { Alert.Show(this, ex.Message, "Couldn't copy the redirect URI", AlertKind.Error); } };
+            var redirectRow = new DockPanel();
+            DockPanel.SetDock(copy, Dock.Right);
+            redirectRow.Children.Add(copy);
+            redirectRow.Children.Add(redirectBox);
+            Field("Redirect URI", redirectRow);
             var row = new WrapPanel { Margin = new Thickness(110, 4, 0, 0) };
             var connect = new Button { Content = a.Connected ? "Reconnect" : "Connect…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
             connect.SetResourceReference(StyleProperty, "Primary");
@@ -185,7 +194,7 @@ public partial class MainWindow
         }
         if (focusEl != null) scroll.Loaded += (_, _) => focusEl.BringIntoView();
         Alert.Show(this,
-            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser with a loopback redirect on this PC; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). Redirect URI: http://127.0.0.1:{Accounts.Port}/callback (Facebook/Instagram: http://localhost:{Accounts.Port}/callback). Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
+            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). YouTube, X, LinkedIn, Pinterest and Vimeo redirect to http://127.0.0.1:{Accounts.Port}/callback. Facebook, Instagram and TikTok redirect to {Accounts.RelayRedirect}, which returns to V-Edit on this PC. Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
             "Accounts & upload settings", AlertKind.Info, new[] { "Done" }, scroll);
     }
 }
