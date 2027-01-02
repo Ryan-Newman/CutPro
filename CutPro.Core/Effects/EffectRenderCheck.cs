@@ -226,14 +226,19 @@ public static class EffectRenderCheck
         return encodeArgs;
     }
 
-    /// <summary>GitHub's Mac runners list VideoToolbox, then fail to open the hardware encoder.</summary>
+    /// <summary>GitHub's Mac runners list VideoToolbox, then fail to open the hardware encoder. User exports stay on h264_videotoolbox.</summary>
     static bool UseMpeg4Fallback(string ffmpeg)
     {
+        if (!CiEncodeFallback()) return false;
         if (EncodeArgs(ffmpeg).SequenceEqual(EncodeMpeg4)) return false;
         encodeFor = ffmpeg;
         encodeArgs = EncodeMpeg4;
         return true;
     }
+
+    static bool CiEncodeFallback() =>
+        string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase);
 
     static string EncoderListing(string ffmpeg)
     {
