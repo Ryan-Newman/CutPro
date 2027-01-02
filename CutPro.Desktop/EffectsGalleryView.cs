@@ -19,6 +19,8 @@ public sealed class EffectsGalleryView : UserControl
 
     readonly bool light;
     readonly string? clipPath;
+    readonly string? previewClip;
+    bool UserClip => clipPath != null;
     readonly HashSet<string> favs;
     readonly List<string> recents;
     readonly Dictionary<string, WriteableBitmap> posters = new(StringComparer.Ordinal);
@@ -47,6 +49,7 @@ public sealed class EffectsGalleryView : UserControl
     {
         this.light = light;
         this.clipPath = clipPath;
+        previewClip = clipPath ?? EffectPlaceholder.ClipPath();
         favs = EffectsFavorites.LoadFavs();
         recents = EffectsFavorites.LoadRecents();
         hoverTimer.Tick += (_, _) => AdvanceHover();
@@ -103,10 +106,10 @@ public sealed class EffectsGalleryView : UserControl
 
     public void WarmVisible(int count)
     {
-        if (clipPath == null) return;
+        if (previewClip == null) return;
         foreach (var it in Visible().Take(count))
         {
-            var bgra = EffectPreview.Bgra(it, clipPath, EffectPreview.SampleTime(it), 332, 186);
+            var bgra = EffectPreview.Bgra(it, previewClip, EffectPreview.SampleTime(it), 332, 186);
             if (bgra != null && Lit(bgra)) posters[it.Id] = BitmapOf(bgra, 332, 186);
         }
         Rebuild();
@@ -281,9 +284,9 @@ public sealed class EffectsGalleryView : UserControl
             var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             var art = new Image { Width = 40, Height = 23, Stretch = Stretch.UniformToFill };
             if (posters.TryGetValue(it.Id, out var poster)) art.Source = poster;
-            else if (clipPath != null)
+            else if (previewClip != null)
             {
-                var raw = EffectPreview.Bgra(it, clipPath, EffectPreview.SampleTime(it), 80, 46);
+                var raw = EffectPreview.Bgra(it, previewClip, EffectPreview.SampleTime(it), 80, 46);
                 if (raw != null && Lit(raw))
                 {
                     var bmp = BitmapOf(raw, 80, 46);
@@ -561,9 +564,9 @@ public sealed class EffectsGalleryView : UserControl
         var art = new Image { Stretch = Stretch.UniformToFill, Height = 250 };
         var first = EffectLibrary.InPack(pack.Id).FirstOrDefault();
         if (first != null && posters.TryGetValue(first.Id, out var bmp)) art.Source = bmp;
-        else if (first != null && clipPath != null)
+        else if (first != null && previewClip != null)
         {
-            var raw = EffectPreview.Bgra(first, clipPath, EffectPreview.SampleTime(first), 640, 250);
+            var raw = EffectPreview.Bgra(first, previewClip, EffectPreview.SampleTime(first), 640, 250);
             if (raw != null) art.Source = BitmapOf(raw, 640, 250);
         }
         var copy = new StackPanel
@@ -630,9 +633,9 @@ public sealed class EffectsGalleryView : UserControl
     {
         var image = new Image { Stretch = Stretch.UniformToFill, Width = EffectsTokens.CardWidth, Height = EffectsTokens.CardHeight };
         if (posters.TryGetValue(it.Id, out var bmp)) image.Source = bmp;
-        else if (clipPath != null)
+        else if (previewClip != null)
         {
-            var raw = EffectPreview.CardFrame(clipPath, 0.4, 332, 186);
+            var raw = EffectPreview.CardFrame(previewClip, 0.4, 332, 186);
             if (raw != null) image.Source = BitmapOf(raw, 332, 186);
         }
         bool selected = focus?.Id == it.Id;
@@ -742,7 +745,7 @@ public sealed class EffectsGalleryView : UserControl
 
     void RenderHoverFrame(bool sync)
     {
-        if (hoverId == null || clipPath == null || EffectLibrary.Find(hoverId) is not { } it) return;
+        if (hoverId == null || previewClip == null || EffectLibrary.Find(hoverId) is not { } it) return;
         int gen = ++previewGen;
         double t = EffectPreview.PreviewTime(it, hoverT);
         void Apply(byte[] bgra)
@@ -755,11 +758,11 @@ public sealed class EffectsGalleryView : UserControl
                     img.Source = bmp;
             }
             viewer.Source = bmp;
-            viewerLabel.Text = "Preview: " + it.Name;
+            viewerLabel.Text = UserClip ? "Preview: " + it.Name : EffectPlaceholder.Hint;
         }
         if (sync)
         {
-            var bgra = EffectPreview.Bgra(it, clipPath, t, 332, 186);
+            var bgra = EffectPreview.Bgra(it, previewClip, t, 332, 186);
             if (bgra != null && Lit(bgra)) Apply(bgra);
             return;
         }
@@ -768,7 +771,7 @@ public sealed class EffectsGalleryView : UserControl
             await renderGate.WaitAsync();
             try
             {
-                var bgra = EffectPreview.Bgra(it, clipPath, t, 332, 186);
+                var bgra = EffectPreview.Bgra(it, previewClip, t, 332, 186);
                 if (bgra == null || !Lit(bgra) || gen != previewGen) return;
                 Dispatcher.UIThread.Post(() => Apply(bgra));
             }
@@ -804,8 +807,8 @@ public sealed class EffectsGalleryView : UserControl
 
     void QueuePreviews()
     {
-        if (clipPath == null) return;
-        string clip = clipPath;
+        if (previewClip == null) return;
+        string clip = previewClip;
         foreach (var card in cards.Children.OfType<Border>())
         {
             if (card.Tag is not EffectDef it || posters.ContainsKey(it.Id)) continue;
@@ -828,14 +831,14 @@ public sealed class EffectsGalleryView : UserControl
 
     void RefreshViewer()
     {
-        if (focus == null || clipPath == null) return;
+        if (focus == null || previewClip == null) return;
         if (posters.TryGetValue(focus.Id, out var bmp)) viewer.Source = bmp;
         else
         {
-            var bgra = EffectPreview.Bgra(focus, clipPath, EffectPreview.SampleTime(focus), 640, 360);
+            var bgra = EffectPreview.Bgra(focus, previewClip, EffectPreview.SampleTime(focus), 640, 360);
             if (bgra != null) viewer.Source = BitmapOf(bgra, 640, 360);
         }
-        viewerLabel.Text = "Preview: " + focus.Name;
+        viewerLabel.Text = UserClip ? "Preview: " + focus.Name : EffectPlaceholder.Hint;
     }
 
     void DrawInspector(EffectsPalette p)

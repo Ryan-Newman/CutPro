@@ -44,11 +44,12 @@ static class EffectsShot
                 view.SelectFirst();
             });
         }
+        Shot(dir, null, false, "avalonia-gallery-dark-empty.png", view => view.SelectFirst());
         Console.WriteLine("wrote gallery shots to " + dir);
         return 0;
     }
 
-    static void Shot(string dir, string clip, bool light, string name, Action<EffectsGalleryView> setup)
+    static void Shot(string dir, string? clip, bool light, string name, Action<EffectsGalleryView> setup)
     {
         var view = new EffectsGalleryView(light, clip);
         var win = new Window { Width = 1680, Height = 945, Content = view };
