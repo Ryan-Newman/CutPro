@@ -24,6 +24,7 @@ public sealed partial class RootPage : ContentPage
     {
         NavigationPage.SetHasNavigationBar(this, false);
         Shell.SetNavBarIsVisible(this, false);
+        UiGuard.Present = ex => _ = ShowFriendlyError(ex);
         Vm = new AppViewModel(ThemeService.Store);
         Vm.Changed += OnVmChanged;
         ThemeService.Store.Changed += OnVmChanged;
@@ -32,9 +33,9 @@ public sealed partial class RootPage : ContentPage
             if (!Vm.Playing) return;
             Vm.Time = t;
         };
-        timeline.Selected += id => { Vm.SelectedClipId = id; Rebuild(); };
-        timeline.Seeked += t => { Vm.Time = t; preview.Bind(Vm.Project, Vm.Time, Vm.Playing); };
-        timeline.Edited += Rebuild;
+        timeline.Selected += id => UiGuard.Run(() => { Vm.SelectedClipId = id; Rebuild(); });
+        timeline.Seeked += t => UiGuard.Run(() => { Vm.Time = t; preview.Bind(Vm.Project, Vm.Time, Vm.Playing); });
+        timeline.Edited += () => UiGuard.Run(Rebuild);
         root.RowDefinitions.Add(new RowDefinition(GridLength.Star));
         root.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         root.Add(body, 0, 0);
@@ -47,37 +48,70 @@ public sealed partial class RootPage : ContentPage
         {
             if (built) return;
             built = true;
+            try
+            {
             try { await SampleMedia.EnsureAsync(); }
             catch (Exception ex) { File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "sample-media-error.txt"), ex.ToString()); }
             await FrameLibrary.PeaksAsync();
-            session.LoadLibrary();
-            if (ShotRunner.Active) { Vm.SeedSampleLibrary(); ShotRunner.Attach(this); }
-            else if (session.Library.Count > 0)
+            if (ShotRunner.Smoke)
             {
+                ShotRunner.WriteEmptyLibrary();
+                session.LoadLibrary();
                 Vm.Library.Clear();
                 Vm.Library.AddRange(session.Library);
-                Vm.Project = session.Project;
+                if (session.Library.Count > 0) Vm.Project = session.Project;
+                ShotRunner.Attach(this);
             }
-            else Vm.SeedSampleLibrary();
+            else
+            {
+                session.LoadLibrary();
+                if (ShotRunner.Active) { Vm.SeedSampleLibrary(); ShotRunner.Attach(this); }
+                else if (session.Library.Count > 0)
+                {
+                    Vm.Library.Clear();
+                    Vm.Library.AddRange(session.Library);
+                    Vm.Project = session.Project;
+                }
+                else Vm.SeedSampleLibrary();
+            }
             foreach (var project in Vm.Library) AttachSample(project);
             AttachSample(Vm.Project);
             Rebuild();
             await ShotRunner.RunIfRequested(this);
             await ExportCheck.RunIfRequested();
+            }
+            catch (Exception ex)
+            {
+                UiGuard.Report(ex);
+                ShowBuildError();
+            }
         };
     }
 
     void OnVmChanged()
     {
-        if (built && Vm.Screen == shown && Vm.Layout == shownLayout && Vm.Mode == shownMode && Vm.Screen == AppScreen.Results && feedTitle != null)
+        UiGuard.Run(() =>
         {
-            RefreshFeed();
-            return;
-        }
-        Rebuild();
+            if (built && Vm.Screen == shown && Vm.Layout == shownLayout && Vm.Mode == shownMode && Vm.Screen == AppScreen.Results && feedTitle != null)
+            {
+                RefreshFeed();
+                return;
+            }
+            Rebuild();
+        });
     }
 
     public void Rebuild()
+    {
+        try { RebuildCore(); }
+        catch (Exception ex)
+        {
+            UiGuard.Report(ex);
+            ShowBuildError();
+        }
+    }
+
+    void RebuildCore()
     {
         ThemeService.Apply();
         var pal = ThemeService.Pal;
@@ -167,9 +201,7 @@ public sealed partial class RootPage : ContentPage
             var item = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, MinimumHeightRequest = 44 };
             item.Add(Icon(TabIcon(label), on ? pal.GoldText : pal.Text2, 19));
             item.Add(Lbl(label, 11, on ? 700 : 500, on ? pal.GoldText : pal.Text2));
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) => { Haptics.Play(HapticKind.Selection); OnTab(label); };
-            item.GestureRecognizers.Add(tap);
+            BindTap(item, () => { Haptics.Play(HapticKind.Selection); OnTab(label); });
             SemanticProperties.SetDescription(item, label);
             g.Add(item, col, 0);
             col++;
@@ -206,9 +238,7 @@ public sealed partial class RootPage : ContentPage
             };
             ((View)hit.Content).HorizontalOptions = LayoutOptions.Center;
             ((View)hit.Content).VerticalOptions = LayoutOptions.Center;
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) => { Haptics.Play(HapticKind.Selection); OnTab(label); };
-            hit.GestureRecognizers.Add(tap);
+            BindTap(hit, () => { Haptics.Play(HapticKind.Selection); OnTab(label); });
             SemanticProperties.SetDescription(hit, label);
             icons.Add(hit, i, 0);
         }
@@ -224,9 +254,7 @@ public sealed partial class RootPage : ContentPage
         };
         ((View)plus.Content).HorizontalOptions = LayoutOptions.Center;
         ((View)plus.Content).VerticalOptions = LayoutOptions.Center;
-        var plusTap = new TapGestureRecognizer();
-        plusTap.Tapped += (_, _) => Vm.Go(AppScreen.Picker);
-        plus.GestureRecognizers.Add(plusTap);
+        BindTap(plus, () => Vm.Go(AppScreen.Picker));
         SemanticProperties.SetDescription(plus, "New project");
         row.Add(plus, 1, 0);
         return row;
@@ -402,6 +430,39 @@ public sealed partial class RootPage : ContentPage
         }
     }
 
+    async Task ShowFriendlyError(Exception ex)
+    {
+        try { await DisplayAlert("Something went wrong", "That tap didn't finish. You can keep using V-Edit.", "OK"); }
+        catch { }
+        _ = ex;
+    }
+
+    void ShowBuildError()
+    {
+        var pal = ThemeService.Pal;
+        var stack = new VerticalStackLayout
+        {
+            Padding = 24,
+            Spacing = 12,
+            VerticalOptions = LayoutOptions.Center,
+            Children =
+            {
+                Lbl("Something went wrong", 22, 800, pal.Text),
+                Lbl("This screen didn't open. Go back and try again.", 15, 400, pal.Text2),
+                GoldBtn("Back to home", () => Vm.Go(AppScreen.Home)),
+            }
+        };
+        body.Content = stack;
+        tabs.IsVisible = true;
+    }
+
+    void BindTap(View view, Action action)
+    {
+        var tap = new TapGestureRecognizer();
+        tap.Tapped += (_, _) => UiGuard.Run(action);
+        view.GestureRecognizers.Add(tap);
+    }
+
     async Task ShowError(string title, Exception ex)
     {
         string plain = ex is InvalidOperationException or FileNotFoundException
@@ -522,8 +583,11 @@ public sealed partial class RootPage : ContentPage
         if (!string.IsNullOrEmpty(font)) b.FontFamily = font;
         b.Clicked += async (_, _) =>
         {
-            if (click is Func<Task> f) await f();
-            else if (click is Action a) a();
+            await UiGuard.RunAsync(async () =>
+            {
+                if (click is Func<Task> f) await f();
+                else if (click is Action a) a();
+            });
         };
         SemanticProperties.SetDescription(b, text);
         return b;
@@ -533,15 +597,14 @@ public sealed partial class RootPage : ContentPage
     {
         var pal = ThemeService.Pal;
         var b = new Button { Text = text, BackgroundColor = ThemeService.C(pal.Gold), TextColor = ThemeService.C(pal.OnGold), CornerRadius = 16, HeightRequest = 44, MinimumWidthRequest = 72, FontSize = 13, FontAttributes = FontAttributes.Bold, Padding = new Thickness(12, 0) };
-        b.Clicked += (_, _) => click();
+        b.Clicked += (_, _) => UiGuard.Run(click);
         return b;
     }
 
     View IconBtn(string name, Action click, string? hex = null)
     {
         var v = Icon(name, hex ?? ThemeService.Pal.Text, 18);
-        var tap = new TapGestureRecognizer(); tap.Tapped += (_, _) => click();
-        v.GestureRecognizers.Add(tap);
+        BindTap(v, click);
         SemanticProperties.SetDescription(v, name);
         v.MinimumWidthRequest = 44; v.MinimumHeightRequest = 44;
         return v;
@@ -552,9 +615,9 @@ public sealed partial class RootPage : ContentPage
     View Link(string text, Action click)
     {
         var l = Lbl(text, 13, 600, ThemeService.Pal.GoldText);
-        var tap = new TapGestureRecognizer(); tap.Tapped += (_, _) => click();
-        l.GestureRecognizers.Add(tap);
+        BindTap(l, click);
         l.MinimumHeightRequest = 44;
+        SemanticProperties.SetDescription(l, text);
         return l;
     }
 
@@ -585,9 +648,7 @@ public sealed partial class RootPage : ContentPage
             };
             if (pick != null)
             {
-                var tap = new TapGestureRecognizer();
-                tap.Tapped += (_, _) => { pick(k); Haptics.Play(HapticKind.Selection); };
-                chip.GestureRecognizers.Add(tap);
+                BindTap(chip, () => { pick(k); Haptics.Play(HapticKind.Selection); });
             }
             SemanticProperties.SetDescription(chip, items[i] + (sel ? ", selected" : ""));
             row.Add(chip);
@@ -615,9 +676,7 @@ public sealed partial class RootPage : ContentPage
             ((Label)cell.Content).HorizontalTextAlignment = TextAlignment.Center;
             if (pick != null)
             {
-                var tap = new TapGestureRecognizer();
-                tap.Tapped += (_, _) => { pick(k); Haptics.Play(HapticKind.Selection); Rebuild(); };
-                cell.GestureRecognizers.Add(tap);
+                BindTap(cell, () => { pick(k); Haptics.Play(HapticKind.Selection); Rebuild(); });
             }
             g.Add(cell, i);
         }
@@ -687,7 +746,7 @@ public sealed partial class RootPage : ContentPage
     {
         var pal = ThemeService.Pal;
         var sw = new Switch { IsToggled = on, OnColor = ThemeService.C(pal.Gold) };
-        sw.Toggled += (_, e) => set(e.Value);
+        sw.Toggled += (_, e) => UiGuard.Run(() => set(e.Value));
         var row = RowBetween(Lbl(label, 15, 400, pal.Text), sw);
         row.MinimumHeightRequest = 44;
         return row;
@@ -715,9 +774,7 @@ public sealed partial class RootPage : ContentPage
             },
             MinimumHeightRequest = 64,
         };
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => { Haptics.Play(HapticKind.Selection); click(); };
-        b.GestureRecognizers.Add(tap);
+        BindTap(b, () => { Haptics.Play(HapticKind.Selection); click(); });
         SemanticProperties.SetDescription(b, title + ". " + desc);
         return b;
     }

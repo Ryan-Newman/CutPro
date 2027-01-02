@@ -65,11 +65,11 @@ public sealed class TouchTimeline : Grid
             SemanticProperties.SetDescription(body, $"Clip {i + 1} of {project.Clips.Count}, {clip.Duration:0.0} seconds{(sel ? ", selected" : "")}");
             var id = clip.Id;
             var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) => { Selected?.Invoke(id); };
+            tap.Tapped += (_, _) => UiGuard.Run(() => Selected?.Invoke(id));
             body.GestureRecognizers.Add(tap);
 
             var pan = new PanGestureRecognizer();
-            pan.PanUpdated += (s, e) => OnClipPan(id, e);
+            pan.PanUpdated += (s, e) => UiGuard.Run(() => OnClipPan(id, e));
             body.GestureRecognizers.Add(pan);
 
             var hold = new PointerGestureRecognizer();
@@ -85,10 +85,10 @@ public sealed class TouchTimeline : Grid
                 AbsoluteLayout.SetLayoutBounds(left, new Rect(x - 6, 26, 12, h + 4));
                 AbsoluteLayout.SetLayoutBounds(right, new Rect(x + w - 6, 26, 12, h + 4));
                 var panL = new PanGestureRecognizer();
-                panL.PanUpdated += (_, e) => OnTrim(id, true, e);
+                panL.PanUpdated += (_, e) => UiGuard.Run(() => OnTrim(id, true, e));
                 left.GestureRecognizers.Add(panL);
                 var panR = new PanGestureRecognizer();
-                panR.PanUpdated += (_, e) => OnTrim(id, false, e);
+                panR.PanUpdated += (_, e) => UiGuard.Run(() => OnTrim(id, false, e));
                 right.GestureRecognizers.Add(panR);
                 SemanticProperties.SetDescription(left, "Trim start");
                 SemanticProperties.SetDescription(right, "Trim end");

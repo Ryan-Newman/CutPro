@@ -2,13 +2,19 @@ using CutPro;
 
 namespace CutPro.Mobile;
 
-/// <summary>Walks every main screen for CI screenshots. Activated by VEDIT_SHOTS=1.</summary>
+/// <summary>Walks every main screen for CI screenshots. Activated by VEDIT_SHOTS=1.
+/// VEDIT_SMOKE=1 starts from a saved project with 0 Shorts and taps the real controls.</summary>
 public static class ShotRunner
 {
-    public static bool Active =>
-        Environment.GetEnvironmentVariable("VEDIT_SHOTS") == "1"
-        || Preferences.Default.Get("vedit.shots", false)
-        || LaunchFlag("VEDIT_SHOTS");
+    public static bool Active => Flag("VEDIT_SHOTS", "vedit.shots");
+    public static bool Smoke => Flag("VEDIT_SMOKE", "vedit.smoke");
+
+    static bool Flag(string key, string pref)
+    {
+        if (Environment.GetEnvironmentVariable(key) == "1") return true;
+        if (Preferences.Default.Get(pref, false)) return true;
+        return LaunchFlag(key);
+    }
 
     static bool LaunchFlag(string key)
     {
@@ -75,13 +81,43 @@ public static class ShotRunner
         page.VmSet();
     }
 
+    /// <summary>Saved library matching a phone that imported two clips and has not found Shorts yet.</summary>
+    public static void WriteEmptyLibrary()
+    {
+        string root = Path.Combine(FileSystem.AppDataDirectory, "CutPro");
+        string projects = Path.Combine(root, "projects");
+        Directory.CreateDirectory(projects);
+        foreach (var file in Directory.GetFiles(projects, "*.json"))
+            File.Delete(file);
+        var project = new MobileProject { Name = "Untitled", EditedUtc = DateTime.UtcNow };
+        string path = SampleMedia.VideoPath;
+        var first = new MobileMedia
+        {
+            Name = "clip-a.mp4", Path = path, Kind = MobileMediaKind.Video,
+            Duration = SampleMedia.Duration, Width = 1920, Height = 1080, HasAudio = true,
+        };
+        var second = new MobileMedia
+        {
+            Name = "clip-b.mp4", Path = path, Kind = MobileMediaKind.Video,
+            Duration = SampleMedia.Duration, Width = 1920, Height = 1080, HasAudio = true,
+        };
+        MobileTimeline.AddClip(project, first);
+        MobileTimeline.AddClip(project, second);
+        project.Shorts.Clear();
+        project.Words.Clear();
+        project.Save(Path.Combine(root, "mobile.vedit.json"));
+        project.Save(Path.Combine(projects, "Untitled.json"));
+    }
+
     public static async Task RunIfRequested(RootPage page)
     {
+        if (Smoke) { await RunSmoke(page); return; }
         if (!Active) return;
         Directory.CreateDirectory(OutDir);
         var layout = ThemeService.Store.Layout;
         var mode = ThemeService.Store.Mode;
         string prefix = $"{layout}_{mode}";
+        bool failed = false;
         foreach (var (screen, name) in Screens)
         {
             RootPage.Vm.ShowGrid = screen == AppScreen.Results && layout != MobileLayoutKind.ClipFeed;
@@ -91,6 +127,7 @@ public static class ShotRunner
                 RootPage.Vm.ClipProgress.Fraction = 0.62;
                 RootPage.Vm.ClipProgress.Found = RootPage.Vm.Project.Shorts.Take(2).ToList();
             }
+            UiGuard.Clear();
             try
             {
                 if (screen == AppScreen.Editor)
@@ -100,12 +137,17 @@ public static class ShotRunner
             }
             catch (Exception ex)
             {
-                File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+            if (UiGuard.LastError != null)
+            {
+                failed = true;
+                WriteError(prefix, name, UiGuard.LastError);
             }
             await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
             try
             {
-                // Android can hand back an earlier screen until the new layout has painted twice.
                 byte[]? stable = await CaptureStableAsync();
                 if (stable != null)
                 {
@@ -115,10 +157,172 @@ public static class ShotRunner
             }
             catch (Exception ex)
             {
-                File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
+                failed = true;
+                WriteError(prefix, name, ex);
             }
         }
-        File.WriteAllText(Path.Combine(OutDir, $"{prefix}_DONE"), "ok");
+        File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
+    }
+
+    static async Task RunSmoke(RootPage page)
+    {
+        Directory.CreateDirectory(OutDir);
+        var layout = ThemeService.Store.Layout;
+        string prefix = $"smoke_{layout}";
+        bool failed = false;
+        async Task Step(string name, Func<Task> act)
+        {
+            UiGuard.Clear();
+            try { await act(); }
+            catch (Exception ex)
+            {
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+            if (UiGuard.LastError != null)
+            {
+                failed = true;
+                WriteError(prefix, name, UiGuard.LastError);
+            }
+            await Task.Delay(700);
+            try
+            {
+                byte[]? stable = await CaptureStableAsync();
+                if (stable != null)
+                    await File.WriteAllBytesAsync(Path.Combine(OutDir, $"{prefix}_{name}.png"), stable);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+        }
+
+        await Step("home", () =>
+        {
+            if (RootPage.Vm.Project.Shorts.Count != 0 || RootPage.Vm.Project.Clips.Count != 2)
+                throw new InvalidOperationException("Smoke library is not the saved 2-clip, 0-Short project.");
+            return Task.CompletedTask;
+        });
+
+        string homeTab = layout == MobileLayoutKind.ClipFeed ? "Create" : layout == MobileLayoutKind.StudioBar ? "Projects" : "Home";
+        foreach (var tab in RootPage.Vm.Tabs)
+        {
+            string label = tab;
+            await Step("tab_" + label, () =>
+            {
+                if (!Tap(page, label))
+                    throw new InvalidOperationException("Could not tap the " + label + " tab.");
+                return Task.CompletedTask;
+            });
+            if (label == "Clips" && !HasText(page, "No Shorts yet"))
+            {
+                failed = true;
+                WriteError(prefix, "tab_Clips", new InvalidOperationException("Clips did not show the empty state."));
+            }
+            if (RootPage.Vm.Screen is AppScreen.Results or AppScreen.Picker or AppScreen.ClipSetup)
+            {
+                await Step("back_" + label, () =>
+                {
+                    if (!Tap(page, "chevL") && !Tap(page, "x"))
+                        RootPage.Vm.Go(AppScreen.Home);
+                    return Task.CompletedTask;
+                });
+            }
+        }
+
+        await Step("all", () =>
+        {
+            if (!Tap(page, homeTab))
+                throw new InvalidOperationException("Could not return to " + homeTab + ".");
+            return Task.CompletedTask;
+        });
+        if (layout == MobileLayoutKind.ClipFeed)
+        {
+            await Step("all_link", () =>
+            {
+                if (!Tap(page, "All 0"))
+                    throw new InvalidOperationException("Could not tap the All 0 link.");
+                return Task.CompletedTask;
+            });
+            if (!HasText(page, "No Shorts yet"))
+            {
+                failed = true;
+                WriteError(prefix, "all_link", new InvalidOperationException("All 0 did not show the empty state."));
+            }
+        }
+
+        File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
+    }
+
+    static void WriteError(string prefix, string name, Exception ex) =>
+        File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
+
+    static bool Tap(Element root, string description)
+    {
+        var hit = Find(root, description);
+        if (hit == null) return false;
+        if (hit is Button button)
+        {
+            ((IButtonController)button).SendClicked();
+            return true;
+        }
+        if (SendTap(hit)) return true;
+        if (hit.Parent is View parent && SendTap(parent)) return true;
+        return false;
+    }
+
+    static bool SendTap(View view)
+    {
+        foreach (var gesture in view.GestureRecognizers.OfType<TapGestureRecognizer>())
+        {
+            var send = gesture.GetType().GetMethod("SendTapped", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            if (send == null) continue;
+            // MAUI's SendTapped takes the view and an optional tap-point callback.
+            var args = send.GetParameters().Length == 1 ? new object?[] { view } : new object?[] { view, null };
+            send.Invoke(gesture, args);
+            return true;
+        }
+        return false;
+    }
+
+    static bool HasText(Element root, string text)
+    {
+        foreach (var node in Walk(root))
+            if (node is Label label && label.Text == text) return true;
+        return false;
+    }
+
+    static View? Find(Element root, string description)
+    {
+        View? fallback = null;
+        foreach (var node in Walk(root))
+        {
+            if (node is not View view) continue;
+            bool named = SemanticProperties.GetDescription(view) == description
+                || view is Label label && label.Text == description
+                || view is Button button && button.Text == description;
+            if (!named) continue;
+            if (CanTap(view)) return view;
+            fallback ??= view;
+        }
+        return fallback;
+    }
+
+    static bool CanTap(View view) =>
+        view is Button || view.GestureRecognizers.OfType<TapGestureRecognizer>().Any()
+        || view.Parent is View parent && parent.GestureRecognizers.OfType<TapGestureRecognizer>().Any();
+
+    static IEnumerable<Element> Walk(Element root)
+    {
+        yield return root;
+        if (root is not IVisualTreeElement tree) yield break;
+        foreach (var child in tree.GetVisualChildren())
+        {
+            if (child is Element element)
+                foreach (var nested in Walk(element))
+                    yield return nested;
+        }
     }
 
     static async Task<byte[]?> CaptureStableAsync()

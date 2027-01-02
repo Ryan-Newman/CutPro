@@ -210,8 +210,9 @@ public partial class MainPage : ContentPage
         try
         {
             var files = await MediaImport.PickAsync(this, imagesAndVideo: false);
-            if (files.Count == 0) return;
-            await session.SetMusicAsync(files[0]);
+            var music = files.FirstOrDefault();
+            if (music == null) return;
+            await session.SetMusicAsync(music);
             session.Save();
             Refresh();
             await DisplayAlert("Music", "Music will sit under the timeline on export.", "OK");

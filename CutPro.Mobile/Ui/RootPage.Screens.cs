@@ -70,9 +70,7 @@ public sealed partial class RootPage
             var qt = new VerticalStackLayout { Children = { Lbl(queue.Name, 13, 700, pal.Text), Lbl("Finding moments · 3 found so far", 11, 500, pal.Text2) } };
             q.Add(qt, 1);
             q.Add(Icon("chevR", pal.Text2, 16), 2);
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) => { Vm.Project = queue; Vm.Go(AppScreen.Processing); };
-            q.GestureRecognizers.Add(tap);
+            BindTap(q, () => { Vm.Project = queue; Vm.Go(AppScreen.Processing); });
             stack.Add(Card(q));
         }
         stack.Add(RowBetween(Lbl("Ready to post", 15, 800, pal.Text), Link("All " + Vm.Project.Shorts.Count, () => { Vm.ShowGrid = false; Vm.Go(AppScreen.Results); })));
@@ -89,10 +87,8 @@ public sealed partial class RootPage
             ring.VerticalOptions = LayoutOptions.Start;
             ring.Margin = 4;
             cell.Add(ring);
-            var tap = new TapGestureRecognizer();
             var idx = k;
-            tap.Tapped += (_, _) => { Vm.FeedIndex = idx; Vm.ShowGrid = false; Vm.Go(AppScreen.Results); };
-            cell.GestureRecognizers.Add(tap);
+            BindTap(cell, () => { Vm.FeedIndex = idx; Vm.ShowGrid = false; Vm.Go(AppScreen.Results); });
             strip.Add(cell);
         }
         stack.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = strip });
@@ -121,15 +117,13 @@ public sealed partial class RootPage
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = (float)DesignTokens.RadiusControl(Vm.Layout) },
                 Content = new VerticalStackLayout { Spacing = 4, HorizontalOptions = LayoutOptions.Center, Children = { Icon(qt[i][0], pal.GoldText, 18), Lbl(qt[i][1], 11, 650, pal.Text) } },
             };
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
+            BindTap(tile, () =>
             {
                 if (k == 0) Vm.Go(AppScreen.ClipSetup);
                 else if (k == 1) Vm.Go(AppScreen.Captions);
                 else if (k == 2) _ = CleanSpeech();
                 else _ = Reframe();
-            };
-            tile.GestureRecognizers.Add(tap);
+            });
             tools.Add(tile, i, 0);
         }
         stack.Add(tools);
@@ -163,7 +157,7 @@ public sealed partial class RootPage
             {
                 Lbl("CONTINUE", 11, 800, DesignTokens.VideoWhite),
                 Lbl(cont.Name, 17, 800, DesignTokens.VideoWhite),
-                Lbl("Clip 2 of 8 · edited recently", 13, 500, DesignTokens.VideoWhite),
+                Lbl(cont.Shorts.Count == 0 ? "No Shorts yet" : cont.Shorts.Count + " Shorts · edited recently", 13, 500, DesignTokens.VideoWhite),
             }
         };
         hero.Add(meta);
@@ -172,9 +166,7 @@ public sealed partial class RootPage
         resume.VerticalOptions = LayoutOptions.End;
         resume.Margin = 10;
         hero.Add(resume);
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => { Vm.Project = cont; Vm.Go(AppScreen.Editor); };
-        hero.GestureRecognizers.Add(tap);
+        BindTap(hero, () => { Vm.Project = cont; Vm.Go(AppScreen.Editor); });
         stack.Add(hero);
         stack.Add(RowBetween(Lbl("Start from a template", 17, 800, pal.Text), Link("See all", () => Vm.Go(AppScreen.Picker))));
         var temps = new HorizontalStackLayout { Spacing = 8 };
@@ -184,10 +176,8 @@ public sealed partial class RootPage
             cell.Add(Thumb(t.Item3, 96, 138));
             var cap = new VerticalStackLayout { VerticalOptions = LayoutOptions.End, Padding = 8, Children = { Lbl(t.Item1, 13, 800, DesignTokens.VideoWhite), Lbl(t.Item2, 11, 500, DesignTokens.VideoWhite) } };
             cell.Add(cap);
-            var tt = new TapGestureRecognizer();
             string name = t.Item1;
-            tt.Tapped += (_, _) => { Vm.Project.Template = name; Vm.Go(AppScreen.ClipSetup); };
-            cell.GestureRecognizers.Add(tt);
+            BindTap(cell, () => { Vm.Project.Template = name; Vm.Go(AppScreen.ClipSetup); });
             temps.Add(cell);
         }
         stack.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = temps });
@@ -222,8 +212,8 @@ public sealed partial class RootPage
             BackgroundColor = ThemeService.C(pal.Surface),
             MinimumHeightRequest = 44,
         };
-        prompt.TextChanged += (_, e) => Vm.ClipPrompt = e.NewTextValue ?? "";
-        prompt.Completed += (_, _) => _ = RunAutoClip();
+        prompt.TextChanged += (_, e) => UiGuard.Run(() => Vm.ClipPrompt = e.NewTextValue ?? "");
+        prompt.Completed += (_, _) => _ = UiGuard.RunAsync(RunAutoClip);
         stack.Add(prompt);
         stack.Add(Chips(new[] { "Length · Auto", "Sermon", "Karaoke gold", "Face 9:16", "Cut fillers" }, 2, i =>
         {
@@ -283,12 +273,38 @@ public sealed partial class RootPage
         return Card(row);
     }
 
-    View BuildResults() => Vm.Layout switch
+    View BuildResults()
     {
-        MobileLayoutKind.StudioBar => ResultsA(),
-        MobileLayoutKind.GoldGlass => ResultsC(),
-        _ => Vm.ShowGrid ? ResultsA() : FeedB(),
-    };
+        if (Vm.CurrentShort() == null) return EmptyShorts();
+        return Vm.Layout switch
+        {
+            MobileLayoutKind.StudioBar => ResultsA(),
+            MobileLayoutKind.GoldGlass => ResultsC(),
+            _ => Vm.ShowGrid ? ResultsA() : FeedB(),
+        };
+    }
+
+    View EmptyShorts()
+    {
+        var pal = ThemeService.Pal;
+        var stack = Col(pal);
+        stack.VerticalOptions = LayoutOptions.Center;
+        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Clips", 17, 750, pal.Text), new ContentView { WidthRequest = 16 }));
+        var copy = new VerticalStackLayout
+        {
+            Spacing = 10,
+            Padding = new Thickness(8, 28, 8, 8),
+            Children =
+            {
+                Lbl("No Shorts yet", 26, 800, pal.Text),
+                Lbl("Find moments in a long video. They show up here when they are ready.", 15, 400, pal.Text2),
+                GoldBtn("Find Shorts", () => Vm.Go(AppScreen.ClipSetup)),
+            }
+        };
+        stack.Add(copy);
+        SemanticProperties.SetDescription(stack, "No Shorts yet");
+        return stack;
+    }
 
     IEnumerable<MobileShort> FilteredShorts()
     {
@@ -317,7 +333,7 @@ public sealed partial class RootPage
             n++;
         }
         stack.Add(grid);
-        int liked = Math.Max(1, Vm.Project.Shorts.Count(s => s.Liked));
+        int liked = Vm.Project.Shorts.Count(s => s.Liked);
         var actions = new Grid { ColumnDefinitions = { Star(), Star() }, ColumnSpacing = 8, Padding = new Thickness(16, 8, 16, 16), BackgroundColor = ThemeService.C(pal.Surface) };
         actions.Add(GhostBtn("Post " + liked, () => Vm.Go(AppScreen.Export)), 0);
         actions.Add(GoldBtn("Export " + liked, () => Vm.Go(AppScreen.Export)), 1);
@@ -339,16 +355,15 @@ public sealed partial class RootPage
         frame.Add(ring);
         var stack = new VerticalStackLayout { Spacing = 4, Children = { frame, Lbl(s.Title, 13, 700, pal.Text) } };
         ((Label)stack.Children[1]).MaxLines = 2;
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => OpenShort(s);
-        stack.GestureRecognizers.Add(tap);
+        BindTap(stack, () => OpenShort(s));
         SemanticProperties.SetDescription(stack, $"Score {s.Score}: Hook {DesignTokens.Grade(s.Hook)}, Flow {DesignTokens.Grade(s.Flow)}, Value {DesignTokens.Grade(s.Value)}");
         return stack;
     }
 
     View FeedB()
     {
-        var s = Vm.CurrentShort() ?? Vm.Project.Shorts.First();
+        var s = Vm.CurrentShort();
+        if (s == null) return EmptyShorts();
         var g = new Grid { BackgroundColor = ThemeService.C(ThemeService.Pal.Bg) };
         g.Add(new Image
         {
@@ -415,10 +430,10 @@ public sealed partial class RootPage
         post.Margin = new Thickness(14, 0, 14, 18);
         g.Add(post);
         var swipe = new SwipeGestureRecognizer { Direction = SwipeDirection.Up };
-        swipe.Swiped += (_, _) =>
+        swipe.Swiped += (_, _) => UiGuard.Run(() =>
         {
             if (Vm.FeedIndex < Vm.Project.Shorts.Count - 1) { Vm.FeedIndex++; Haptics.Play(HapticKind.Selection); Rebuild(); }
-        };
+        });
         g.GestureRecognizers.Add(swipe);
         SemanticProperties.SetDescription(g, $"Score {s.Score}: Hook {DesignTokens.Grade(s.Hook)}, Flow {DesignTokens.Grade(s.Flow)}, Value {DesignTokens.Grade(s.Value)}");
         return g;
@@ -427,7 +442,8 @@ public sealed partial class RootPage
     View ResultsC()
     {
         var pal = ThemeService.Pal;
-        var s = Vm.CurrentShort() ?? Vm.Project.Shorts.First();
+        var s = Vm.CurrentShort();
+        if (s == null) return EmptyShorts();
         var stack = Col(pal);
         stack.Add(RowBetween(Lbl(Vm.Project.Shorts.Count + " Shorts", 28, 800, pal.Text), Link("Best first", () => { Vm.ResultFilter = 0; Rebuild(); })));
         var stage = new Grid { HeightRequest = Compact ? 260 : 300 };
@@ -465,7 +481,7 @@ public sealed partial class RootPage
             Margin = new Thickness(16, 8),
         });
         var swipe = new SwipeGestureRecognizer { Direction = SwipeDirection.Left };
-        swipe.Swiped += (_, _) => { if (Vm.FeedIndex < Vm.Project.Shorts.Count - 1) { Vm.FeedIndex++; Rebuild(); } };
+        swipe.Swiped += (_, _) => UiGuard.Run(() => { if (Vm.FeedIndex < Vm.Project.Shorts.Count - 1) { Vm.FeedIndex++; Rebuild(); } });
         stack.GestureRecognizers.Add(swipe);
         return Scroll(stack);
     }
@@ -483,9 +499,7 @@ public sealed partial class RootPage
         };
         ((View)b.Content).HorizontalOptions = LayoutOptions.Center;
         ((View)b.Content).VerticalOptions = LayoutOptions.Center;
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => click();
-        b.GestureRecognizers.Add(tap);
+        BindTap(b, click);
         return b;
     }
 
@@ -507,9 +521,7 @@ public sealed partial class RootPage
         var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, Spacing = 4, WidthRequest = 52, MinimumHeightRequest = 44 };
         col.Add(circle);
         col.Add(Lbl(label, 11, 650, DesignTokens.VideoWhite));
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => click();
-        col.GestureRecognizers.Add(tap);
+        BindTap(col, click);
         SemanticProperties.SetDescription(col, label);
         return col;
     }
@@ -579,14 +591,12 @@ public sealed partial class RootPage
             col.Add(Icon(t.Item1, DesignTokens.VideoWhite, 16));
             col.Add(Lbl(t.Item2, 11, 650, DesignTokens.VideoWhite));
             string name = t.Item2;
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
+            BindTap(col, () =>
             {
                 if (name == "Captions") Vm.Go(AppScreen.Captions);
                 else if (name == "Reframe") _ = Reframe();
                 else if (name == "Trim") Split();
-            };
-            col.GestureRecognizers.Add(tap);
+            });
             rail.Add(col);
         }
         g.Add(rail);
@@ -604,9 +614,7 @@ public sealed partial class RootPage
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 999 },
             Content = Lbl(text, 12, 700, DesignTokens.VideoWhite),
         };
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => click();
-        b.GestureRecognizers.Add(tap);
+        BindTap(b, click);
         return b;
     }
 
@@ -662,8 +670,7 @@ public sealed partial class RootPage
             bool danger = tools[i].Item2 == "Delete";
             col.Add(Icon(tools[i].Item1, danger ? pal.Danger : pal.Text, 17));
             col.Add(Lbl(tools[i].Item2, 11, 600, danger ? pal.Danger : pal.Text));
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
+            BindTap(col, () =>
             {
                 string name = tools[k].Item2;
                 if (name == "Split" || name == "Trim") Split();
@@ -672,8 +679,7 @@ public sealed partial class RootPage
                 else if (name == "Clean up") _ = CleanSpeech();
                 else if (name == "Captions") Vm.Go(AppScreen.Captions);
                 else if (name == "Speed") { Vm.ExportFps = Vm.ExportFps == 30 ? 60 : 30; Rebuild(); }
-            };
-            col.GestureRecognizers.Add(tap);
+            });
             SemanticProperties.SetDescription(col, tools[i].Item2);
             g.Add(col, i, 0);
         }
@@ -693,16 +699,14 @@ public sealed partial class RootPage
             var col = new VerticalStackLayout { HorizontalOptions = LayoutOptions.Center, MinimumHeightRequest = 44 };
             col.Add(Icon(items[i].Item1, on ? pal.GoldText : pal.Text, 18));
             col.Add(Lbl(items[i].Item2, 11, on ? 750 : 550, on ? pal.GoldText : pal.Text));
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
+            BindTap(col, () =>
             {
                 Vm.EditorTool = items[k].Item2;
                 if (items[k].Item2 == "Captions") Vm.Go(AppScreen.Captions);
                 else if (items[k].Item2 == "Timeline") { Vm.TimelineMode = true; Vm.Go(AppScreen.Timeline); }
                 else if (items[k].Item2 == "Reframe") _ = Reframe();
                 else Rebuild();
-            };
-            col.GestureRecognizers.Add(tap);
+            });
             g.Add(col, i, 0);
         }
         return g;
@@ -712,6 +716,8 @@ public sealed partial class RootPage
     {
         var pal = ThemeService.Pal;
         var wrap = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, Padding = new Thickness(12, 4, 12, 12) };
+        if (Vm.Project.Words.Count == 0)
+            wrap.Add(Lbl("No words yet", 15, 500, pal.Text2));
         foreach (var w in Vm.Project.Words)
         {
             bool active = Vm.Time >= w.Start && Vm.Time < w.End;
@@ -719,13 +725,11 @@ public sealed partial class RootPage
             if (w.Struck) lab.TextDecorations = TextDecorations.Strikethrough;
             if (active) lab.BackgroundColor = ThemeService.C(pal.Gold);
             var id = w.Id;
-            var tap = new TapGestureRecognizer();
-            tap.Tapped += (_, _) =>
+            BindTap(lab, () =>
             {
                 Vm.Edit(p => MobileTranscript.Strike(p, id));
                 Haptics.Play(HapticKind.WordsCut);
-            };
-            lab.GestureRecognizers.Add(tap);
+            });
             lab.MinimumHeightRequest = 44;
             SemanticProperties.SetDescription(lab, w.Struck ? "Restore " + w.Text : "Cut " + w.Text);
             wrap.Add(lab);
@@ -779,9 +783,7 @@ public sealed partial class RootPage
                     Content = new BoxView { Color = ThemeService.C(hex), WidthRequest = 22, HeightRequest = 22, CornerRadius = 11, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
                 };
                 string pick = hex;
-                var tap = new TapGestureRecognizer();
-                tap.Tapped += (_, _) => { Vm.Project.CaptionHighlight = pick; Haptics.Play(HapticKind.Preset); Rebuild(); };
-                hit.GestureRecognizers.Add(tap);
+                BindTap(hit, () => { Vm.Project.CaptionHighlight = pick; Haptics.Play(HapticKind.Preset); Rebuild(); });
                 SemanticProperties.SetDescription(hit, "Highlight " + hex);
                 colors.Add(hit);
             }
@@ -800,7 +802,8 @@ public sealed partial class RootPage
             box.Add(Lbl("Words pop as they are spoken.", 13, 500, pal.Text2));
         }
         box.Add(RowBetween(Lbl("Words on screen", 13, 500, pal.Text2), Seg(new[] { "1", "2", "3" }, Vm.WordsOnScreen - 1, i => Vm.WordsOnScreen = i + 1)));
-        box.Add(GoldBtn("Apply to all " + Math.Max(1, Vm.Project.Shorts.Count) + " Shorts", () => { Vm.SheetOpen = false; Vm.Go(AppScreen.Editor); }));
+        int shortCount = Vm.Project.Shorts.Count;
+        box.Add(GoldBtn(shortCount == 0 ? "Apply captions" : "Apply to all " + shortCount + " Shorts", () => { Vm.SheetOpen = false; Vm.Go(AppScreen.Editor); }));
         box.Add(GhostBtn("Done", () => { Vm.SheetOpen = false; Vm.Go(AppScreen.Editor); }));
         return new Grid { VerticalOptions = LayoutOptions.End, Children = { box } };
     }
@@ -826,9 +829,7 @@ public sealed partial class RootPage
                 }
             },
         };
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => { Vm.Project.CaptionPreset = DesignTokens.CaptionPresetIds[i]; Haptics.Play(HapticKind.Preset); Rebuild(); };
-        tile.GestureRecognizers.Add(tap);
+        BindTap(tile, () => { Vm.Project.CaptionPreset = DesignTokens.CaptionPresetIds[i]; Haptics.Play(HapticKind.Preset); Rebuild(); });
         SemanticProperties.SetDescription(tile, DesignTokens.CaptionPresets[i] + (on ? ", selected" : ""));
         return tile;
     }
@@ -853,7 +854,7 @@ public sealed partial class RootPage
             HeightRequest = 72,
             AutoSize = EditorAutoSizeOption.TextChanges,
         };
-        caption.TextChanged += (_, e) => Vm.PostCaption = e.NewTextValue ?? "";
+        caption.TextChanged += (_, e) => UiGuard.Run(() => Vm.PostCaption = e.NewTextValue ?? "");
         box.Add(caption);
         box.Add(Link("Suggest", () =>
         {
@@ -895,7 +896,7 @@ public sealed partial class RootPage
     View ToggleOnly(bool on, Action<bool> set)
     {
         var sw = new Switch { IsToggled = on, OnColor = ThemeService.C(ThemeService.Pal.Gold) };
-        sw.Toggled += (_, e) => set(e.Value);
+        sw.Toggled += (_, e) => UiGuard.Run(() => set(e.Value));
         return sw;
     }
 
@@ -927,7 +928,7 @@ public sealed partial class RootPage
                 catch (Exception ex) { await ShowError("Connect", ex); }
             }));
         }
-        stack.Add(Lbl("V-Edit 0.2.0", 11, 500, pal.Text2));
+        stack.Add(Lbl("V-Edit 0.2.1", 11, 500, pal.Text2));
         return Scroll(stack);
     }
 
@@ -936,8 +937,17 @@ public sealed partial class RootPage
         var pal = ThemeService.Pal;
         var stack = Col(pal);
         stack.Add(Lbl("Calendar", 22, 800, pal.Text));
-        stack.Add(Lbl(Vm.SchedulePost ? "Sun, Jan 3 · 9:00 AM · " + (Vm.CurrentShort()?.Title ?? Vm.Project.Name) : "No posts scheduled yet.", 15, 400, pal.Text));
-        stack.Add(GoldBtn("Schedule this Short", () => { Vm.SchedulePost = true; Vm.Go(AppScreen.Export); }));
+        var current = Vm.CurrentShort();
+        if (current == null)
+        {
+            stack.Add(Lbl("No Shorts yet. Find Shorts before you schedule a post.", 15, 400, pal.Text));
+            stack.Add(GoldBtn("Find Shorts", () => Vm.Go(AppScreen.ClipSetup)));
+        }
+        else
+        {
+            stack.Add(Lbl(Vm.SchedulePost ? "Sun, Jan 3 · 9:00 AM · " + current.Title : "No posts scheduled yet.", 15, 400, pal.Text));
+            stack.Add(GoldBtn("Schedule this Short", () => { Vm.SchedulePost = true; Vm.Go(AppScreen.Export); }));
+        }
         return Scroll(stack);
     }
 
@@ -956,16 +966,14 @@ public sealed partial class RootPage
         var pal = ThemeService.Pal;
         var stack = Col(pal);
         var e = new Entry { Placeholder = "Search projects or paste a link", Text = Vm.Query, TextColor = ThemeService.C(pal.Text), PlaceholderColor = ThemeService.C(pal.Text2), MinimumHeightRequest = 44 };
-        e.TextChanged += (_, a) => Vm.Query = a.NewTextValue ?? "";
-        e.Completed += (_, _) => Rebuild();
+        e.TextChanged += (_, a) => UiGuard.Run(() => Vm.Query = a.NewTextValue ?? "");
+        e.Completed += (_, _) => UiGuard.Run(Rebuild);
         stack.Add(e);
         foreach (var p in Vm.FilteredLibrary())
         {
             var row = Lbl(p.Name, 15, 600, pal.Text);
-            var tap = new TapGestureRecognizer();
             var proj = p;
-            tap.Tapped += (_, _) => { Vm.Project = proj; Vm.Go(AppScreen.ClipSetup); };
-            row.GestureRecognizers.Add(tap);
+            BindTap(row, () => { Vm.Project = proj; Vm.Go(AppScreen.ClipSetup); });
             row.MinimumHeightRequest = 44;
             stack.Add(row);
         }
@@ -993,9 +1001,7 @@ public sealed partial class RootPage
         title.LineBreakMode = LineBreakMode.TailTruncation;
         stack.Add(title);
         stack.Add(Lbl(Fmt(p.Media.FirstOrDefault()?.Duration ?? p.Duration) + " · " + p.Shorts.Count + " Shorts", 11, 500, pal.Text2));
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += (_, _) => { Vm.Project = p; Vm.Go(AppScreen.Editor); };
-        stack.GestureRecognizers.Add(tap);
+        BindTap(stack, () => { Vm.Project = p; Vm.Go(AppScreen.Editor); });
         return stack;
     }
 
