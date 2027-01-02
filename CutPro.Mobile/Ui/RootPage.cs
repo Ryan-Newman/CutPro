@@ -76,6 +76,11 @@ public sealed partial class RootPage : ContentPage
             }
             foreach (var project in Vm.Library) AttachSample(project);
             AttachSample(Vm.Project);
+            foreach (var project in Vm.Library.Append(Vm.Project).Distinct())
+            {
+                foreach (var media in project.Media.Where(m => m.Kind == MobileMediaKind.Video && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path)))
+                    await PlatformMedia.EnsureFramesAsync(media, Path.Combine(FileSystem.AppDataDirectory, "CutPro", "thumbs"));
+            }
             Rebuild();
             await ShotRunner.RunIfRequested(this);
             await ExportCheck.RunIfRequested();
@@ -731,18 +736,34 @@ public sealed partial class RootPage : ContentPage
 
     View Thumb(int k, double w, double h, string? path = null)
     {
-        var img = new Image
+        bool sample = FrameLibrary.UsesSampleArt(Vm.Project);
+        var source = FrameLibrary.Poster(k, path, allowSample: sample);
+        View face;
+        if (source != null)
         {
-            Source = FrameLibrary.Poster(k, path),
-            Aspect = Aspect.AspectFill,
-            BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
-        };
+            face = new Image
+            {
+                Source = source,
+                Aspect = Aspect.AspectFill,
+                BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
+            };
+        }
+        else
+        {
+            face = new Grid
+            {
+                BackgroundColor = ThemeService.C(ThemeService.Pal.Raised),
+                Children = { Icon("film", ThemeService.Pal.Text2, 22) },
+            };
+            ((View)((Grid)face).Children[0]).HorizontalOptions = LayoutOptions.Center;
+            ((View)((Grid)face).Children[0]).VerticalOptions = LayoutOptions.Center;
+        }
         var box = new Border
         {
             StrokeThickness = 0,
             Padding = 0,
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = (float)DesignTokens.RadiusClip(Vm.Layout) },
-            Content = img,
+            Content = face,
         };
         if (w > 0) box.WidthRequest = w;
         if (h > 0) box.HeightRequest = h;
@@ -755,7 +776,11 @@ public sealed partial class RootPage : ContentPage
         for (int i = 0; i < frames; i++)
         {
             row.ColumnDefinitions.Add(Star());
-            row.Add(new Image { Source = FrameLibrary.FilmFrame(i), Aspect = Aspect.AspectFill, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) }, i, 0);
+            var source = FrameLibrary.FilmFrame(Vm.Project, i, frames);
+            View cell = source != null
+                ? new Image { Source = source, Aspect = Aspect.AspectFill, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) }
+                : new Grid { BackgroundColor = ThemeService.C(ThemeService.Pal.Raised), Children = { Icon("film", ThemeService.Pal.Text2, 14) } };
+            row.Add(cell, i, 0);
         }
         return row;
     }
@@ -783,7 +808,8 @@ public sealed partial class RootPage : ContentPage
     {
         foreach (var media in project.Media)
         {
-            if (string.IsNullOrWhiteSpace(media.Path) || !File.Exists(media.Path))
+            // Only the seeded demo library has an empty path. A user import keeps its own file.
+            if (string.IsNullOrWhiteSpace(media.Path))
                 media.Path = SampleMedia.VideoPath;
         }
     }

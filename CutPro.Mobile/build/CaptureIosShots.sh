@@ -175,8 +175,20 @@ run_import() {
   xcrun simctl bootstatus "$udid" -b
   xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
   xcrun simctl install "$udid" "$APP"
-  SIMCTL_CHILD_VEDIT_IMPORT=1 SIMCTL_CHILD_VEDIT_LAYOUT=B SIMCTL_CHILD_VEDIT_MODE=dark \
-    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_IMPORT 1 -VEDIT_LAYOUT B -VEDIT_MODE dark || true
+  local video="$OUT/portrait-import.mov"
+  if [[ ! -f "$video" ]]; then
+    if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q hevc_videotoolbox; then
+      ffmpeg -y -v error -f lavfi -i "color=c=0x00C2A8:s=720x1280:d=2:r=30" -c:v hevc_videotoolbox -tag:v hvc1 "$video"
+    else
+      ffmpeg -y -v error -f lavfi -i "color=c=0x00C2A8:s=720x1280:d=2:r=30" -c:v libx264 -pix_fmt yuv420p "$video"
+    fi
+  fi
+  local data=""
+  data="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
+  mkdir -p "$data/Documents"
+  cp "$video" "$data/Documents/portrait-import.mov"
+  SIMCTL_CHILD_VEDIT_IMPORT=1 SIMCTL_CHILD_VEDIT_LAYOUT=B SIMCTL_CHILD_VEDIT_MODE=dark SIMCTL_CHILD_VEDIT_IMPORT_FILE="$data/Documents/portrait-import.mov" \
+    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_IMPORT 1 -VEDIT_LAYOUT B -VEDIT_MODE dark -VEDIT_IMPORT_FILE "$data/Documents/portrait-import.mov" || true
   local dest=""
   dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
   for i in $(seq 1 60); do
@@ -196,6 +208,30 @@ run_import() {
     echo "import smoke wrote an error file for $size" | tee -a "$OUT/FAILED.txt"
     find "$OUT/$size/import" -name '*.error.txt' -exec cat {} \;
   fi
+  python3 - "$OUT/$size/import" <<'PY' || echo "imported frames are still sample art on $size" | tee -a "$OUT/FAILED.txt"
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+shots = [root / "import_ClipFeed_home_imported.png", root / "import_ClipFeed_autoclip.png", root / "import_ClipFeed_editor.png"]
+failed = False
+for shot in shots:
+    if not shot.exists():
+        print("missing", shot)
+        failed = True
+        continue
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(shot),
+        "-vf", "crop=iw*0.4:ih*0.12:iw*0.3:ih*0.28,scale=12:8,format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "-",
+    ])
+    pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    teal = sum(1 for r, g, b in pixels if g > 120 and b > 90 and r < 80)
+    brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
+    print(f"{shot.name} teal={teal} brown={brown} n={len(pixels)}")
+    if teal < len(pixels) * 0.35 or brown > len(pixels) * 0.25:
+        failed = True
+if failed:
+    sys.exit(1)
+PY
   xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
 }
 

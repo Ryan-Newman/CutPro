@@ -193,9 +193,15 @@ done
 
 adb shell am force-stop app.vedit.mobile || true
 adb shell pm clear app.vedit.mobile
+ffmpeg -y -v error -f lavfi -i "color=c=0x00C2A8:s=720x1280:d=2:r=30" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT/portrait-import.mov"
+adb shell am start -W -n "$ACT" >/dev/null
+sleep 2
+adb shell am force-stop app.vedit.mobile || true
+adb push "$OUT/portrait-import.mov" /data/local/tmp/portrait-import.mov
+adb shell "cat /data/local/tmp/portrait-import.mov | run-as app.vedit.mobile tee files/portrait-import.mov >/dev/null"
 dest="$OUT/import"
 mkdir -p "$dest"
-adb shell am start -W -n "$ACT" --es VEDIT_IMPORT 1 --es VEDIT_LAYOUT B --es VEDIT_MODE dark
+adb shell am start -W -n "$ACT" --es VEDIT_IMPORT 1 --es VEDIT_LAYOUT B --es VEDIT_MODE dark --es VEDIT_IMPORT_FILE /data/user/0/app.vedit.mobile/files/portrait-import.mov
 ready=0
 for i in $(seq 1 60); do
   if app_has files/shots/import_ClipFeed_DONE; then ready=1; break; fi
@@ -212,6 +218,34 @@ if find "$dest" -name '*.error.txt' | grep -q .; then
   echo "import smoke wrote an error file" | tee -a "$OUT/FAILED.txt"
   find "$dest" -name '*.error.txt' -exec cat {} \;
 fi
+python3 - "$dest" <<'PY' || echo "imported frames are still sample art" | tee -a "$OUT/FAILED.txt"
+import subprocess, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+shots = {
+    "home": root / "import_ClipFeed_home_imported.png",
+    "film": root / "import_ClipFeed_autoclip.png",
+    "editor": root / "import_ClipFeed_editor.png",
+}
+failed = False
+for name, shot in shots.items():
+    if not shot.exists():
+        print("missing", shot)
+        failed = True
+        continue
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(shot),
+        "-vf", "crop=iw*0.4:ih*0.12:iw*0.3:ih*0.28,scale=12:8,format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "-",
+    ])
+    pixels = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    teal = sum(1 for r, g, b in pixels if g > 120 and b > 90 and r < 80)
+    brown = sum(1 for r, g, b in pixels if r > 40 and r < 90 and g < 70 and b < 50)
+    print(f"{name} teal={teal} brown={brown} n={len(pixels)}")
+    if teal < len(pixels) * 0.35 or brown > len(pixels) * 0.25:
+        failed = True
+if failed:
+    sys.exit(1)
+PY
 
 adb shell am force-stop app.vedit.mobile || true
 adb shell run-as app.vedit.mobile rm -rf files/export-check || true

@@ -46,6 +46,11 @@ public static class ShotRunner
             var pref = Preferences.Default.Get("vedit.shotMode", "");
             if (!string.IsNullOrWhiteSpace(pref)) return pref;
         }
+        if (key == "VEDIT_IMPORT_FILE")
+        {
+            var pref = Preferences.Default.Get("vedit.importFile", "");
+            if (!string.IsNullOrWhiteSpace(pref)) return pref;
+        }
         try
         {
             var args = Environment.GetCommandLineArgs();
@@ -287,8 +292,11 @@ public static class ShotRunner
             await Shot("home_empty");
             if (!HasText(page, "Choose video"))
                 throw new InvalidOperationException("Empty Home did not offer Choose video.");
-            VideoImport.TestVideoPath = SampleMedia.VideoPath;
-            await page.ImportVideoAsync(files: false, injected: SampleMedia.VideoPath);
+            string video = LaunchValue("VEDIT_IMPORT_FILE", "");
+            if (string.IsNullOrWhiteSpace(video) || !File.Exists(video))
+                throw new InvalidOperationException("Import smoke needs a real test video at VEDIT_IMPORT_FILE.");
+            VideoImport.TestVideoPath = video;
+            await page.ImportVideoAsync(files: false, injected: video);
             await Shot("autoclip");
             var media = RootPage.Vm.Project.Media.FirstOrDefault();
             if (media == null || !File.Exists(media.Path))
@@ -304,6 +312,14 @@ public static class ShotRunner
             await Shot("home_imported");
             if (!HasText(page, "Find Shorts"))
                 throw new InvalidOperationException("Home did not show the imported video.");
+            if (string.IsNullOrWhiteSpace(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                throw new InvalidOperationException("Imported home is missing the real thumbnail.");
+            if (FrameLibrary.FilmPath(media, 0, 8) == null)
+                throw new InvalidOperationException("Import did not write filmstrip frames.");
+            RootPage.Vm.Go(AppScreen.Editor);
+            page.Rebuild();
+            await Task.Delay(1600);
+            await Shot("editor");
         }
         catch (Exception ex)
         {

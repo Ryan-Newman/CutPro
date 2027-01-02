@@ -35,15 +35,59 @@ public static partial class PlatformMedia
             media.HasAudio = retriever.ExtractMetadata(MetadataKey.HasAudio) == "yes" || media.Kind == MobileMediaKind.Audio;
             if (media.Kind != MobileMediaKind.Audio)
             {
-                using var frame = retriever.GetFrameAtTime(200_000, Option.ClosestSync);
+                using var frame = OrientedFrame(retriever, 200_000);
                 media.ThumbnailPath = WriteThumb(frame, thumbDir, media.Id);
             }
+            EnsureFramesNativeAsync(media, thumbDir, 8).GetAwaiter().GetResult();
             return media;
         }
         catch
         {
             return null;
         }
+    }
+
+    private static partial Task EnsureFramesNativeAsync(MobileMedia media, string thumbDir, int filmFrames) =>
+        Task.Run(() =>
+        {
+            if (media.Kind != MobileMediaKind.Video || !File.Exists(media.Path)) return;
+            try
+            {
+                using var retriever = new MediaMetadataRetriever();
+                retriever.SetDataSource(media.Path);
+                if (media.Duration <= 0 && long.TryParse(retriever.ExtractMetadata(MetadataKey.Duration), out var ms))
+                    media.Duration = ms / 1000.0;
+                Directory.CreateDirectory(thumbDir);
+                if (string.IsNullOrEmpty(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                {
+                    using var frame = OrientedFrame(retriever, 200_000);
+                    media.ThumbnailPath = WriteThumb(frame, thumbDir, media.Id);
+                }
+                for (int i = 0; i < filmFrames; i++)
+                {
+                    double t = media.Duration <= 0 ? 0 : media.Duration * (i + 0.5) / filmFrames;
+                    using var frame = OrientedFrame(retriever, (long)(t * 1_000_000));
+                    WriteThumb(frame, thumbDir, media.Id + "_film_" + i);
+                }
+            }
+            catch
+            {
+                // Missing frames use the neutral placeholder.
+            }
+        });
+
+    static Bitmap? OrientedFrame(MediaMetadataRetriever retriever, long timeUs)
+    {
+        var frame = retriever.GetFrameAtTime(timeUs, Option.ClosestSync);
+        if (frame == null) return null;
+        int rotation = 0;
+        int.TryParse(retriever.ExtractMetadata(MetadataKey.VideoRotation), out rotation);
+        if (rotation == 0) return frame;
+        var matrix = new Matrix();
+        matrix.PostRotate(rotation);
+        var rotated = Bitmap.CreateBitmap(frame, 0, 0, frame.Width, frame.Height, matrix, true);
+        if (!ReferenceEquals(rotated, frame)) frame.Dispose();
+        return rotated;
     }
 
     private static partial Task<RgbFrame?> GrabRgbNativeAsync(string path, double seconds, int width)

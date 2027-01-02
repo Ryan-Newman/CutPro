@@ -96,8 +96,8 @@ public sealed partial class PreviewHost : Grid
             else if (media != null && media.Kind == MobileMediaKind.Image && File.Exists(media.Path))
                 fallback.Source = ImageSource.FromFile(media.Path);
             else
-                fallback.Source = SampleMedia.Poster(0);
-            fallback.BackgroundColor = ThemeService.C("#3B2A1A");
+                fallback.Source = SampleMedia.IsSample(media?.Path) ? SampleMedia.Poster(0) : null;
+            fallback.BackgroundColor = ThemeService.C(ThemeService.Pal.Raised);
         }
 
         var t = project.Titles.FirstOrDefault(x => time >= x.Start && time < x.Start + x.Duration);

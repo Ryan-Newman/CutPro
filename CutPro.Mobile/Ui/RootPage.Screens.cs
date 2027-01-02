@@ -436,7 +436,7 @@ public sealed partial class RootPage
         var g = new Grid { BackgroundColor = ThemeService.C(ThemeService.Pal.Bg) };
         g.Add(new Image
         {
-            Source = FrameLibrary.Poster(Vm.FeedIndex, s.ThumbnailPath),
+            Source = FrameLibrary.Poster(Vm.FeedIndex, s.ThumbnailPath ?? Vm.Project.Media.FirstOrDefault()?.ThumbnailPath, FrameLibrary.UsesSampleArt(Vm.Project)),
             Aspect = Aspect.AspectFill,
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,

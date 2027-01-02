@@ -69,7 +69,10 @@ public sealed class EditorSession
             return;
         }
         if (media.Duration <= 0) media.Duration = media.Kind == MobileMediaKind.Image ? 3 : 5;
+        if (media.Kind == MobileMediaKind.Video)
+            await PlatformMedia.EnsureFramesAsync(media, ThumbDir);
         MobileTimeline.AddClip(Project, media);
+        Project.CoverThumb = media.ThumbnailPath;
     }
 
     public async Task SetMusicAsync(string sourcePath)
