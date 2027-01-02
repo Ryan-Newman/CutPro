@@ -36,14 +36,14 @@ public static class EffectTemplate
         N("W", w); N("H", h); N("FPS", fps);
         N("W2", w / 2); N("H2", h / 2); N("W3", w / 3); N("H3", h / 3); N("W4", w / 4); N("H4", h / 4);
         N("LS", Math.Round(h * 0.012));
-        vals["LUTDIR"] = lutDir.Replace('\\', '/');
-        vals["TF1"] = tf1.Replace('\\', '/');
-        vals["TF2"] = tf2.Replace('\\', '/');
+        vals["LUTDIR"] = FfPath(lutDir);
+        vals["TF1"] = FfPath(tf1);
+        vals["TF2"] = FfPath(tf2);
         string font = it.Fonts != null && it.Fonts.TryGetValue("FONT", out var f) ? f : "Anton";
         string font2 = it.Fonts != null && it.Fonts.TryGetValue("FONT2", out var f2) ? f2 : "Montserrat-Bold";
-        vals["FONT"] = EffectLibrary.FontPath(font).Replace('\\', '/');
-        vals["FONT2"] = EffectLibrary.FontPath(font2).Replace('\\', '/');
-        vals["SYMFONT"] = EffectLibrary.FontPath("Noto Sans Symbols 2").Replace('\\', '/');
+        vals["FONT"] = FfPath(EffectLibrary.FontPath(font));
+        vals["FONT2"] = FfPath(EffectLibrary.FontPath(font2));
+        vals["SYMFONT"] = FfPath(EffectLibrary.FontPath("Noto Sans Symbols 2"));
         foreach (var p in it.Params)
         {
             if (p.Type == "color")
@@ -159,6 +159,9 @@ public static class EffectTemplate
         }
         return string.Join('\n', lines);
     }
+
+    /// <summary>ffmpeg filter paths use forward slashes, and a Windows drive colon must be escaped.</summary>
+    public static string FfPath(string path) => path.Replace('\\', '/').Replace(":", "\\:");
 
     public static string WideTrack(string text)
     {
