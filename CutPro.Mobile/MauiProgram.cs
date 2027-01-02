@@ -7,6 +7,7 @@ public static class MauiProgram
 	public static MauiApp CreateMauiApp()
 	{
 		var builder = MauiApp.CreateBuilder();
+		UiGuard.Install();
 		builder
 			.UseMauiApp<App>()
 			.ConfigureFonts(fonts =>

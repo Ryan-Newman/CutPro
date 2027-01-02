@@ -254,7 +254,17 @@ public sealed class AppViewModel
         C("search filters library", vm.FilteredLibrary().Count() == 1);
         vm.FeedIndex = 0;
         vm.LikeCurrent();
-        C("like toggles", vm.Project.Shorts[0].Liked == false);
+        var liked = vm.Project.Shorts.FirstOrDefault();
+        C("like toggles", liked != null && liked.Liked == false);
+        var empty = new AppViewModel(new LayoutStore(new MemoryPrefStore()));
+        empty.Project = new MobileProject { Name = "Untitled" };
+        empty.Library.Add(empty.Project);
+        C("empty project has no current short", empty.CurrentShort() == null);
+        empty.LikeCurrent();
+        empty.SkipCurrent();
+        C("like and skip stay safe with no shorts", empty.CurrentShort() == null && empty.Project.Shorts.Count == 0);
+        empty.Go(AppScreen.Results);
+        C("clips screen opens with no shorts", empty.Screen == AppScreen.Results);
         return fail;
     }
 }

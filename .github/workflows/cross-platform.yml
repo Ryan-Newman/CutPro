@@ -101,7 +101,7 @@ jobs:
           ls -l /dev/kvm
       - name: Capture Android emulator screenshots
         uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 25
+        timeout-minutes: 40
         with:
           api-level: 34
           target: google_apis

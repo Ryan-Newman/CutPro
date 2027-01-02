@@ -133,6 +133,13 @@ for layout in B A C; do
       dump_crash "$dest"
       dump_debug
     fi
+    if find "$dest" -name '*.error.txt' | grep -q .; then
+      echo "screenshot error file for $layout $mode" | tee -a "$OUT/FAILED.txt"
+      find "$dest" -name '*.error.txt' -exec cat {} \;
+    fi
+    if [[ -f "$dest/$(layout_name "$layout")_$(mode_name "$mode")_FAIL" ]]; then
+      echo "screenshot run failed for $layout $mode" | tee -a "$OUT/FAILED.txt"
+    fi
     # Ignore unrelated system IllegalStateException lines. Fail only on an app crash.
     if grep -Eq 'FATAL EXCEPTION|The specified child already has a parent' "$dest/crash-logcat.txt" "$dest/fatal-logcat.txt" 2>/dev/null; then
       echo "Android preview crash during $layout $mode" | tee -a "$OUT/FAILED.txt"
@@ -141,6 +148,45 @@ for layout in B A C; do
       echo "Android preview crash during $layout $mode" | tee -a "$OUT/FAILED.txt"
     fi
   done
+done
+
+# Empty-library smoke: saved Untitled project, 2 clips, 0 Shorts, no sample seeding.
+adb shell am force-stop app.vedit.mobile || true
+adb shell pm clear app.vedit.mobile
+adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT B --es VEDIT_MODE dark >/dev/null
+sleep 4
+adb shell am force-stop app.vedit.mobile || true
+for layout in B A C; do
+  dest="$OUT/smoke/$layout"
+  mkdir -p "$dest"
+  adb shell am force-stop app.vedit.mobile || true
+  adb shell run-as app.vedit.mobile rm -rf files/shots || true
+  adb logcat -c || true
+  adb logcat -b crash -c || true
+  adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE dark
+  marker="files/shots/smoke_${layout}_DONE"
+  ready=0
+  for i in $(seq 1 90); do
+    if app_has "$marker"; then ready=1; break; fi
+    if app_has "files/shots/smoke_${layout}_FAIL"; then break; fi
+    if ! adb shell pidof app.vedit.mobile >/dev/null; then
+      echo "app died during empty smoke $layout" | tee -a "$OUT/FAILED.txt"
+      break
+    fi
+    sleep 2
+  done
+  pull_shots "$dest"
+  dump_crash "$dest"
+  if [[ "$ready" != "1" ]]; then
+    echo "empty smoke did not finish for $layout" | tee -a "$OUT/FAILED.txt"
+  fi
+  if find "$dest" -name '*.error.txt' | grep -q .; then
+    echo "empty smoke wrote an error file for $layout" | tee -a "$OUT/FAILED.txt"
+    find "$dest" -name '*.error.txt' -exec cat {} \;
+  fi
+  if ! adb shell pidof app.vedit.mobile >/dev/null; then
+    echo "app died during empty smoke $layout" | tee -a "$OUT/FAILED.txt"
+  fi
 done
 
 adb shell am force-stop app.vedit.mobile || true

@@ -102,6 +102,53 @@ run_one() {
     cp -R "$shots/." "$OUT/$size/$layout/$mode/" || true
   fi
   xcrun simctl io "$udid" screenshot "$OUT/$size/$layout/$mode/_framebuffer.png" || true
+  if ! ls "$OUT/$size/$layout/$mode/"*"_DONE" >/dev/null 2>&1; then
+    echo "shots did not finish for $size $layout $mode" | tee -a "$OUT/FAILED.txt"
+  fi
+  if find "$OUT/$size/$layout/$mode" -name '*.error.txt' | grep -q .; then
+    echo "screenshot error file for $size $layout $mode" | tee -a "$OUT/FAILED.txt"
+  fi
+  if ls "$OUT/$size/$layout/$mode/"*"_FAIL" >/dev/null 2>&1; then
+    echo "screenshot run failed for $size $layout $mode" | tee -a "$OUT/FAILED.txt"
+  fi
+  xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
+}
+
+run_smoke() {
+  local udid="$1" size="$2" layout="$3"
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b
+  xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
+  xcrun simctl install "$udid" "$APP"
+  SIMCTL_CHILD_VEDIT_SMOKE=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE=dark \
+    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_SMOKE 1 -VEDIT_LAYOUT "$layout" -VEDIT_MODE dark || true
+  local dest=""
+  dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
+  local shots=""
+  for i in $(seq 1 90); do
+    if [[ -f "$dest/Library/shots/smoke_${layout}_DONE" || -f "$dest/Documents/shots/smoke_${layout}_DONE" || -f "$dest/Library/Application Support/shots/smoke_${layout}_DONE" ]]; then
+      break
+    fi
+    if [[ -f "$dest/Library/shots/smoke_${layout}_FAIL" || -f "$dest/Documents/shots/smoke_${layout}_FAIL" || -f "$dest/Library/Application Support/shots/smoke_${layout}_FAIL" ]]; then
+      break
+    fi
+    sleep 2
+  done
+  for cand in "$dest/Library/shots" "$dest/Documents/shots" "$dest/Library/Application Support/shots"; do
+    if [[ -d "$cand" ]]; then shots="$cand"; break; fi
+  done
+  mkdir -p "$OUT/$size/smoke/$layout"
+  if [[ -n "$shots" ]]; then
+    cp -R "$shots/." "$OUT/$size/smoke/$layout/" || true
+  fi
+  xcrun simctl io "$udid" screenshot "$OUT/$size/smoke/$layout/_framebuffer.png" || true
+  if ! ls "$OUT/$size/smoke/$layout/"*"_DONE" >/dev/null 2>&1; then
+    echo "empty smoke did not finish for $size $layout" | tee -a "$OUT/FAILED.txt"
+  fi
+  if find "$OUT/$size/smoke/$layout" -name '*.error.txt' | grep -q .; then
+    echo "empty smoke wrote an error file for $size $layout" | tee -a "$OUT/FAILED.txt"
+    find "$OUT/$size/smoke/$layout" -name '*.error.txt' -exec cat {} \;
+  fi
   xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
 }
 
@@ -113,6 +160,10 @@ for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
       echo "shots $size $layout $mode on $(device_name "$udid")"
       run_one "$udid" "$size" "$layout" "$mode"
     done
+  done
+  for layout in B A C; do
+    echo "empty smoke $size $layout on $(device_name "$udid")"
+    run_smoke "$udid" "$size" "$layout"
   done
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 done
@@ -151,5 +202,10 @@ echo "Wrote $count screenshots under $OUT"
 if [[ "$count" -lt 8 ]]; then
   echo "Too few screenshots captured"
   find "$OUT" -type f | head -50
+  exit 1
+fi
+if [[ -f "$OUT/FAILED.txt" ]]; then
+  echo "iOS capture reported failures:"
+  cat "$OUT/FAILED.txt"
   exit 1
 fi
