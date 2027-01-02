@@ -228,10 +228,24 @@ public static partial class PlatformMedia
     static string? WriteThumb(Bitmap? bmp, string dir, string id)
     {
         if (bmp == null) return null;
-        Directory.CreateDirectory(dir);
-        string path = System.IO.Path.Combine(dir, id + ".jpg");
-        using var fs = File.Create(path);
-        bmp.Compress(Bitmap.CompressFormat.Jpeg!, 82, fs);
-        return path;
+        Bitmap? software = null;
+        try
+        {
+            // Hardware bitmaps compress to a black JPEG on the emulator.
+            if (bmp.GetConfig() == Bitmap.Config.Hardware)
+            {
+                software = bmp.Copy(Bitmap.Config.Argb8888!, false);
+                bmp = software ?? bmp;
+            }
+            Directory.CreateDirectory(dir);
+            string path = System.IO.Path.Combine(dir, id + ".jpg");
+            using var fs = File.Create(path);
+            bmp.Compress(Bitmap.CompressFormat.Jpeg!, 82, fs);
+            return path;
+        }
+        finally
+        {
+            software?.Dispose();
+        }
     }
 }

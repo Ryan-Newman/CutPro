@@ -312,8 +312,10 @@ public sealed partial class RootPage : ContentPage
             string name = Path.GetFileNameWithoutExtension(picked);
             if (string.IsNullOrWhiteSpace(name) || name.Length > 40) name = "Untitled";
             session.BeginProject(name);
-            var progress = new Progress<double>(ShowImportProgress);
+            bool copying = true;
+            var progress = new Progress<double>(fraction => { if (copying) ShowImportProgress(fraction); });
             await session.ImportAsync(picked, progress);
+            copying = false;
             await FrameLibrary.PeaksForAsync(session.Project);
             session.Save();
             Vm.Library.Clear();

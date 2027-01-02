@@ -155,6 +155,7 @@ public static class ShotRunner
         bool failed = false;
         async Task Shot(string name)
         {
+            await WaitForImportOverlay(page);
             await Task.Delay(700);
             try
             {
@@ -213,6 +214,7 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, UiGuard.LastError);
             }
+            await WaitForImportOverlay(page);
             await Task.Delay(screen is AppScreen.Editor ? 2400 : screen is AppScreen.Captions or AppScreen.Results or AppScreen.Export ? 1800 : 900);
             try
             {
@@ -252,6 +254,7 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, name, UiGuard.LastError);
             }
+            await WaitForImportOverlay(page);
             await Task.Delay(700);
             try
             {
@@ -331,6 +334,7 @@ public static class ShotRunner
         bool failed = false;
         async Task Shot(string name)
         {
+            await WaitForImportOverlay(page);
             await Task.Delay(700);
             try
             {
@@ -412,6 +416,12 @@ public static class ShotRunner
         File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
     }
 
+    static async Task WaitForImportOverlay(RootPage page)
+    {
+        for (int i = 0; i < 40 && HasText(page, "Copying video"); i++)
+            await Task.Delay(250);
+    }
+
     static void WriteError(string prefix, string name, Exception ex) =>
         File.WriteAllText(Path.Combine(OutDir, $"{prefix}_{name}.error.txt"), ex.ToString());
 
@@ -446,7 +456,10 @@ public static class ShotRunner
     static bool HasText(Element root, string text)
     {
         foreach (var node in Walk(root))
+        {
             if (node is Label label && label.Text == text) return true;
+            if (node is Button button && button.Text == text) return true;
+        }
         return false;
     }
 
