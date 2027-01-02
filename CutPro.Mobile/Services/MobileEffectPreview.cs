@@ -6,11 +6,30 @@ namespace CutPro.Mobile;
 /// <summary>Card preview of a library item on a frame grabbed from the phone's clip.</summary>
 static class MobileEffectPreview
 {
+    public static Task<byte[]?> PlaceholderPngAsync(EffectDef item, double seconds, int width)
+    {
+        int height = Math.Max(2, (int)Math.Round(width * 9 / 16.0));
+        var bgra = EffectPlaceholder.StillBgra(width, height);
+        var rgb = new byte[width * height * 3];
+        for (int i = 0, o = 0; i + 3 < bgra.Length; i += 4)
+        {
+            rgb[o++] = bgra[i + 2];
+            rgb[o++] = bgra[i + 1];
+            rgb[o++] = bgra[i];
+        }
+        return Task.FromResult(PngFromFrame(item, new RgbFrame(rgb, width, height, width * 3, 3), seconds, width));
+    }
+
     public static async Task<byte[]?> PngAsync(EffectDef item, string clipPath, double seconds, int width)
     {
         var frame = await PlatformMedia.GrabRgbAsync(clipPath, seconds, width);
         if (frame == null) return null;
-        using var still = FromRgb(frame.Value);
+        return PngFromFrame(item, frame.Value, seconds, width);
+    }
+
+    static byte[]? PngFromFrame(EffectDef item, RgbFrame frame, double seconds, int width)
+    {
+        using var still = FromRgb(frame);
         SKBitmap picture = still;
         SKBitmap? composed = null;
         try

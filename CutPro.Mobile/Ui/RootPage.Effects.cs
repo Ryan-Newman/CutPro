@@ -67,6 +67,8 @@ public sealed partial class RootPage
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         box.Add(new ScrollView { Content = grid, HeightRequest = 280 });
 
+        if (!HasUserClip())
+            box.Add(Lbl(EffectPlaceholder.Hint, 12, 600, pal.GoldText));
         if (effectsFocus != null)
         {
             box.Add(Lbl(effectsFocus.Name, 15, 750, pal.Text));
@@ -105,16 +107,16 @@ public sealed partial class RootPage
 
     async Task FillEffectPosters(List<EffectDef> items)
     {
-        string? clip = Vm.Project.Media.FirstOrDefault(m => File.Exists(m.Path))?.Path;
-        if (string.IsNullOrEmpty(clip) && File.Exists(SampleMedia.VideoPath)) clip = SampleMedia.VideoPath;
-        if (string.IsNullOrEmpty(clip)) return;
+        string? clip = UserClipPath();
         bool changed = false;
         foreach (var item in items)
         {
             if (effectPosters.ContainsKey(item.Id)) continue;
             try
             {
-                var png = await MobileEffectPreview.PngAsync(item, clip, 1.0, 320);
+                var png = clip == null
+                    ? await MobileEffectPreview.PlaceholderPngAsync(item, 1.0, 320)
+                    : await MobileEffectPreview.PngAsync(item, clip, 1.0, 320);
                 if (png == null) continue;
                 effectPosters[item.Id] = png;
                 changed = true;
@@ -122,6 +124,18 @@ public sealed partial class RootPage
             catch { }
         }
         if (changed) MainThread.BeginInvokeOnMainThread(Rebuild);
+    }
+
+    bool HasUserClip() => UserClipPath() != null;
+
+    string? UserClipPath()
+    {
+        foreach (var media in Vm.Project.Media)
+        {
+            if (!File.Exists(media.Path) || SampleMedia.IsSample(media.Path)) continue;
+            return media.Path;
+        }
+        return null;
     }
 
     void ApplyMobileEffect(EffectDef item)
