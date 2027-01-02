@@ -50,6 +50,7 @@ static class EffectsScenario
         main.OpenEffectsGallery();
         ShortsUiTest.Pump(120);
         check("gallery shows Transitions cards", main.EffectsGalleryForTest is { IsVisible: true });
+        ShortsUiTest.Pump(800);
         check("transition cards preview the clip, not a placeholder shape", main.GalleryPreviewIsClipForTest());
         main.ShowPackForTest("scripture-essentials");
         ShortsUiTest.Pump(80);
@@ -58,18 +59,18 @@ static class EffectsScenario
 
         var ed = main.EditorForTest;
         EnsureTwoClips(main);
-        var leak = EffectsCatalog.BuiltIn.First(i => i.Name == "Light Leak Gold");
+        var leak = EffectsGalleryItems.All.First(i => i.Name == "Light Leak Burn");
         main.DropEffectsItem(leak.Id, FirstCut(ed));
         ShortsUiTest.Pump(80);
-        check("drag-drop applies Light Leak Gold", ed.Clips.Any(c => c.TransIn != null || c.TransOut != null));
+        check("drag-drop applies Light Leak Burn", ed.Clips.Any(c => c.TransIn != null || c.TransOut != null));
 
         ed.Undo();
         main.OpenEffectsGallery(EffectsCat.Trans);
-        var dissolve = EffectsCatalog.BuiltIn.First(i => i.Name == "Cross Dissolve");
+        var dissolve = EffectsGalleryItems.All.First(i => i.Name == "Cross Dissolve");
         main.ApplyGalleryItem(dissolve);
         check("Enter-path apply puts Cross Dissolve on a cut", ed.Clips.Any(c => c.TransIn != null || c.TransOut != null));
 
-        var title = EffectsCatalog.BuiltIn.First(i => i.Name == "Scripture lower third");
+        var title = EffectsGalleryItems.All.First(i => i.Name == "Scripture Lower Third");
         main.ApplyGalleryItem(title);
         check("lower third lands on the timeline", ed.Clips.Any(c => c.Kind == ClipKind.Text));
 
@@ -186,13 +187,13 @@ static class EffectsScenario
                 main.SearchEffectsForTest("");
                 PackStore.ForceOffline = false;
                 setup();
-                ShortsUiTest.Pump(160);
+                ShortsUiTest.Pump(900);
                 SaveShot(main, Path.Combine(dir, $"B-{name}-{tag}.png"));
             }
             Shot("Browse", () => { main.ClearGalleryAppliedForTest(); main.OpenEffectsGallery(EffectsCat.Trans); });
-            Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsCatalog.BuiltIn.First(i => i.Name == "Scripture lower third"); main.ApplyGalleryItem(t); main.OpenGalleryInspectorForTest(); });
+            Shot("Inspector", () => { main.OpenEffectsGallery(EffectsCat.Titles); var t = EffectsGalleryItems.All.First(i => i.Name == "Scripture Lower Third"); main.ApplyGalleryItem(t); main.OpenGalleryInspectorForTest(); });
             Shot("Pack", () => { PackStore.ForgetDownloadsForTest(); main.OpenEffectsGallery(EffectsCat.Packs); main.ShowPackForTest("scripture-essentials"); });
-            Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); main.ApplyGalleryItem(EffectsCatalog.BuiltIn.First(i => i.Name == "Light Leak Gold")); });
+            Shot("Applied", () => { main.OpenEffectsGallery(EffectsCat.Trans); main.ApplyGalleryItem(EffectsGalleryItems.All.First(i => i.Name == "Light Leak Burn")); });
             Shot("States", () => { main.OpenEffectsGallery(EffectsCat.Trans); main.ShowGalleryStatesForTest(); });
             PackStore.ForceOffline = false;
         }
