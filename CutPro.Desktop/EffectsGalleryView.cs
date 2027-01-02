@@ -501,6 +501,20 @@ public sealed class EffectsGalleryView : UserControl
         _ => "Transitions",
     };
 
+    static string KindHeading(string category) => category switch
+    {
+        "transition" => "Transition",
+        "title" => "Title",
+        "text-animation" => "Text animation",
+        "caption-style" => "Caption style",
+        "effect" => "Effect",
+        "color-look" => "Look",
+        "overlay" => "Overlay",
+        "sticker" => "Sticker",
+        "sfx" => "Sound",
+        _ => "Effect",
+    };
+
     string CategoryShort() => cat switch
     {
         "title" => "Titles",
@@ -866,7 +880,7 @@ public sealed class EffectsGalleryView : UserControl
             anyLook = true;
             look.Children.Add(PositionGrid(p));
         }
-        if (anyLook) inspector.Children.Add(Section(p, "Look", look));
+        if (anyLook) inspector.Children.Add(Section(p, KindHeading(focus.Category), look));
         if (focus.Category is "title" or "text-animation" or "caption-style")
         {
             var anim = new WrapPanel();
