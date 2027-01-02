@@ -1,0 +1,44 @@
+{
+  "format": "veffect/1",
+  "id": "tr.soft-wipe-left",
+  "name": "Soft Wipe Left",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.6
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "masks": [
+        {
+          "id": "m",
+          "type": "rect",
+          "x": [
+            {
+              "t": 0,
+              "v": 1080
+            },
+            {
+              "t": 0.6,
+              "v": 540.0
+            }
+          ],
+          "y": 960.0,
+          "w": 1080,
+          "h": 1920
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA"
+    }
+  ]
+}

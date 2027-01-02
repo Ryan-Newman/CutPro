@@ -1,0 +1,61 @@
+{
+  "format": "veffect/1",
+  "id": "tr.punch-cut",
+  "name": "Punch-In Cut",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.08
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "transform": {
+        "scale": [
+          {
+            "t": 0,
+            "v": 140
+          },
+          {
+            "t": 0.08,
+            "v": 100
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.08,
+            "v": 1
+          }
+        ]
+      },
+      "motionBlur": true
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA",
+      "transform": {
+        "scale": [
+          {
+            "t": 0,
+            "v": 100
+          },
+          {
+            "t": 0.08,
+            "v": 140
+          }
+        ]
+      },
+      "motionBlur": true
+    }
+  ]
+}

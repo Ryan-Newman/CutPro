@@ -1,0 +1,35 @@
+{
+  "format": "veffect/1",
+  "id": "fx.zoom-punch",
+  "name": "Zoom Punch",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.6
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "clip",
+      "type": "video",
+      "source": "clip",
+      "transform": {
+        "scale": [
+          {
+            "t": 0,
+            "v": 120
+          },
+          {
+            "t": 0.6,
+            "v": 100,
+            "ease": {
+              "preset": "Ease out"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "kind": "effect"
+}

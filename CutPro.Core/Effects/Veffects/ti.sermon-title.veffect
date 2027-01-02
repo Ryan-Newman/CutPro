@@ -1,0 +1,218 @@
+{
+  "format": "veffect/1",
+  "id": "ti.sermon-title",
+  "name": "Sermon Title Card",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 4
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "PEACE, BE STILL",
+      "label": "Title"
+    },
+    {
+      "id": "sub",
+      "type": "text",
+      "default": "Mark 4:39 KJV",
+      "label": "Subtitle"
+    },
+    {
+      "id": "color",
+      "type": "color",
+      "default": "#F0D05A",
+      "label": "Accent"
+    }
+  ],
+  "layers": [
+    {
+      "id": "sub",
+      "type": "text",
+      "text": "{sub}",
+      "fill": "#FFFFFF",
+      "font": "Montserrat-Bold",
+      "fontSize": 58,
+      "transform": {
+        "position": [
+          540,
+          1080
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "{color}",
+      "font": "Anton",
+      "fontSize": 144,
+      "motionBlur": true,
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              540,
+              960
+            ]
+          },
+          {
+            "t": 0.6,
+            "v": [
+              540,
+              900
+            ],
+            "ease": {
+              "preset": "Back",
+              "in": [
+                0.34,
+                1.56,
+                0.64,
+                1
+              ]
+            }
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "rule",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 648,
+        "h": 6,
+        "fill": "{color}"
+      },
+      "transform": {
+        "position": [
+          540,
+          826
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dim",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 1080,
+        "h": 1920,
+        "fill": "#73000000"
+      },
+      "transform": {
+        "position": [
+          540,
+          960
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ],
+  "kind": "title"
+}

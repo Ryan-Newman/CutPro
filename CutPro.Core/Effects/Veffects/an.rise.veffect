@@ -1,0 +1,81 @@
+{
+  "format": "veffect/1",
+  "id": "an.rise",
+  "name": "Rise Up",
+  "kind": "title",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 2.5
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "PEACE, BE STILL",
+      "label": "Title"
+    }
+  ],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#FFFFFF",
+      "font": "Anton",
+      "fontSize": 140,
+      "transform": {
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              540,
+              1040
+            ]
+          },
+          {
+            "t": 0.45,
+            "v": [
+              540,
+              960
+            ],
+            "ease": {
+              "preset": "Ease out"
+            }
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 2.15,
+            "v": 1
+          },
+          {
+            "t": 2.5,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

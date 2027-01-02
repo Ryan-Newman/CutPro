@@ -13,6 +13,7 @@ Schema: [`veffects.schema.json`](veffects.schema.json).
 | `format` | string | `veffect/1` |
 | `id` | string | Stable preset id |
 | `name` | string | Card Gallery label |
+| `kind` | string | Optional. `transition`, `title`, `effect`, or `overlay`. Older readers ignore it. |
 | `canvas` | object | `w`, `h`, `fps`, `duration` (seconds) |
 | `controls` | array | Essential Graphics-style exposed controls |
 | `layers` | array | Top of the stack first |
@@ -29,6 +30,12 @@ Layer strings may contain `{id}` tokens. Studio and the Card Gallery fill them f
 ## Layers
 
 MVP types: `video`, `text`, `shape`, `image`, `adjustment`.
+
+Additive `veffect/1` types: `shader` (built-in `shader` name plus optional `uniforms`).
+
+Video `source` may be `clip`, `clipA`, or `clipB`. Transitions use `clipA` and `clipB`. A preview that only has `clip` falls back to that file for both sides.
+
+Any layer may carry an `effects` array. Known types: `blur`, `invert`, `vignette`, `pixelate`, `rgbSplit`, `glow`, `noise`, `sharpen`. Unknown types are skipped.
 
 Reserved types (parsed, not rendered, never faked): `cutout`, `tracker`.
 

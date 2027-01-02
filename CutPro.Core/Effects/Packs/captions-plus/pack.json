@@ -1,0 +1,32 @@
+{
+  "schema": "vedit.pack/2",
+  "id": "captions-plus",
+  "name": "Captions Plus",
+  "blurb": "12 new caption styles on top of the 6 viral presets",
+  "tier": "Free",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+  "creator": "V-Edit Studio",
+  "builtin": true,
+  "items": 12,
+  "itemIds": [
+    "cap.bold-impact",
+    "cap.one-word",
+    "cap.sermon-serif",
+    "cap.minimal",
+    "cap.highlighter",
+    "cap.black-box",
+    "cap.neon",
+    "cap.typewriter",
+    "cap.stacked-pop",
+    "cap.scripture",
+    "cap.marker",
+    "cap.karaoke-sweep"
+  ],
+  "license": {
+    "spdx": "LicenseRef-VEdit-App",
+    "monetizedUse": true,
+    "resale": false,
+    "redistributeInApp": true
+  }
+}

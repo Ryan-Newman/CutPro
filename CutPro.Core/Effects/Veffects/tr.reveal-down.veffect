@@ -1,0 +1,44 @@
+{
+  "format": "veffect/1",
+  "id": "tr.reveal-down",
+  "name": "Card Reveal Down",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.45
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "masks": [
+        {
+          "id": "m",
+          "type": "rect",
+          "x": 540.0,
+          "y": [
+            {
+              "t": 0,
+              "v": 1920
+            },
+            {
+              "t": 0.45,
+              "v": 960.0
+            }
+          ],
+          "w": 1080,
+          "h": 1920
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA"
+    }
+  ]
+}

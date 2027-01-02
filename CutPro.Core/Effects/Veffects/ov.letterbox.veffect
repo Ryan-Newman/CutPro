@@ -1,0 +1,53 @@
+{
+  "format": "veffect/1",
+  "id": "ov.letterbox",
+  "name": "Letterbox 2.39",
+  "kind": "overlay",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 3
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "top",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 1080,
+        "h": 230,
+        "fill": "#FF000000"
+      },
+      "transform": {
+        "position": [
+          540,
+          115
+        ]
+      }
+    },
+    {
+      "id": "bot",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 1080,
+        "h": 230,
+        "fill": "#FF000000"
+      },
+      "transform": {
+        "position": [
+          540,
+          1805
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

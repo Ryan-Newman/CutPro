@@ -1,0 +1,37 @@
+{
+  "format": "veffect/1",
+  "id": "tr.dissolve",
+  "name": "Cross Dissolve",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.6
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "transform": {
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.6,
+            "v": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA"
+    }
+  ],
+  "kind": "transition"
+}

@@ -1,0 +1,44 @@
+{
+  "format": "veffect/1",
+  "id": "tr.wipe-left",
+  "name": "Wipe Left",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.5
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "masks": [
+        {
+          "id": "m",
+          "type": "rect",
+          "x": [
+            {
+              "t": 0,
+              "v": 1080
+            },
+            {
+              "t": 0.5,
+              "v": 540.0
+            }
+          ],
+          "y": 960.0,
+          "w": 1080,
+          "h": 1920
+        }
+      ]
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "format": "veffect/1",
+  "id": "tr.spin",
+  "name": "Spin Blur",
+  "kind": "transition",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 0.45
+  },
+  "controls": [],
+  "layers": [
+    {
+      "id": "b",
+      "type": "video",
+      "source": "clipB",
+      "transform": {
+        "rotation": [
+          {
+            "t": 0,
+            "v": -25
+          },
+          {
+            "t": 0.45,
+            "v": 0
+          }
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.45,
+            "v": 1
+          }
+        ]
+      },
+      "motionBlur": true
+    },
+    {
+      "id": "a",
+      "type": "video",
+      "source": "clipA",
+      "transform": {
+        "rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.45,
+            "v": 25
+          }
+        ],
+        "scale": [
+          {
+            "t": 0,
+            "v": 100
+          },
+          {
+            "t": 0.45,
+            "v": 120
+          }
+        ]
+      },
+      "motionBlur": true
+    }
+  ]
+}

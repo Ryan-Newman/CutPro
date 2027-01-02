@@ -1,0 +1,60 @@
+{
+  "format": "veffect/1",
+  "id": "ti.progress-bar",
+  "name": "Progress Bar Timer",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 30
+  },
+  "controls": [
+    {
+      "id": "color",
+      "type": "color",
+      "default": "#F0D05A",
+      "label": "Accent"
+    }
+  ],
+  "layers": [
+    {
+      "id": "bar",
+      "type": "shape",
+      "shape": {
+        "kind": "rect",
+        "w": 1080,
+        "h": 10,
+        "fill": "{color}"
+      },
+      "transform": {
+        "anchor": [
+          0,
+          0.5
+        ],
+        "position": [
+          {
+            "t": 0,
+            "v": [
+              -1080,
+              5
+            ]
+          },
+          {
+            "t": 30,
+            "v": [
+              0,
+              5
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ],
+  "kind": "title"
+}

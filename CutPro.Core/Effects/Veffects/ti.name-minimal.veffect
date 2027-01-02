@@ -1,0 +1,110 @@
+{
+  "format": "veffect/1",
+  "id": "ti.name-minimal",
+  "name": "Name, Minimal Line",
+  "kind": "title",
+  "canvas": {
+    "w": 1080,
+    "h": 1920,
+    "fps": 30,
+    "duration": 4
+  },
+  "controls": [
+    {
+      "id": "text",
+      "type": "text",
+      "default": "Ryan Newman",
+      "label": "Title"
+    },
+    {
+      "id": "sub",
+      "type": "text",
+      "default": "Evangelist",
+      "label": "Subtitle"
+    }
+  ],
+  "layers": [
+    {
+      "id": "sub",
+      "type": "text",
+      "text": "{sub}",
+      "fill": "#FFFFFF",
+      "font": "Montserrat-Bold",
+      "fontSize": 42,
+      "transform": {
+        "position": [
+          540.0,
+          990
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "text": "{text}",
+      "fill": "#FFFFFF",
+      "font": "Anton",
+      "fontSize": 128,
+      "transform": {
+        "position": [
+          540.0,
+          900
+        ],
+        "opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.35,
+            "v": 1,
+            "ease": {
+              "preset": "Smooth"
+            }
+          },
+          {
+            "t": 3.65,
+            "v": 1
+          },
+          {
+            "t": 4,
+            "v": 0,
+            "ease": {
+              "preset": "Smooth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Your clip",
+      "source": "clip"
+    }
+  ]
+}

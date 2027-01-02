@@ -8,6 +8,7 @@
     "format": { "type": "string", "pattern": "^veffect/" },
     "id": { "type": "string" },
     "name": { "type": "string" },
+    "kind": { "type": "string" },
     "canvas": {
       "type": "object",
       "required": ["w", "h", "fps", "duration"],
@@ -75,7 +76,7 @@
       "required": ["id", "type"],
       "properties": {
         "id": { "type": "string" },
-        "type": { "enum": ["video", "text", "shape", "image", "adjustment", "cutout", "tracker"] },
+        "type": { "enum": ["video", "text", "shape", "image", "adjustment", "shader", "cutout", "tracker"] },
         "name": { "type": "string" },
         "source": { "type": "string" },
         "text": { "type": "string" },
