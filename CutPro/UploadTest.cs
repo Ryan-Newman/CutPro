@@ -126,7 +126,7 @@ public static class UploadTest
                 var init = mock.Log.FirstOrDefault(r => r.Url.Contains("/video/init/"))?.Json;
                 int iCreator = mock.Log.FindIndex(r => r.Url.Contains("creator_info")), iInit = mock.Log.FindIndex(r => r.Url.Contains("/video/init/"));
                 var puts = mock.Log.Where(r => r.Method == "PUT").ToList();
-                bool ok = err == null && url == "https://www.tiktok.com/@gracechurch/video/7123" && iCreator >= 0 && iCreator < iInit
+                bool ok = err == null && url == "Posted to TikTok (it appears on your profile when processing finishes)" && iCreator >= 0 && iCreator < iInit
                           && (string?)init?["post_info"]?["title"] == "Grace #faith" && (string?)init?["post_info"]?["privacy_level"] == "SELF_ONLY"
                           && init?["post_info"]?["disable_duet"]?.GetValue<bool>() == true && init?["post_info"]?["video_cover_timestamp_ms"]?.GetValue<int>() == 2500
                           && (string?)init?["source_info"]?["source"] == "FILE_UPLOAD" && init?["source_info"]?["video_size"]?.GetValue<long>() == size
