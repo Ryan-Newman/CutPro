@@ -43,6 +43,16 @@ jobs:
         run: |
           dmg="$(ls "$RUNNER_TEMP"/mac-beta/V-Edit-*-osx-*.dmg | head -1)"
           bash packaging/macos/smoke-mac-beta.sh "$dmg"
+      - name: Render every free effect with the bundled LGPL ffmpeg
+        run: |
+          dmg="$(ls "$RUNNER_TEMP"/mac-beta/V-Edit-*-osx-*.dmg | head -1)"
+          mnt="$RUNNER_TEMP/vedit-dmg"
+          mkdir -p "$mnt"
+          hdiutil attach "$dmg" -nobrowse -mountpoint "$mnt"
+          export VEDIT_FFMPEG="$mnt/V-Edit.app/Contents/MacOS/ffmpeg"
+          "$VEDIT_FFMPEG" -hide_banner -filters | head
+          dotnet run -c Release --project CutPro.Core.Check -- --effects-render tests/effects/short-portrait.mp4
+          hdiutil detach "$mnt"
       - name: Upload Mac beta artifacts
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,451 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "scripture-essentials",
+  "items": [
+    {
+      "id": "tr.page-turn",
+      "name": "Page Turn",
+      "category": "transition",
+      "sub": "Gospel",
+      "tags": [
+        "page",
+        "bible",
+        "scripture"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.0,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.4,
+          "max": 2,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=revealleft:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Bible Page Turn",
+      "note": "WPF keeps its existing parchment page engine; Avalonia/Mac use revealleft; iOS uses CIPageCurlTransition.",
+      "legacyIds": [
+        "fx-3"
+      ]
+    },
+    {
+      "id": "ti.verse-card",
+      "name": "Scripture Verse Card",
+      "category": "title",
+      "sub": "Scripture",
+      "tags": [
+        "scripture",
+        "verse",
+        "kjv"
+      ],
+      "tier": "Free",
+      "durationDefault": 6,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 6,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.06:y=ih*0.30:w=iw*0.88:h=ih*0.36:color=0x0B0B0B@0.72:t=fill:replace=1,drawbox=x=iw*0.06:y=ih*0.30:w=6:h=ih*0.36:color=$[color]:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0xF5EBD7:fontsize=h*0.032:line_spacing=$[LS]:x=w*0.11:y=h*0.33,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=$[color]:fontsize=h*0.026:x=w*0.11:y=h*0.60,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "And he arose, and rebuked the wind,\nand said unto the sea, Peace, be still.\nAnd the wind ceased, and there\nwas a great calm.",
+        "MARK 4:39 KJV"
+      ],
+      "existing": "Scripture card",
+      "note": "Engine pre-wraps the verse to 0.78*W using FreeType metrics of the same font (max 7 lines) into TF1; reference goes in TF2.",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "And he arose, and rebuked the wind,\nand said unto the sea, Peace, be still.\nAnd the wind ceased, and there\nwas a great calm.",
+          "maxLines": 4
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "MARK 4:39 KJV",
+          "maxLines": 1
+        }
+      ],
+      "legacyIds": [
+        "fx-25"
+      ]
+    },
+    {
+      "id": "ti.verse-full",
+      "name": "Scripture Full Screen",
+      "category": "title",
+      "sub": "Scripture",
+      "tags": [
+        "scripture",
+        "verse",
+        "full"
+      ],
+      "tier": "Free",
+      "durationDefault": 7,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 7,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=0:w=iw:h=ih:color=0x0B0B0B@0.8:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0xF5EBD7:fontsize=h*0.04:line_spacing=$[LS]:x=(w-tw)/2:y=(h-th)/2,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=$[color]:fontsize=h*0.028:x=(w-tw)/2:y=h*0.72,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "And he arose, and rebuked\nthe wind, and said unto the sea,\nPeace, be still.",
+        "MARK 4:39 KJV"
+      ],
+      "existing": "Scripture full screen",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "And he arose, and rebuked\nthe wind, and said unto the sea,\nPeace, be still.",
+          "maxLines": 4
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "MARK 4:39 KJV",
+          "maxLines": 1
+        }
+      ],
+      "legacyIds": [
+        "fx-33"
+      ]
+    },
+    {
+      "id": "ti.verse-lower",
+      "name": "Scripture Lower Third",
+      "category": "title",
+      "sub": "Scripture",
+      "tags": [
+        "scripture",
+        "lower third"
+      ],
+      "tier": "Free",
+      "durationDefault": 6,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 6,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.05:y=ih*0.56:w=iw*0.9:h=ih*0.17:color=0x0B0B0B@0.7:t=fill:replace=1,drawbox=x=iw*0.05:y=ih*0.56:w=iw*0.9:h=3:color=$[color]:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.024:line_spacing=$[LS]:x=w*0.08:y=h*0.575,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=$[color]:fontsize=h*0.022:x=w*0.08:y=h*0.695,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "And the wind ceased, and there\nwas a great calm.",
+        "MARK 4:39 KJV"
+      ],
+      "existing": "Verse lower third",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "And the wind ceased, and there\nwas a great calm.",
+          "maxLines": 4
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "MARK 4:39 KJV",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.reference-bug",
+      "name": "Reference Bug",
+      "category": "title",
+      "sub": "Scripture",
+      "tags": [
+        "scripture",
+        "reference",
+        "corner"
+      ],
+      "tier": "Free",
+      "durationDefault": 5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.05:y=ih*0.06:w=iw*0.34:h=ih*0.045:color=$[color]@0.95:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0x0B0B0B:fontsize=h*0.024:x=w*0.07:y=h*0.071,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "MARK 4:39"
+      ],
+      "existing": "Reference bug",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "MARK 4:39",
+          "maxLines": 1
+        }
+      ],
+      "legacyIds": [
+        "fx-34"
+      ]
+    }
+  ]
+}

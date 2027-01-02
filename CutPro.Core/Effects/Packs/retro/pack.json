@@ -1,0 +1,39 @@
+{
+  "schema": "vedit.pack/2",
+  "id": "retro",
+  "name": "Retro",
+  "blurb": "VHS, RGB split, glitch, grain, dust, sepia and 70s looks",
+  "tier": "Free",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+  "creator": "V-Edit Studio",
+  "builtin": true,
+  "items": 19,
+  "itemIds": [
+    "tr.pixelize",
+    "tr.glitch-cut",
+    "tr.chroma-dissolve",
+    "fx.rgb-split",
+    "fx.glitch",
+    "fx.vhs",
+    "fx.rewind",
+    "fx.pixelate",
+    "fx.sketch",
+    "lk.vivid-memory",
+    "lk.sepia-soft",
+    "lk.desert-dust",
+    "lk.seventies",
+    "lk.cross-process",
+    "ov.grain-16mm",
+    "ov.dust",
+    "ov.scanlines",
+    "ov.rec-frame",
+    "ov.vhs-osd"
+  ],
+  "license": {
+    "spdx": "LicenseRef-VEdit-App",
+    "monetizedUse": true,
+    "resale": false,
+    "redistributeInApp": true
+  }
+}

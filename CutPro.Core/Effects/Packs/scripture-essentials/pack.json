@@ -1,0 +1,25 @@
+{
+  "schema": "vedit.pack/2",
+  "id": "scripture-essentials",
+  "name": "Scripture Essentials (extended)",
+  "blurb": "Verse cards, lower thirds, reference bug and page turn (existing pack, extended)",
+  "tier": "Free",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+  "creator": "V-Edit Studio",
+  "builtin": true,
+  "items": 5,
+  "itemIds": [
+    "tr.page-turn",
+    "ti.verse-card",
+    "ti.verse-full",
+    "ti.verse-lower",
+    "ti.reference-bug"
+  ],
+  "license": {
+    "spdx": "LicenseRef-VEdit-App",
+    "monetizedUse": true,
+    "resale": false,
+    "redistributeInApp": true
+  }
+}

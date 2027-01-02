@@ -168,7 +168,7 @@ public static class NodeComp
                 if (n.Kind == CompNodeKind.BrightnessContrast)
                 {
                     double br = n.Amount / 100.0, ct = 1 + n.Contrast / 100.0;
-                    parts.Add($"format=gbrp,eq=brightness={F(br)}:contrast={F(ct)}");
+                    parts.Add($"format=gbrp,{LgplColor.Eq(brightness: br, contrast: ct)}");
                 }
                 else if (n.Kind == CompNodeKind.Blur)
                 {
@@ -204,7 +204,7 @@ public static class NodeComp
                 var link = LinkTo(g, n.Id, "in")!; string src = labels[link.From];
                 string lab = $"nc{tag}b{n.Id}";
                 double br = n.Amount / 100.0, ct = 1 + n.Contrast / 100.0;
-                rebuilt.Add($"[{src}]format=gbrp,eq=brightness={F(br)}:contrast={F(ct)},format=gbrap[{lab}]");
+                rebuilt.Add($"[{src}]format=gbrp,{LgplColor.Eq(brightness: br, contrast: ct)},format=gbrap[{lab}]");
                 labels[n.Id] = lab;
             }
             else if (n.Kind == CompNodeKind.Blur)

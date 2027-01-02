@@ -24,3 +24,7 @@ api/local.settings.json
 *.jks
 *.mobileprovision
 *.p12
+
+# python cache
+__pycache__/
+*.pyc

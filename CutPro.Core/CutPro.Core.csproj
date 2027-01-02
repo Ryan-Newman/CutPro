@@ -22,4 +22,11 @@
     <Compile Remove="Platform/PortAudioEngine.cs" />
     <Compile Remove="AudioSpike.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Effects/catalog.json" />
+    <EmbeddedResource Include="Effects/lut-samples.json" />
+    <EmbeddedResource Include="Effects/Packs/**/*.json" />
+    <EmbeddedResource Include="Effects/Fonts/*.ttf" />
+    <EmbeddedResource Include="Effects/Fonts/LICENSES/*.txt" />
+  </ItemGroup>
 </Project>

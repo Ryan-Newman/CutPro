@@ -21,6 +21,8 @@ public static class EffectsSelfCheck
         One("sermon series pack exists", EffectsCatalog.StarterCatalog.Of("sermon-series-titles") is { Items: > 0 });
         One("search finds light leak", EffectsCatalog.Filter(EffectsCat.Trans, "All", "Light Leak").Any());
         One("search empty query for baptism water is empty", !EffectsCatalog.Filter(EffectsCat.Trans, "All", "baptism water").Any());
+        One("legacy fx-1 still finds the old Cross Dissolve card", EffectsCatalog.Find("fx-1")?.Name == "Cross Dissolve");
+        One("new library maps fx-1 to tr.dissolve", EffectLibrary.Find("fx-1")?.Id == "tr.dissolve");
         One("favorites filter", EffectsCatalog.Filter(EffectsCat.Fav, null, null, new[] { EffectsCatalog.BuiltIn[0].Id }).Count() == 1);
         One("accessible name includes free and type", EffectsCatalog.BuiltIn.First(i => i.Name == "Light Leak Gold").AccessibleName(true).Contains("free") && EffectsCatalog.BuiltIn.First(i => i.Name == "Light Leak Gold").AccessibleName(true).Contains("transition"));
         One("license allows monetized use and forbids resale", EffectsCatalog.StarterCatalog.Packs.All(p => p.License.MonetizedUse && !p.License.Resale && p.License.RedistributeInApp));

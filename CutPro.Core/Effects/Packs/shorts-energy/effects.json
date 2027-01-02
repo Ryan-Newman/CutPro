@@ -1,0 +1,2678 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "shorts-energy",
+  "items": [
+    {
+      "id": "tr.slice-h",
+      "name": "Slice Left",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "slice",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=hlslice:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.slice-v",
+      "name": "Slice Up",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "slice",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=vuslice:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.wind-left",
+      "name": "Wind Left",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "wind",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.6,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=hlwind:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.wind-up",
+      "name": "Wind Up",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "wind",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.6,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=vuwind:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.cover-up",
+      "name": "Card Cover Up",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "card",
+        "swipe"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.45,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=coverup:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.squeeze",
+      "name": "Squeeze",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "squeeze",
+        "fun"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=squeezeh:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.cover-left",
+      "name": "Card Cover Left",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "card",
+        "swipe"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.45,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=coverleft:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.hblur",
+      "name": "Motion Smear",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "blur",
+        "whip"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=hblur:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.whip-left",
+      "name": "Whip Pan Left",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "whip",
+        "fast",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.35,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.15,
+          "max": 1,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 4,
+          "max": 80,
+          "default": 36,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=slideleft:duration=$[D]:offset=$[OFF],avgblur=sizeX=$[blur]:sizeY=1:enable='between(t,$[OFF]+$[D]*0.15,$[OFF]+$[D]*0.85)'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Push Left",
+      "legacyIds": [
+        "fx-5"
+      ]
+    },
+    {
+      "id": "tr.whip-right",
+      "name": "Whip Pan Right",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "whip",
+        "fast",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.35,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.15,
+          "max": 1,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 4,
+          "max": 80,
+          "default": 36,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=slideright:duration=$[D]:offset=$[OFF],avgblur=sizeX=$[blur]:sizeY=1:enable='between(t,$[OFF]+$[D]*0.15,$[OFF]+$[D]*0.85)'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.whip-up",
+      "name": "Whip Pan Up",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "whip",
+        "fast",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.35,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.15,
+          "max": 1,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 4,
+          "max": 80,
+          "default": 36,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=slideup:duration=$[D]:offset=$[OFF],avgblur=sizeX=1:sizeY=$[blur]:enable='between(t,$[OFF]+$[D]*0.15,$[OFF]+$[D]*0.85)'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.whip-down",
+      "name": "Whip Pan Down",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "whip",
+        "fast",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.35,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.15,
+          "max": 1,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 4,
+          "max": 80,
+          "default": 36,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=slidedown:duration=$[D]:offset=$[OFF],avgblur=sizeX=1:sizeY=$[blur]:enable='between(t,$[OFF]+$[D]*0.15,$[OFF]+$[D]*0.85)'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.zoom-through",
+      "name": "Zoom Through",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "zoom",
+        "warp",
+        "trending",
+        "fast"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.45,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 1.2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Zoom amount",
+          "type": "number",
+          "min": 0.2,
+          "max": 2,
+          "default": 0.8,
+          "step": 0.01,
+          "unit": "x"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 0.5,
+          "max": 30,
+          "default": 8,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]zoompan=z='1+$[amt]*max(0,it-$[OFF])/$[D]':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS],gblur=sigma=$[blur]:enable='gte(t,$[OFF]+$[D]*0.4)'[a1];[1:v]zoompan=z='1+$[amt]*max(0,1-it/$[D])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS],gblur=sigma=$[blur]:enable='lt(t,$[D]*0.6)'[b1];[a1][b1]xfade=transition=fade:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Cross Zoom",
+      "legacyIds": [
+        "fx-14"
+      ]
+    },
+    {
+      "id": "tr.zoom-out-through",
+      "name": "Zoom Out Through",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "zoom",
+        "pull"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 1.2,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]scale=iw*1.6:ih*1.6,zoompan=z='1.6-0.6*min(1,max(0,it-$[OFF])/$[D])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][a1];[1:v]scale=iw*1.6:ih*1.6,zoompan=z='1+0.6*min(1,it/$[D])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][b1];[a1][b1]xfade=transition=fade:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "note": "zoompan cannot zoom below 1x, so clips are pre-scaled 1.6x; A runs 1.6->1 (appears to pull out), B runs 1->1.6."
+    },
+    {
+      "id": "tr.spin",
+      "name": "Spin Blur",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "spin",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.45,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 1,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "deg",
+          "label": "Spin",
+          "type": "number",
+          "min": 30,
+          "max": 360,
+          "default": 180,
+          "step": 0.01,
+          "unit": "deg"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 0.5,
+          "max": 30,
+          "default": 10,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]scale=iw*1.5:ih*1.5,rotate='$[deg]*PI/180*pow(max(0,t-$[OFF])/$[D],2)':ow=$[W]:oh=$[H]:c=black,gblur=sigma=$[blur]:enable='gte(t,$[OFF]+$[D]*0.3)'[a1];[1:v]scale=iw*1.5:ih*1.5,rotate='-$[deg]*PI/180*pow(max(0,1-t/$[D]),2)':ow=$[W]:oh=$[H]:c=black,gblur=sigma=$[blur]:enable='lt(t,$[D]*0.7)'[b1];[a1][b1]xfade=transition=fade:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Spin In",
+      "legacyIds": [
+        "fx-15"
+      ]
+    },
+    {
+      "id": "tr.flash-white",
+      "name": "Flash Cut",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "flash",
+        "beat",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.25,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 0.8,
+          "default": 0.25,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=custom:duration=$[D]:offset=$[OFF]:expr='if(gt(P,0.5),A,B)*abs(2*P-1)+if(eq(PLANE,0),235,128)*(1-abs(2*P-1))'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "note": "No st()/ld() in xfade expressions: xfade evaluates slices on several threads that share the variable registers (caused banding in testing). xfade P runs 1 -> 0 (verified: 10% in, output is 27 dB PSNR to A vs 7.6 dB to B)."
+    },
+    {
+      "id": "tr.impact-shake",
+      "name": "Impact Shake",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "shake",
+        "impact",
+        "beat"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.1,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Cut blend",
+          "type": "seconds",
+          "min": 0.04,
+          "max": 0.3,
+          "default": 0.1,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Shake",
+          "type": "number",
+          "min": 4,
+          "max": 60,
+          "default": 24,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "decay",
+          "label": "Settle speed",
+          "type": "number",
+          "min": 2,
+          "max": 20,
+          "default": 7,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[1:v]scale=iw*1.08:ih*1.08,crop=$[W]:$[H]:x='(iw-ow)/2+$[amp]*sin(t*83)*exp(-t*$[decay])':y='(ih-oh)/2+$[amp]*cos(t*67)*exp(-t*$[decay])'[b1];[0:v][b1]xfade=transition=fade:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": false,
+      "existing": "Shake Cut",
+      "note": "Cut-based: only B is processed, so mobile can implement it as an in-effect on B after a hard cut.",
+      "legacyIds": [
+        "fx-16"
+      ]
+    },
+    {
+      "id": "tr.punch-cut",
+      "name": "Punch-In Cut",
+      "category": "transition",
+      "sub": "Energy",
+      "tags": [
+        "zoom",
+        "punch",
+        "beat",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.08,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Cut blend",
+          "type": "seconds",
+          "min": 0.04,
+          "max": 0.3,
+          "default": 0.08,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Punch",
+          "type": "number",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.25,
+          "step": 0.01,
+          "unit": "x"
+        },
+        {
+          "key": "decay",
+          "label": "Settle speed",
+          "type": "number",
+          "min": 2,
+          "max": 20,
+          "default": 8,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]settb=AVTB[a1];[1:v]zoompan=z='1+$[amt]*exp(-it*$[decay])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS],settb=AVTB[b1];[a1][b1]xfade=transition=fade:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": false,
+      "existing": "Zoom Punch",
+      "legacyIds": [
+        "fx-4"
+      ]
+    },
+    {
+      "id": "ti.hook-headline",
+      "name": "Hook Headline",
+      "category": "title",
+      "sub": "Hooks & CTAs",
+      "tags": [
+        "hook",
+        "headline",
+        "top"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.055:x=(w-tw)/2:y=h*0.12:borderw=6:bordercolor=black,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "WATCH TILL THE END"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "WATCH TILL THE END",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.question-hook",
+      "name": "Question Hook",
+      "category": "title",
+      "sub": "Hooks & CTAs",
+      "tags": [
+        "hook",
+        "question",
+        "box"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.07:y=ih*0.1:w=iw*0.86:h=ih*0.11:color=white@0.95:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0x0B0B0B:fontsize=h*0.036:x=(w-tw)/2:y=h*0.135,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "Is He still in the boat?"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "Is He still in the boat?",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.big-word",
+      "name": "Big Word Punch",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "punch",
+        "word",
+        "emphasis",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.2,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 1.2,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        },
+        {
+          "key": "din",
+          "label": "Pop time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.22,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.1568:x=(w-tw)/2:y=(h-th)/2:borderw=8:bordercolor=black,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.countdown-321",
+      "name": "Countdown 3-2-1",
+      "category": "title",
+      "sub": "Counters",
+      "tags": [
+        "countdown",
+        "timer"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':text='%{eif\\:ceil($[LEN]-t)\\:d}':fontcolor=$[color]:fontsize=h*0.22:x=(w-tw)/2:y=(h-th)/2:borderw=8:bordercolor=black,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.count-up",
+      "name": "Count-Up Number",
+      "category": "title",
+      "sub": "Counters",
+      "tags": [
+        "counter",
+        "stats",
+        "number"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        },
+        {
+          "key": "target",
+          "label": "Target number",
+          "type": "number",
+          "min": 1,
+          "max": 1000000,
+          "default": 1000,
+          "step": 0.01
+        },
+        {
+          "key": "suffix",
+          "label": "Suffix",
+          "type": "text",
+          "min": "",
+          "max": "",
+          "default": "+",
+          "unit": "text"
+        },
+        {
+          "key": "din",
+          "label": "Count time",
+          "type": "seconds",
+          "min": 0.3,
+          "max": 5,
+          "default": 1.6,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':text='%{eif\\:$[target]*(1-pow(1-min(1\\,t/$[din])\\,3))\\:d}$[suffix]':fontcolor=$[color]:fontsize=h*0.12:x=(w-tw)/2:y=h*0.35:borderw=6:bordercolor=black,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.03:x=(w-tw)/2:y=h*0.5,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "",
+        "SOULS SAVED THIS YEAR"
+      ],
+      "note": "Commas inside %{eif} must be escaped as \\, because drawtext splits expansion arguments on commas... verified in CI.",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "SOULS SAVED THIS YEAR",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.progress-bar",
+      "name": "Progress Bar Timer",
+      "category": "title",
+      "sub": "Counters",
+      "tags": [
+        "progress",
+        "timer",
+        "retention"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 180,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "bar",
+          "label": "Height",
+          "type": "number",
+          "min": 4,
+          "max": 30,
+          "default": 10,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=$[color]:s=$[W]x$[bar]:r=$[FPS]:d=$[LEN][pb];[0:v][pb]overlay=x='-W+W*min(1,(t-$[AT])/$[LEN])':y=0:eof_action=pass[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Default LEN = clip length. Sits at the TOP edge: the bottom edge is covered by the platforms' own scrubber.",
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.split-title",
+      "name": "Split Slide Title",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "split",
+        "slide",
+        "kinetic"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        },
+        {
+          "key": "din",
+          "label": "Slide time",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 1.2,
+          "default": 0.45,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.07:x='(w-tw)/2-w*(1-(1-pow(1-min(1,t/$[din]),3)))':y=h*0.4,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.07:x='(w-tw)/2+w*(1-(1-pow(1-min(1,t/$[din]),3)))':y=h*0.48,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE,",
+        "BE STILL"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE,",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "fx.zoom-punch",
+      "name": "Zoom Punch",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "zoom",
+        "punch",
+        "beat",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Punch",
+          "type": "number",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.2,
+          "step": 0.01,
+          "unit": "x"
+        },
+        {
+          "key": "decay",
+          "label": "Settle",
+          "type": "number",
+          "min": 1,
+          "max": 20,
+          "default": 5,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]zoompan=z='1+$[amt]*gte(it,$[AT])*exp(-(it-$[AT])*$[decay])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Zoom Punch (transition)",
+      "legacyIds": [
+        "fx-4"
+      ]
+    },
+    {
+      "id": "fx.punch-hold",
+      "name": "Punch-In Hold",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "zoom",
+        "jump cut",
+        "talking head",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 2,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Zoom",
+          "type": "number",
+          "min": 0.04,
+          "max": 0.5,
+          "default": 0.15,
+          "step": 0.01,
+          "unit": "x"
+        },
+        {
+          "key": "yc",
+          "label": "Focus height",
+          "type": "number",
+          "min": 0.2,
+          "max": 0.8,
+          "default": 0.4,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]zoompan=z='if(between(it,$[AT],$[AT]+$[LEN]),1+$[amt],1)':x='iw/2-iw/zoom/2':y='ih*$[yc]-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "The most-used Shorts move: StoryCut measured 4-25% punch-ins held 2-5 s. Auto Edit can place these on sentence starts."
+    },
+    {
+      "id": "fx.heartbeat",
+      "name": "Heartbeat Zoom",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "pulse",
+        "beat",
+        "music"
+      ],
+      "tier": "Free",
+      "durationDefault": 2,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.02,
+          "max": 0.3,
+          "default": 0.06,
+          "step": 0.01,
+          "unit": "x"
+        },
+        {
+          "key": "bpm",
+          "label": "Beats per minute",
+          "type": "number",
+          "min": 40,
+          "max": 180,
+          "default": 90,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]zoompan=z='1+$[amt]*pow(max(0,sin(2*PI*it*$[bpm]/60)),8)*between(it,$[AT],$[AT]+$[LEN])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.shake",
+      "name": "Camera Shake",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "shake",
+        "wiggle",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 1,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Strength",
+          "type": "number",
+          "min": 2,
+          "max": 80,
+          "default": 18,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "hz",
+          "label": "Speed",
+          "type": "number",
+          "min": 1,
+          "max": 20,
+          "default": 6,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]scale=w='trunc(iw*(1+2*$[amp]/$[H])/2)*2':h=-2,crop=$[W]:$[H]:x='(iw-ow)/2+between(t,$[AT],$[AT]+$[LEN])*$[amp]*(sin(t*2*PI*$[hz])*0.6+sin(t*2*PI*$[hz]*2.3)*0.4)':y='(ih-oh)/2+between(t,$[AT],$[AT]+$[LEN])*$[amp]*(cos(t*2*PI*$[hz]*1.3)*0.6+sin(t*2*PI*$[hz]*3.1)*0.4)'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "SonduckFilm: wiggle(2,50) on Motion Tile with mirror edges; overscan by 2*amp replaces mirror edges."
+    },
+    {
+      "id": "fx.impact",
+      "name": "Impact Shake",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "shake",
+        "impact",
+        "hit"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Strength",
+          "type": "number",
+          "min": 4,
+          "max": 100,
+          "default": 30,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "decay",
+          "label": "Settle",
+          "type": "number",
+          "min": 2,
+          "max": 20,
+          "default": 7,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]scale=w='trunc(iw*(1+2*$[amp]/$[H])/2)*2':h=-2,crop=$[W]:$[H]:x='(iw-ow)/2+gte(t,$[AT])*$[amp]*sin((t-$[AT])*83)*exp(-(t-$[AT])*$[decay])':y='(ih-oh)/2+gte(t,$[AT])*$[amp]*cos((t-$[AT])*67)*exp(-(t-$[AT])*$[decay])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.flash",
+      "name": "White Flash",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "flash",
+        "beat"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.2,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.06,
+          "max": 1,
+          "default": 0.2,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=white:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,fade=t=in:st=0:d=$[HL]:alpha=1,fade=t=out:st=$[HL]:d=$[HL]:alpha=1,setpts=PTS+$[AT]/TB[f];[0:v][f]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.strobe",
+      "name": "Strobe",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "strobe",
+        "beat",
+        "energy"
+      ],
+      "tier": "Free",
+      "durationDefault": 1,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "hz",
+          "label": "Rate",
+          "type": "number",
+          "min": 2,
+          "max": 20,
+          "default": 8,
+          "step": 0.01,
+          "unit": "Hz"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]lutyuv=y=val*0.25:enable='between(t,$[AT],$[AT]+$[LEN])*lt(mod(t*$[hz],1),0.5)'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Photosensitivity: UI shows a warning and caps rate at 3 Hz unless the user confirms."
+    },
+    {
+      "id": "fx.freeze",
+      "name": "Freeze Frame",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "freeze",
+        "pause",
+        "emphasis"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.0,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Freeze at",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "frames",
+          "label": "Hold (frames)",
+          "type": "number",
+          "min": 6,
+          "max": 180,
+          "default": 30,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]loop=loop=$[frames]:size=1:start=$[AT]*$[FPS],setpts=N/$[FPS]/TB[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Timeline length grows by frames/FPS; the editor inserts the hold and ripples; audio gets matching silence."
+    },
+    {
+      "id": "fx.speed-ramp",
+      "name": "Speed Ramp",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "speed ramp",
+        "slow motion",
+        "trending"
+      ],
+      "tier": "Free",
+      "durationDefault": 1,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "slow",
+          "label": "Slow factor",
+          "type": "number",
+          "min": 1.5,
+          "max": 8,
+          "default": 3,
+          "step": 0.01,
+          "unit": "x"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]setpts='(if(lt(T,$[AT]),T,if(lt(T,$[AT]+$[LEN]),$[AT]+(T-$[AT])*$[slow],$[AT]+$[LEN]*$[slow]+(T-$[AT]-$[LEN]))))/TB',fps=$[FPS][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Video only; audio is remapped with chained atempo (each 0.5-2.0) or muted in the ramp. Desktop option: minterpolate=mi_mode=blend for smoother slow motion."
+    },
+    {
+      "id": "fx.wave",
+      "name": "Wave Warp",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "wave",
+        "liquid",
+        "dream"
+      ],
+      "tier": "Free",
+      "durationDefault": 1,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 600,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amp",
+          "label": "Amplitude",
+          "type": "number",
+          "min": 1,
+          "max": 60,
+          "default": 12,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "wl",
+          "label": "Wavelength",
+          "type": "number",
+          "min": 5,
+          "max": 200,
+          "default": 40,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "spd",
+          "label": "Speed",
+          "type": "number",
+          "min": 0,
+          "max": 20,
+          "default": 6,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]format=gbrp,geq=r='r(X+$[amp]*sin(Y/$[wl]+T*$[spd]),Y)':g='g(X+$[amp]*sin(Y/$[wl]+T*$[spd]),Y)':b='b(X+$[amp]*sin(Y/$[wl]+T*$[spd]),Y)':enable='between(t,$[AT],$[AT]+$[LEN])',format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Distort: Wave"
+    },
+    {
+      "id": "fx.invert-hit",
+      "name": "Invert Hit",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "invert",
+        "hit",
+        "beat"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.12,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.04,
+          "max": 0.5,
+          "default": 0.12,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]negate=enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.split-2",
+      "name": "Split Screen, Stacked",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "split screen",
+        "reaction",
+        "compare"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "ya",
+          "label": "Top clip framing",
+          "type": "number",
+          "min": 0,
+          "max": 0.5,
+          "default": 0.25,
+          "step": 0.01
+        },
+        {
+          "key": "yb",
+          "label": "Bottom clip framing",
+          "type": "number",
+          "min": 0,
+          "max": 0.5,
+          "default": 0.25,
+          "step": 0.01
+        },
+        {
+          "key": "line",
+          "label": "Divider",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 4,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "color",
+          "label": "Divider color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]crop=iw:ih/2:0:ih*$[ya][t];[1:v]crop=iw:ih/2:0:ih*$[yb][b];[t][b]vstack,drawbox=x=0:y=ih/2-$[line]/2:w=iw:h=$[line]:color=$[color]:t=fill[v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Second input = the clip on the track above (or a picked clip). SonduckFilm: dominant shot first, crop both to clean halves."
+    },
+    {
+      "id": "lk.punchy-pop",
+      "name": "Punchy Pop",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "punchy",
+        "vivid",
+        "shorts"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.punchy-pop.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "contrast",
+          5.0
+        ],
+        [
+          "sat",
+          1.4
+        ],
+        [
+          "gamma",
+          [
+            1.03,
+            1.03,
+            1.03
+          ]
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "ov.confetti",
+      "name": "Confetti",
+      "category": "overlay",
+      "sub": "Particles",
+      "tags": [
+        "confetti",
+        "celebrate",
+        "new year",
+        "baptism"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W3]x$[H3]:r=$[FPS],format=gbrp,geq=r='255*lt(random(1),0.003)':g='255*lt(random(1),0.003)':b='255*lt(random(1),0.003)',scroll=vertical=-0.01,scale=$[W]:$[H]:flags=neighbor[c];[0:v]format=gbrp[bg];[bg][c]blend=all_mode=lighten:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "st.arrow",
+      "name": "Pointer Arrow",
+      "category": "sticker",
+      "sub": "Stickers",
+      "tags": [
+        "arrow",
+        "pointer"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='➜':fontcolor=0xF0D05A:fontsize=h*0.1:x='w*0.55+w*0.02*sin(2*PI*t*2)':y=h*0.45:borderw=4:bordercolor=black,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "SYMFONT": "Noto Sans Symbols 2"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "st.check",
+      "name": "Check Mark",
+      "category": "sticker",
+      "sub": "Stickers",
+      "tags": [
+        "check",
+        "yes"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Pop time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.25,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='✔':fontcolor=0x35C759:fontsize=h*0.1344:x=(w-tw)/2:y=(h-th)/2,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "SYMFONT": "Noto Sans Symbols 2"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "st.x-mark",
+      "name": "Red X",
+      "category": "sticker",
+      "sub": "Stickers",
+      "tags": [
+        "no",
+        "wrong"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Pop time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.25,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='✘':fontcolor=0xFF3B30:fontsize=h*0.1344:x=(w-tw)/2:y=(h-th)/2,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "SYMFONT": "Noto Sans Symbols 2"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "st.underline",
+      "name": "Underline Swipe",
+      "category": "sticker",
+      "sub": "Stickers",
+      "tags": [
+        "underline",
+        "highlight"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.15:y=ih*0.62:w=iw*0.7:h=ih*0.012:color=0xF0D05A:t=fill:replace=1,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*lt(X,W*0.15+W*0.7*min(1,T/0.35))',fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    }
+  ]
+}

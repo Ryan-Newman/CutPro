@@ -1,0 +1,1568 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "cinematic",
+  "items": [
+    {
+      "id": "tr.ink-bleed",
+      "name": "Ink Bleed",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "organic",
+        "dream"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.8,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.8,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=distance:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.iris-close",
+      "name": "Iris Close",
+      "category": "transition",
+      "sub": "Cinematic",
+      "tags": [
+        "iris",
+        "ending"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.7,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.7,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=circleclose:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.barn-open",
+      "name": "Barn Doors",
+      "category": "transition",
+      "sub": "Cinematic",
+      "tags": [
+        "doors",
+        "reveal"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.7,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.7,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=horzopen:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Barn Doors"
+    },
+    {
+      "id": "tr.split-open",
+      "name": "Split Open",
+      "category": "transition",
+      "sub": "Cinematic",
+      "tags": [
+        "doors",
+        "reveal"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.7,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.7,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=vertopen:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "tr.luma-reveal",
+      "name": "Light Through",
+      "category": "transition",
+      "sub": "Light & film",
+      "tags": [
+        "luma",
+        "light",
+        "cinematic"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.0,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.4,
+          "max": 2.5,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]format=yuv444p[a4];[1:v]format=yuv444p[b4];[a4][b4]xfade=transition=custom:duration=$[D]:offset=$[OFF]:expr='if(gt(a0(X,Y)/255,P),B,A)',format=yuv420p[v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "note": "Brightest parts of A give way to B first. Inputs forced to yuv444p so a0(X,Y) lines up on every plane."
+    },
+    {
+      "id": "tr.blur-dissolve",
+      "name": "Blur Dissolve",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "blur",
+        "soft",
+        "dream"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.7,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 2,
+          "default": 0.7,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "blur",
+          "label": "Blur",
+          "type": "number",
+          "min": 2,
+          "max": 40,
+          "default": 16,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fade:duration=$[D]:offset=$[OFF],gblur=sigma=$[blur]/2:enable='between(t,$[OFF],$[OFF]+$[D]/3)',gblur=sigma=$[blur]:enable='between(t,$[OFF]+$[D]/3,$[OFF]+2*$[D]/3)',gblur=sigma=$[blur]/2:enable='between(t,$[OFF]+2*$[D]/3,$[OFF]+$[D])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true
+    },
+    {
+      "id": "ti.chapter",
+      "name": "Chapter Marker",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "chapter",
+        "section"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.05:x=w*0.08:y=h*0.42,drawbox=x=iw*0.08:y=ih*0.49:w=iw*0.3:h=3:color=white@0.9:t=fill:replace=1,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.03:x=w*0.08:y=h*0.51,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "01  THE STORM",
+        "Mark 4:37"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "01  THE STORM",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "Mark 4:37",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.cinematic-title",
+      "name": "Cinematic Film Title",
+      "category": "title",
+      "sub": "Cinematic",
+      "tags": [
+        "cinematic",
+        "film",
+        "letterbox"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=0:w=iw:h=ih*0.12:color=black:t=fill:replace=1,drawbox=x=0:y=ih*0.88:w=iw:h=ih*0.12:color=black:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.06:x=(w-tw)/2:y=(h-th)/2,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.022:x=(w-tw)/2:y=h*0.56,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE, BE STILL",
+        "A BROTHER NEWMAN FILM"
+      ],
+      "note": "SonduckFilm pairing: Anton title + Poppins subtitle. 'Wide' tracking = engine inserts U+2009 between glyphs (drawtext has no letter-spacing).",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "A BROTHER NEWMAN FILM",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.write-on",
+      "name": "Handwritten Write-On",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "handwritten",
+        "script",
+        "signature"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 10,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Write time",
+          "type": "seconds",
+          "min": 0.3,
+          "max": 4,
+          "default": 1.4,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.09:x=(w-tw)/2:y=(h-th)/2,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*clip((W*min(1,T/$[din])-X)/(W*0.04),0,1)',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "Be still"
+      ],
+      "note": "Soft left-to-right reveal of a script font (Caveat / Great Vibes). Stroke-order write-on needs glyph outlines: not in v1. Crop the layer to the text box before geq.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "Be still",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.video-in-text",
+      "name": "Video Inside Text",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "video in text",
+        "track matte",
+        "title"
+      ],
+      "tier": "Free",
+      "durationDefault": 2.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 10,
+          "default": 2.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "size",
+          "label": "Text size (x height)",
+          "type": "number",
+          "min": 0.08,
+          "max": 0.3,
+          "default": 0.18,
+          "step": 0.01
+        },
+        {
+          "key": "dim",
+          "label": "Background darkness",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.9,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=gray,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*$[size]:x=(w-tw)/2:y=(h-th)/2[mask];[0:v]split[base][fill];[fill]trim=start=$[AT]:duration=$[LEN],setpts=PTS-STARTPTS,format=rgba[f2];[f2][mask]alphamerge,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[txt];[base]drawbox=x=0:y=0:w=iw:h=ih:color=0x0B0B0B@$[dim]:t=fill:enable='between(t,$[AT],$[AT]+$[LEN])'[dark];[dark][txt]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE"
+      ],
+      "note": "SonduckFilm track-matte trick: the clip plays inside the letters over a darkened frame. Use a heavy font (Anton / Archivo Black) and 1-2 words.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "fx.slow-push",
+      "name": "Slow Push-In",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "ken burns",
+        "calm",
+        "push"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 60,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Zoom",
+          "type": "number",
+          "min": 0.02,
+          "max": 0.4,
+          "default": 0.1,
+          "step": 0.01,
+          "unit": "x"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]zoompan=z='1+$[amt]*min(1,max(0,it-$[AT])/$[LEN])':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.pull-out",
+      "name": "Slow Pull-Out",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "ken burns",
+        "pull"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Length",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 60,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "amt",
+          "label": "Zoom",
+          "type": "number",
+          "min": 0.02,
+          "max": 0.4,
+          "default": 0.1,
+          "step": 0.01,
+          "unit": "x"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]zoompan=z='1+$[amt]*(1-min(1,max(0,it-$[AT])/$[LEN]))':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=$[W]x$[H]:fps=$[FPS][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.handheld",
+      "name": "Handheld Drift",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "handheld",
+        "documentary"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "amp",
+          "label": "Strength",
+          "type": "number",
+          "min": 1,
+          "max": 30,
+          "default": 8,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]scale=w='trunc(iw*(1+2*$[amp]*1.5/$[H])/2)*2':h=-2,crop=$[W]:$[H]:x='(iw-ow)/2+$[amp]*(sin(t*0.9)+0.5*sin(t*2.3))':y='(ih-oh)/2+$[amp]*(cos(t*0.7)+0.5*sin(t*1.9))'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.motion-blur",
+      "name": "Motion Blur",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "motion blur",
+        "smooth"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "frames",
+          "label": "Frames",
+          "type": "number",
+          "min": 2,
+          "max": 9,
+          "default": 4,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]tmix=frames=$[frames][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.lens-warp",
+      "name": "Lens Warp",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "lens",
+        "fisheye",
+        "warp"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "k1",
+          "label": "Barrel",
+          "type": "number",
+          "min": -0.6,
+          "max": 0.6,
+          "default": -0.15,
+          "step": 0.01
+        },
+        {
+          "key": "k2",
+          "label": "Edge",
+          "type": "number",
+          "min": -0.6,
+          "max": 0.6,
+          "default": 0.02,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]lenscorrection=k1=$[k1]:k2=$[k2][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.tilt-shift",
+      "name": "Tilt Shift",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "tilt shift",
+        "miniature"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "sigma",
+          "label": "Blur",
+          "type": "number",
+          "min": 2,
+          "max": 30,
+          "default": 10,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "focus",
+          "label": "Focus line",
+          "type": "number",
+          "min": 0.1,
+          "max": 0.9,
+          "default": 0.45,
+          "step": 0.01
+        },
+        {
+          "key": "band",
+          "label": "Sharp band",
+          "type": "number",
+          "min": 0.05,
+          "max": 0.5,
+          "default": 0.18,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]format=yuv420p,split[a][b];[b]gblur=sigma=$[sigma][bl];nullsrc=s=$[W]x$[H]:r=$[FPS],format=yuv420p,geq=lum='255*min(1,pow(abs(Y/H-$[focus])/$[band],2))':cb=128:cr=128[m];[a][bl][m]maskedmerge=planes=1[v]",
+        "mobile": {
+          "tier": "M2"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Static mask: render once to PNG and loop it instead of per-frame geq."
+    },
+    {
+      "id": "fx.vignette",
+      "name": "Vignette Focus",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "vignette",
+        "focus"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "angle",
+          "label": "Strength",
+          "type": "number",
+          "min": 0.1,
+          "max": 1.2,
+          "default": 0.55,
+          "step": 0.01,
+          "unit": "rad"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]vignette=angle=$[angle][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "lk.ember",
+      "name": "Ember",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "orange",
+        "fire",
+        "dramatic"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.ember.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          0.35
+        ],
+        [
+          "split",
+          [
+            0.3,
+            0.08,
+            0.02
+          ],
+          0.15,
+          [
+            1.0,
+            0.7,
+            0.35
+          ],
+          0.12
+        ],
+        [
+          "contrast",
+          4.0
+        ],
+        [
+          "sat",
+          1.15
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.teal-gold",
+      "name": "Teal and Gold",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "teal",
+        "gold",
+        "blockbuster"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.teal-gold.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "split",
+          [
+            0.0,
+            0.45,
+            0.5
+          ],
+          0.22,
+          [
+            1.0,
+            0.8,
+            0.35
+          ],
+          0.2
+        ],
+        [
+          "contrast",
+          4.0
+        ],
+        [
+          "sat",
+          1.1
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.cine-teal-orange",
+      "name": "Cinematic Teal-Orange",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "teal",
+        "orange",
+        "film"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.cine-teal-orange.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "split",
+          [
+            0.0,
+            0.35,
+            0.45
+          ],
+          0.28,
+          [
+            1.0,
+            0.6,
+            0.3
+          ],
+          0.22
+        ],
+        [
+          "contrast",
+          5.0
+        ],
+        [
+          "sat",
+          1.15
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.bleach-bypass",
+      "name": "Bleach Bypass",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "desaturated",
+        "gritty"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.bleach-bypass.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "mixmono",
+          0.5
+        ],
+        [
+          "contrast",
+          7.0
+        ],
+        [
+          "gamma",
+          [
+            0.95,
+            0.95,
+            0.95
+          ]
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.silver-screen",
+      "name": "Silver Screen",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "black and white",
+        "classic"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.silver-screen.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "mono",
+          [
+            0.25,
+            0.6,
+            0.15
+          ]
+        ],
+        [
+          "contrast",
+          7.0
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.noir",
+      "name": "Noir",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "black and white",
+        "noir",
+        "dramatic"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.noir.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "mono",
+          [
+            0.3,
+            0.59,
+            0.11
+          ]
+        ],
+        [
+          "gamma",
+          [
+            0.8,
+            0.8,
+            0.8
+          ]
+        ],
+        [
+          "contrast",
+          9.0
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.blue-hour",
+      "name": "Blue Hour",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "cool",
+        "blue",
+        "night"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.blue-hour.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          -0.3
+        ],
+        [
+          "split",
+          [
+            0.1,
+            0.2,
+            0.5
+          ],
+          0.2,
+          [
+            0.7,
+            0.8,
+            1.0
+          ],
+          0.1
+        ],
+        [
+          "sat",
+          0.95
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.moonlight",
+      "name": "Moonlight",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "cool",
+        "night",
+        "calm"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.moonlight.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          -0.45
+        ],
+        [
+          "gamma",
+          [
+            0.9,
+            0.9,
+            0.95
+          ]
+        ],
+        [
+          "sat",
+          0.6
+        ],
+        [
+          "fade",
+          0.04
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.forest",
+      "name": "Forest",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "green",
+        "nature",
+        "outdoor"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.forest.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "split",
+          [
+            0.05,
+            0.3,
+            0.2
+          ],
+          0.2,
+          [
+            0.85,
+            1.0,
+            0.7
+          ],
+          0.08
+        ],
+        [
+          "sat",
+          0.95
+        ],
+        [
+          "contrast",
+          3.0
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "ov.letterbox",
+      "name": "Letterbox 2.39",
+      "category": "overlay",
+      "sub": "Frames",
+      "tags": [
+        "letterbox",
+        "cinematic",
+        "bars"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "bar",
+          "label": "Bar size",
+          "type": "number",
+          "min": 0.02,
+          "max": 0.3,
+          "default": 0.12,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black:s=$[W]x$[H]:r=$[FPS],format=rgba,geq=r=0:g=0:b=0:a='255*bitor(lt(Y,H*$[bar]),gt(Y,H*(1-$[bar])))'[ov];[0:v][ov]overlay=format=auto:shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Static alpha: render one PNG and loop it in production."
+    },
+    {
+      "id": "ov.letterbox-in",
+      "name": "Letterbox Slide In",
+      "category": "overlay",
+      "sub": "Frames",
+      "tags": [
+        "letterbox",
+        "intro"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "bar",
+          "label": "Bar size",
+          "type": "number",
+          "min": 0.02,
+          "max": 0.3,
+          "default": 0.12,
+          "step": 0.01
+        },
+        {
+          "key": "din",
+          "label": "Slide time",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 3,
+          "default": 0.8,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black:s=$[W]x$[H]:r=$[FPS],format=rgba,geq=r=0:g=0:b=0:a='255*bitor(lt(Y,H*$[bar]*min(1,T/$[din])),gt(Y,H*(1-$[bar]*min(1,T/$[din]))))'[ov];[0:v][ov]overlay=format=auto:shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "Production: two black colour strips overlaid with y expressions (cheaper than geq)."
+    }
+  ]
+}
