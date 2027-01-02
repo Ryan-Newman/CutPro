@@ -135,13 +135,13 @@ run_one() {
 }
 
 run_smoke() {
-  local udid="$1" size="$2" layout="$3"
+  local udid="$1" size="$2" layout="$3" mode="$4"
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b
   xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
   xcrun simctl install "$udid" "$APP"
-  SIMCTL_CHILD_VEDIT_SMOKE=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE=dark \
-    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_SMOKE 1 -VEDIT_LAYOUT "$layout" -VEDIT_MODE dark || true
+  SIMCTL_CHILD_VEDIT_SMOKE=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE="$mode" \
+    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_SMOKE 1 -VEDIT_LAYOUT "$layout" -VEDIT_MODE "$mode" || true
   local dest=""
   dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
   local shots=""
@@ -154,17 +154,17 @@ run_smoke() {
   for cand in "$dest/Library/shots" "$dest/Documents/shots" "$dest/Library/Application Support/shots"; do
     if [[ -d "$cand" ]]; then shots="$cand"; break; fi
   done
-  mkdir -p "$OUT/$size/smoke/$layout"
+  mkdir -p "$OUT/$size/smoke/$layout/$mode"
   if [[ -n "$shots" ]]; then
-    cp -R "$shots/." "$OUT/$size/smoke/$layout/" || true
+    cp -R "$shots/." "$OUT/$size/smoke/$layout/$mode/" || true
   fi
-  xcrun simctl io "$udid" screenshot "$OUT/$size/smoke/$layout/_framebuffer.png" || true
-  if ! ls "$OUT/$size/smoke/$layout/"*"_DONE" >/dev/null 2>&1; then
-    echo "empty smoke did not finish for $size $layout" | tee -a "$OUT/FAILED.txt"
+  xcrun simctl io "$udid" screenshot "$OUT/$size/smoke/$layout/$mode/_framebuffer.png" || true
+  if ! ls "$OUT/$size/smoke/$layout/$mode/"*"_DONE" >/dev/null 2>&1; then
+    echo "empty smoke did not finish for $size $layout $mode" | tee -a "$OUT/FAILED.txt"
   fi
-  if find "$OUT/$size/smoke/$layout" -name '*.error.txt' | grep -q .; then
-    echo "empty smoke wrote an error file for $size $layout" | tee -a "$OUT/FAILED.txt"
-    find "$OUT/$size/smoke/$layout" -name '*.error.txt' -exec cat {} \;
+  if find "$OUT/$size/smoke/$layout/$mode" -name '*.error.txt' | grep -q .; then
+    echo "empty smoke wrote an error file for $size $layout $mode" | tee -a "$OUT/FAILED.txt"
+    find "$OUT/$size/smoke/$layout/$mode" -name '*.error.txt' -exec cat {} \;
   fi
   xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
 }
@@ -179,8 +179,10 @@ for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
     done
   done
   for layout in B A C; do
-    echo "empty smoke $size $layout on $(device_name "$udid")"
-    run_smoke "$udid" "$size" "$layout"
+    for mode in dark light; do
+      echo "empty smoke $size $layout $mode on $(device_name "$udid")"
+      run_smoke "$udid" "$size" "$layout" "$mode"
+    done
   done
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 done

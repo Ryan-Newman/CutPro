@@ -220,7 +220,8 @@ public static class ShotRunner
                 failed = true;
                 WriteError(prefix, "tab_Clips", new InvalidOperationException("Clips did not show the empty state."));
             }
-            if (RootPage.Vm.Screen is AppScreen.Results or AppScreen.Picker or AppScreen.ClipSetup)
+            bool clipsTabRoot = label == "Clips" && RootPage.Vm.Screen == AppScreen.Results && !RootPage.Vm.ClipsPushed;
+            if (!clipsTabRoot && RootPage.Vm.Screen is AppScreen.Results or AppScreen.Picker or AppScreen.ClipSetup)
             {
                 await Step("back_" + label, () =>
                 {

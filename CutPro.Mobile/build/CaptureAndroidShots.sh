@@ -157,13 +157,14 @@ adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT B --es VEDI
 sleep 4
 adb shell am force-stop app.vedit.mobile || true
 for layout in B A C; do
-  dest="$OUT/smoke/$layout"
+ for mode in dark light; do
+  dest="$OUT/smoke/$layout/$mode"
   mkdir -p "$dest"
   adb shell am force-stop app.vedit.mobile || true
   adb shell run-as app.vedit.mobile rm -rf files/shots || true
   adb logcat -c || true
   adb logcat -b crash -c || true
-  adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE dark
+  adb shell am start -W -n "$ACT" --es VEDIT_SMOKE 1 --es VEDIT_LAYOUT "$layout" --es VEDIT_MODE "$mode"
   marker="files/shots/smoke_$(layout_name "$layout")_DONE"
   ready=0
   for i in $(seq 1 90); do
@@ -185,8 +186,9 @@ for layout in B A C; do
     find "$dest" -name '*.error.txt' -exec cat {} \;
   fi
   if ! adb shell pidof app.vedit.mobile >/dev/null; then
-    echo "app died during empty smoke $layout" | tee -a "$OUT/FAILED.txt"
+    echo "app died during empty smoke $layout $mode" | tee -a "$OUT/FAILED.txt"
   fi
+ done
 done
 
 adb shell am force-stop app.vedit.mobile || true

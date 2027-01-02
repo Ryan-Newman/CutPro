@@ -119,8 +119,10 @@ public sealed partial class RootPage : ContentPage
         shown = Vm.Screen;
         shownLayout = Vm.Layout;
         shownMode = Vm.Mode;
+        bool emptyClipsTab = Vm.Screen == AppScreen.Results && Vm.CurrentShort() == null && !Vm.ClipsPushed;
         bool hideTabs = Vm.Screen is AppScreen.Editor or AppScreen.Timeline or AppScreen.Picker
-            or AppScreen.ClipSetup or AppScreen.Processing or AppScreen.Results or AppScreen.Captions or AppScreen.Export
+            or AppScreen.ClipSetup or AppScreen.Processing or AppScreen.Captions or AppScreen.Export
+            || Vm.Screen == AppScreen.Results && !emptyClipsTab
             || !Vm.Store.FirstRunDone && !ShotRunner.Active;
         tabs.IsVisible = !hideTabs && !Vm.SheetOpen;
         tabs.Content = BuildTabs();
@@ -263,7 +265,7 @@ public sealed partial class RootPage : ContentPage
     void OnTab(string label)
     {
         if (label is "Create" or "Home" or "Projects") Vm.Go(label == "Projects" ? AppScreen.Projects : AppScreen.Home);
-        else if (label is "Clips") { Vm.ShowGrid = Vm.Layout != MobileLayoutKind.ClipFeed; Vm.Go(AppScreen.Results); }
+        else if (label is "Clips") { Vm.ClipsPushed = false; Vm.ShowGrid = Vm.Layout != MobileLayoutKind.ClipFeed; Vm.Go(AppScreen.Results); }
         else if (label is "Calendar") Vm.Go(AppScreen.Calendar);
         else if (label is "Templates") Vm.Go(AppScreen.Picker);
         else Vm.Go(AppScreen.Settings);
