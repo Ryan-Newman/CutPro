@@ -2,6 +2,44 @@
 # Launch the stapled V-Edit.app from the finished DMG and fail if the .NET host does not start.
 set -euo pipefail
 
+assert_import_ui() {
+  local result="$1"
+  local shot="$2"
+  local label="$3"
+  if ! grep -q '^screen=Home$' "$result" || ! grep -q '^file=kevin-carter-interview.mp4$' "$result"; then
+    echo "Import step after $label did not show the opened file name." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  if ! grep -q '^thumbnailKind=frame$' "$result"; then
+    echo "Import step after $label did not show a real video thumbnail." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  local colors
+  colors="$(sed -n 's/^thumbnailColors=//p' "$result" | head -1)"
+  if [[ -z "$colors" || "$colors" -lt 24 ]]; then
+    echo "Import thumbnail after $label looks like a placeholder ($colors colors)." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  if ! grep -q '^samples=none$' "$result" || ! grep -q '^windowControls=1$' "$result" || ! grep -q '^customTrafficLights=0$' "$result"; then
+    echo "Import step after $label still shows sample projects or extra window controls." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  if ! grep -q 'kevin-carter-interview.mp4' "$result" || ! grep -q '320×240' "$result" || ! grep -q 'Imported kevin-carter-interview.mp4' "$result"; then
+    echo "Import step after $label did not show the file name, resolution, and imported status." >&2
+    cat "$result" >&2 || true
+    exit 1
+  fi
+  if [[ ! -s "$shot" ]]; then
+    echo "Import step after $label did not save a screenshot." >&2
+    exit 1
+  fi
+  echo "Import UI after $label shows kevin-carter-interview.mp4 with a real thumbnail."
+}
+
 dmg="${1:-}"
 if [[ -z "$dmg" || ! -f "$dmg" ]]; then
   echo "Smoke test needs the Mac beta DMG path." >&2
@@ -155,16 +193,66 @@ fi
 rm -f "$log"
 
 open_dir="$(mktemp -d "${TMPDIR:-/tmp}/vedit-open.XXXXXX")"
-open_media="$open_dir/open-short.mp4"
+shot_dir="$(cd "$(dirname "$dmg")" && pwd)/smoke-shots"
+mkdir -p "$shot_dir"
+# CC0 talking-head interview by Kevin Carter, pinned so the smoke test opens a real video.
+cc0_url="https://upload.wikimedia.org/wikipedia/commons/6/62/Kevin_Carter_Interview_Q5_Landscape-Portrait_2010.ogv"
+cc0_sha="4a57bf4ea529cc8fa660724471a3216ee6acb27b2f21beeda714bf84ccfc77c1"
+cc0_src="$open_dir/kevin-carter-interview.ogv"
+open_media="$open_dir/kevin-carter-interview.mp4"
 open_result="$open_dir/open-result.txt"
-"$ff" -y -v error -f lavfi -i color=c=blue:s=320x180:d=0.6:r=30 -pix_fmt yuv420p "$open_media"
-echo "Smoke test: launch with a file argument"
+curl -fsSL -A "V-Edit-ci/1.0 (https://github.com/Ryan-Newman/CutPro)" -o "$cc0_src" "$cc0_url"
+echo "$cc0_sha  $cc0_src" | shasum -a 256 -c
+if ! "$ff" -y -v error -i "$cc0_src" -c:v mpeg4 -q:v 3 -an "$open_media"; then
+  echo "Could not decode the pinned CC0 talking-head clip." >&2
+  exit 1
+fi
+probe="$("$fp" -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$open_media")"
+if [[ "$probe" != "320,240" ]]; then
+  echo "Pinned talking-head clip probed as $probe, expected 320x240." >&2
+  exit 1
+fi
+
+echo "Smoke test: empty home list"
+home_result="$open_dir/home-result.txt"
 set +e
-PATH="/usr/bin:/bin:/usr/sbin:/sbin" VEDIT_OPEN_RESULT="$open_result" "$bin" --open-check "$open_media" >"$open_dir/arg.log" 2>&1 &
+PATH="/usr/bin:/bin:/usr/sbin:/sbin" VEDIT_OPEN_RESULT="$home_result" VEDIT_OPEN_SHOT="$shot_dir/home-empty.png" "$bin" --home-check >"$open_dir/home.log" 2>&1 &
 pid=$!
 elapsed=0
 while kill -0 "$pid" 2>/dev/null; do
   if (( elapsed >= 60 )); then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    echo "Home check timed out." >&2
+    cat "$open_dir/home.log" >&2 || true
+    exit 1
+  fi
+  sleep 1
+  elapsed=$((elapsed + 1))
+done
+wait "$pid"
+code=$?
+set -e
+if [[ "$code" -ne 0 || ! -f "$home_result" ]] || ! grep -q '^samples=none$' "$home_result" || ! grep -q '^windowControls=1$' "$home_result" || ! grep -q '^customTrafficLights=0$' "$home_result"; then
+  echo "Home list still shows sample projects or extra window controls." >&2
+  cat "$open_dir/home.log" >&2 || true
+  cat "$home_result" >&2 || true
+  exit 1
+fi
+if grep -Eiq 'Grace in the Storm|Youth Night recap|Easter invite' "$home_result"; then
+  echo "Home check text still contains a sample project name." >&2
+  cat "$home_result" >&2 || true
+  exit 1
+fi
+echo "Home list has no sample projects and one set of window controls"
+
+echo "Smoke test: launch with a file argument"
+set +e
+PATH="/usr/bin:/bin:/usr/sbin:/sbin" VEDIT_OPEN_RESULT="$open_result" VEDIT_OPEN_SHOT="$shot_dir/import-argument.png" "$bin" --open-check "$open_media" >"$open_dir/arg.log" 2>&1 &
+pid=$!
+elapsed=0
+while kill -0 "$pid" 2>/dev/null; do
+  if (( elapsed >= 90 )); then
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
     echo "Open-file argument launch timed out." >&2
@@ -183,14 +271,15 @@ if [[ "$code" -ne 0 || ! -f "$open_result" ]] || ! grep -q "clip=$open_media" "$
   cat "$open_result" >&2 || true
   exit 1
 fi
+assert_import_ui "$open_result" "$shot_dir/import-argument.png" "file argument"
 echo "File argument imported $open_media"
 
 rm -f "$open_result"
 echo "Smoke test: open event"
 set +e
-open -n --env "VEDIT_OPEN_RESULT=$open_result" -a "$app" --args --open-check "$open_media"
+open -n --env "VEDIT_OPEN_RESULT=$open_result" --env "VEDIT_OPEN_SHOT=$shot_dir/import-open-event.png" -a "$app" --args --open-check "$open_media"
 elapsed=0
-while [[ ! -f "$open_result" && "$elapsed" -lt 60 ]]; do
+while [[ ! -f "$open_result" && "$elapsed" -lt 90 ]]; do
   sleep 1
   elapsed=$((elapsed + 1))
 done
@@ -200,6 +289,7 @@ if [[ ! -f "$open_result" ]] || ! grep -q "clip=$open_media" "$open_result"; the
   cat "$open_result" >&2 || true
   exit 1
 fi
+assert_import_ui "$open_result" "$shot_dir/import-open-event.png" "open event"
 echo "Open event imported $open_media"
 rm -rf "$open_dir"
 echo "Mac beta smoke test passed."

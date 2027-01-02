@@ -111,6 +111,20 @@ public sealed class EditSession
         Changed?.Invoke();
     }
 
+    /// <summary>Replace this session with the clips from another session, such as the explicit sample project.</summary>
+    public void ReplaceWith(EditSession other)
+    {
+        Push();
+        Clips.Clear();
+        foreach (var clip in other.Clips)
+            Clips.Add(clip.Clone());
+        SelectedId = other.SelectedId;
+        Time = other.Time;
+        Fps = other.Fps;
+        Changed?.Invoke();
+        PlayheadMoved?.Invoke();
+    }
+
     /// <summary>Replace the timeline with one imported picture clip and its sound.</summary>
     public void ImportMedia(string path, double duration)
     {
