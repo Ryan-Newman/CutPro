@@ -146,12 +146,30 @@ public static class FfmpegLocator
     }
 
     public static string MissingToolsMessage()
-        => AppInfo.Name + " needs ffmpeg and ffprobe 7 or newer for import, playback, and export.\n\n"
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            return AppInfo.Name + " needs ffmpeg and ffprobe 7 or newer for import, playback, and export.\n\n"
+                + "The Mac app does not bundle ffmpeg. It looks next to the app, then in Homebrew:\n"
+                + "• Apple silicon: /opt/homebrew/bin/ffmpeg and /opt/homebrew/bin/ffprobe\n"
+                + "• Intel: /usr/local/bin/ffmpeg and /usr/local/bin/ffprobe\n\n"
+                + "Install with Homebrew:  brew install ffmpeg\n"
+                + "Then reopen " + AppInfo.Name + ".";
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return AppInfo.Name + " needs ffmpeg and ffprobe 7 or newer for import, playback, and export.\n\n"
+                + "Install ffmpeg so both ffmpeg and ffprobe are on PATH, or place them next to " + AppInfo.Name + ".";
+        }
+
+        return AppInfo.Name + " needs ffmpeg and ffprobe 7 or newer for import, playback, and export.\n\n"
            + "You can:\n"
            + "• Download a known-good GPL build into this app's folder (Help ▸ Install ffmpeg…)\n"
            + "• Install with winget:  winget install Gyan.FFmpeg\n"
            + "• Place ffmpeg.exe and ffprobe.exe next to " + AppInfo.Name + "\n\n"
            + "WinGet's shortcuts in WinGet\\Links are resolved automatically when the real package files are present.";
+    }
 
     public static ProcessStartInfo StartInfo(string exe)
     {
@@ -226,7 +244,11 @@ public static class FfmpegLocator
     {
         var file = FileName(name, search.WindowsNames);
         if (!string.IsNullOrWhiteSpace(search.AppDirectory))
+        {
             yield return Path.Combine(search.AppDirectory, file);
+            foreach (var dir in BundleToolDirectories(search.AppDirectory))
+                yield return Path.Combine(dir, file);
+        }
         if (!string.IsNullOrWhiteSpace(search.LocalToolsDirectory))
             yield return Path.Combine(search.LocalToolsDirectory, file);
         if (!string.IsNullOrWhiteSpace(search.SavedPath))
@@ -344,6 +366,38 @@ public static class FfmpegLocator
         catch { return false; }
     }
 
+    /// <summary>When the process is running from a Mac .app, also look in Contents/MacOS, Resources, and MonoBundle.</summary>
+    static IEnumerable<string> BundleToolDirectories(string appDirectory)
+    {
+        string full;
+        try { full = Path.GetFullPath(appDirectory); }
+        catch { yield break; }
+
+        var marker = ".app" + Path.DirectorySeparatorChar + "Contents" + Path.DirectorySeparatorChar;
+        var at = full.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (at < 0)
+        {
+            marker = ".app/Contents/";
+            at = full.Replace('\\', '/').IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (at < 0) yield break;
+            var unix = full.Replace('\\', '/');
+            var contents = unix[..(at + ".app/Contents".Length)];
+            foreach (var leaf in new[] { "MacOS", "Resources", "MonoBundle" })
+            {
+                var dir = contents + "/" + leaf;
+                if (!PathsEqual(dir, unix)) yield return dir;
+            }
+            yield break;
+        }
+
+        var root = full[..(at + ".app".Length + 1 + "Contents".Length)];
+        foreach (var leaf in new[] { "MacOS", "Resources", "MonoBundle" })
+        {
+            var dir = Path.Combine(root, leaf);
+            if (!PathsEqual(dir, full)) yield return dir;
+        }
+    }
+
     static string FileName(string name, bool windowsNames) => windowsNames ? name + ".exe" : name;
 
     /// <summary>Headless checks for Core self-test (any OS).</summary>
@@ -444,9 +498,36 @@ public static class FfmpegLocator
                 && friendly.Contains("Install ffmpeg", StringComparison.OrdinalIgnoreCase),
                 friendly);
 
-            check("missing-tools message is actionable",
-                MissingToolsMessage().Contains("winget install Gyan.FFmpeg", StringComparison.Ordinal)
-                && MissingToolsMessage().Contains("Install ffmpeg", StringComparison.Ordinal), "");
+            var missing = MissingToolsMessage();
+            bool missingOk = missing.Contains("ffmpeg", StringComparison.OrdinalIgnoreCase)
+                && missing.Contains("ffprobe", StringComparison.OrdinalIgnoreCase);
+            if (OperatingSystem.IsMacOS())
+                missingOk = missingOk
+                    && missing.Contains("brew install ffmpeg", StringComparison.Ordinal)
+                    && missing.Contains("/opt/homebrew/bin", StringComparison.Ordinal);
+            else if (OperatingSystem.IsWindows())
+                missingOk = missingOk
+                    && missing.Contains("winget install Gyan.FFmpeg", StringComparison.Ordinal)
+                    && missing.Contains("Install ffmpeg", StringComparison.Ordinal);
+            check("missing-tools message is actionable", missingOk, missing);
+
+            var brewDir = Path.Combine(tmp, "opt", "homebrew", "bin");
+            Directory.CreateDirectory(brewDir);
+            WriteFakeTool(Path.Combine(brewDir, ffmpegName));
+            WriteFakeTool(Path.Combine(brewDir, ffprobeName));
+            var brewSearch = new Search
+            {
+                AppDirectory = Path.Combine(tmp, "app-missing"),
+                LocalToolsDirectory = Path.Combine(tmp, "local-missing"),
+                PathDirectories = Array.Empty<string>(),
+                ExtraDirectories = new[] { brewDir },
+                ProbeStart = false,
+                WindowsNames = windows,
+            };
+            var fromBrew = Find(brewSearch);
+            check("Homebrew-style extra directory is searched when PATH is empty",
+                fromBrew.Ok && PathsEqual(fromBrew.Ffmpeg!, Path.Combine(brewDir, ffmpegName)),
+                fromBrew.Ffmpeg ?? "null");
         }
         finally
         {

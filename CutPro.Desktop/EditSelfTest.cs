@@ -19,6 +19,7 @@ static class EditSelfTest
         }
 
         Program.BuildHeadlessApp().SetupWithoutStarting();
+        Check("macOS application name is V-Edit", Application.Current?.Name == AppInfo.Name, Application.Current?.Name ?? "null");
         var shell = new DesktopShell();
         shell.Load("B", true, startOnEdit: true);
         var ui = new UiKit(shell, mac: false);
@@ -40,10 +41,19 @@ static class EditSelfTest
         }
         win.Close();
 
-        var ff = FfmpegLocator.Find().Ffmpeg;
+        var tools = FfmpegLocator.Find();
+        var ff = tools.Ffmpeg;
+        Console.WriteLine("  ..  ffmpeg=" + (ff ?? "not found") + " ffprobe=" + (tools.Ffprobe ?? "not found"));
+        if (OperatingSystem.IsMacOS())
+            Console.WriteLine("  ..  Mac ffmpeg search: app bundle, then PATH, then /opt/homebrew/bin and /usr/local/bin. ffmpeg is not bundled.");
         if (ff == null)
         {
             Check("program monitor skipped (no ffmpeg)", true);
+            Check("missing ffmpeg prompt names Homebrew on Mac",
+                !OperatingSystem.IsMacOS()
+                || (FfmpegLocator.MissingToolsMessage().Contains("brew install ffmpeg", StringComparison.Ordinal)
+                    && FfmpegLocator.MissingToolsMessage().Contains("/opt/homebrew/bin", StringComparison.Ordinal)),
+                FfmpegLocator.MissingToolsMessage().Replace('\n', ' '));
         }
         else
         {

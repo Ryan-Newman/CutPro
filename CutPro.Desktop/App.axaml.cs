@@ -1,27 +1,47 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using CutPro;
 
 namespace CutPro.Desktop;
 
 public partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // macOS reads this for the menu bar title and for Hide / Quit. The default is "Avalonia Application".
+        Name = AppInfo.Name;
+    }
 
     static void AttachMacMenu(MainWindow win)
     {
-        var menu = new Avalonia.Controls.NativeMenu();
-        var app = new Avalonia.Controls.NativeMenuItem("V-Edit");
-        var appMenu = new Avalonia.Controls.NativeMenu();
-        appMenu.Add(new Avalonia.Controls.NativeMenuItem("About V-Edit"));
-        appMenu.Add(new Avalonia.Controls.NativeMenuItem("Settings…") { Gesture = Avalonia.Input.KeyGesture.Parse("Cmd+,") });
-        appMenu.Add(new Avalonia.Controls.NativeMenuItemSeparator());
-        appMenu.Add(new Avalonia.Controls.NativeMenuItem("Quit V-Edit") { Gesture = Avalonia.Input.KeyGesture.Parse("Cmd+Q") });
+        var menu = new NativeMenu();
+        var app = new NativeMenuItem(AppInfo.Name);
+        var appMenu = new NativeMenu();
+        var about = new NativeMenuItem("About " + AppInfo.Name);
+        about.Click += (_, _) => win.ShowAbout();
+        appMenu.Add(about);
+        var settings = new NativeMenuItem("Settings…") { Gesture = Avalonia.Input.KeyGesture.Parse("Cmd+,") };
+        settings.Click += (_, _) => win.ShowSettingsFromMenu();
+        appMenu.Add(settings);
+        appMenu.Add(new NativeMenuItemSeparator());
+        // macOS inserts Hide V-Edit, Hide Others, and Show All from Application.Name.
+        var quit = new NativeMenuItem("Quit " + AppInfo.Name) { Gesture = Avalonia.Input.KeyGesture.Parse("Cmd+Q") };
+        quit.Click += (_, _) =>
+        {
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.Shutdown();
+            else
+                win.Close();
+        };
+        appMenu.Add(quit);
         app.Menu = appMenu;
         menu.Add(app);
         foreach (var name in new[] { "File", "Edit", "Clip", "Timeline", "View", "Window", "Help" })
-            menu.Add(new Avalonia.Controls.NativeMenuItem(name) { Menu = new Avalonia.Controls.NativeMenu() });
-        Avalonia.Controls.NativeMenu.SetMenu(win, menu);
+            menu.Add(new NativeMenuItem(name) { Menu = new NativeMenu() });
+        NativeMenu.SetMenu(win, menu);
     }
 
     public override void OnFrameworkInitializationCompleted()
