@@ -50,6 +50,25 @@ while IFS= read -r -d '' item; do
 done < <(find "$app/Contents/MacOS" -type f -print0)
 echo "Contents/MacOS contains only Mach-O files."
 
+# The apphost follows the runtimeconfig symlink into Contents/MonoBundle and then
+# loads libhostfxr, libhostpolicy, libcoreclr, and the other native libraries from
+# that directory. Real copies keep those probes working. Contents/MacOS still
+# holds only Mach-O files, so codesign --strict stays valid.
+while IFS= read -r -d '' bin; do
+  name="$(basename "$bin")"
+  if [[ "$name" == "CutPro.Desktop" ]]; then
+    continue
+  fi
+  cp "$bin" "$app/Contents/MonoBundle/$name"
+done < <(find "$app/Contents/MacOS" -type f -print0)
+for lib in libhostfxr.dylib libhostpolicy.dylib libcoreclr.dylib; do
+  if [[ ! -f "$app/Contents/MonoBundle/$lib" ]]; then
+    echo "Contents/MonoBundle is missing $lib, which the .NET host loads beside the runtimeconfig." >&2
+    exit 1
+  fi
+done
+echo "Contents/MonoBundle contains the native libraries the host loads beside the runtimeconfig."
+
 icon_src="$root/CutPro/Assets/CutPro.ico"
 if [[ -f "$icon_src" ]] && command -v sips >/dev/null && command -v iconutil >/dev/null; then
   iconset="$out/AppIcon.iconset"
@@ -91,8 +110,11 @@ if [[ -n "${MACOS_CERTIFICATE_P12:-}" && -n "${MACOS_CERTIFICATE_PASSWORD:-}" ]]
     if [[ "$(basename "$bin")" == "CutPro.Desktop" ]]; then
       continue
     fi
+    if ! file "$bin" | grep -q 'Mach-O'; then
+      continue
+    fi
     sign_one "$bin"
-  done < <(find "$app/Contents/MacOS" -type f -print0)
+  done < <(find "$app/Contents/MacOS" "$app/Contents/MonoBundle" -type f -print0)
 
   sign_one "$app" --entitlements "$root/packaging/macos/V-Edit.entitlements"
   codesign --verify --deep --strict --verbose=2 "$app"
@@ -127,6 +149,10 @@ if [[ "$signed" == 1 ]]; then
 else
   echo "Gatekeeper check skipped: the app is not signed."
 fi
+
+# Launch the app that users actually open: the copy inside the finished DMG.
+# After signing, that DMG has already been notarized and stapled.
+bash "$root/packaging/macos/smoke-mac-beta.sh" "$dmg"
 
 if command -v vpk >/dev/null 2>&1 || dotnet tool list -g | grep -q vpk; then
   export PATH="$PATH:$HOME/.dotnet/tools"
