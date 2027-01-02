@@ -646,9 +646,12 @@ public sealed partial class RootPage : ContentPage
 
     View Filmstrip(int frames = 7)
     {
-        var row = new HorizontalStackLayout { Spacing = 0, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) };
+        var row = new Grid { HeightRequest = DesignTokens.TrackHeight(Vm.Layout), ColumnSpacing = 1 };
         for (int i = 0; i < frames; i++)
-            row.Add(new Image { Source = FrameLibrary.FilmFrame(i), Aspect = Aspect.AspectFill, WidthRequest = 32, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) });
+        {
+            row.ColumnDefinitions.Add(Star());
+            row.Add(new Image { Source = FrameLibrary.FilmFrame(i), Aspect = Aspect.AspectFill, HeightRequest = DesignTokens.TrackHeight(Vm.Layout) }, i, 0);
+        }
         return row;
     }
 

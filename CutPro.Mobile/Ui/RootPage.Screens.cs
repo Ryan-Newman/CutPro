@@ -199,7 +199,7 @@ public sealed partial class RootPage
     {
         var pal = ThemeService.Pal;
         var stack = Col(pal);
-        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Auto Clip", 17, 750, pal.Text), new BoxView { WidthRequest = 16 }));
+        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Auto Clip", 17, 750, pal.Text), new ContentView { WidthRequest = 16 }));
         var hero = new Grid { HeightRequest = 124 };
         hero.Add(Thumb(0, -1, 124, Vm.Project.Media.FirstOrDefault()?.ThumbnailPath));
         hero.Add(Lbl(Vm.Project.Name + " · " + Fmt(Vm.Project.Media.FirstOrDefault()?.Duration ?? Vm.Project.Duration), 11, 700, DesignTokens.VideoWhite));
@@ -256,7 +256,7 @@ public sealed partial class RootPage
         var pal = ThemeService.Pal;
         var stack = Col(pal);
         string template = string.IsNullOrEmpty(Vm.Project.Template) ? "Sermon Short" : Vm.Project.Template;
-        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl(template, 17, 800, pal.Text), new BoxView { WidthRequest = 16 }));
+        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl(template, 17, 800, pal.Text), new ContentView { WidthRequest = 16 }));
         var example = new Grid { HeightRequest = 212, WidthRequest = 132, HorizontalOptions = LayoutOptions.Center };
         example.Add(Thumb(1, 132, 212));
         example.Add(Lbl("Example", 11, 750, DesignTokens.VideoWhite));
@@ -312,11 +312,13 @@ public sealed partial class RootPage
         }
         stack.Add(grid);
         int liked = Math.Max(1, Vm.Project.Shorts.Count(s => s.Liked));
-        var actions = new Grid { ColumnDefinitions = { Star(), Star() }, ColumnSpacing = 8 };
+        var actions = new Grid { ColumnDefinitions = { Star(), Star() }, ColumnSpacing = 8, Padding = new Thickness(16, 8, 16, 16), BackgroundColor = ThemeService.C(pal.Surface) };
         actions.Add(GhostBtn("Post " + liked, () => Vm.Go(AppScreen.Export)), 0);
         actions.Add(GoldBtn("Export " + liked, () => Vm.Go(AppScreen.Export)), 1);
-        stack.Add(actions);
-        return Scroll(stack);
+        var page = new Grid { RowDefinitions = { StarRow(), Auto() }, BackgroundColor = ThemeService.C(pal.Bg) };
+        page.Add(Scroll(stack), 0, 0);
+        page.Add(actions, 0, 1);
+        return page;
     }
 
     View ShortCard(MobileShort s, int k)
@@ -365,16 +367,7 @@ public sealed partial class RootPage
         top.Margin = new Thickness(8, 16, 8, 0);
         g.Add(top);
         double feedTime = Math.Min(Vm.Project.Duration, 0.4 + Vm.FeedIndex * 0.35);
-        var caption = new Label
-        {
-            Text = PreviewHost.CaptionLine(Vm.Project, feedTime).ToUpperInvariant(),
-            TextColor = Colors.White,
-            FontFamily = DesignTokens.CaptionFont,
-            FontSize = 17,
-            FontAttributes = FontAttributes.Bold,
-            HorizontalTextAlignment = TextAlignment.Center,
-            VerticalOptions = LayoutOptions.Start,
-        };
+        var caption = Karaoke(PreviewHost.CaptionLine(Vm.Project, feedTime), 17);
         g.Add(caption);
         g.SizeChanged += (_, _) =>
         {
@@ -449,12 +442,20 @@ public sealed partial class RootPage
         stack.Add(stage);
         stack.Add(Lbl(s.Title, 17, 800, pal.Text));
         stack.Add(Lbl($"Hook {DesignTokens.Grade(s.Hook)} · Flow {DesignTokens.Grade(s.Flow)} · Value {DesignTokens.Grade(s.Value)} · from {Timecode(s.Start)}", 13, 500, pal.Text2));
-        var bar = new HorizontalStackLayout { Spacing = 12, HorizontalOptions = LayoutOptions.Center };
+        var bar = new HorizontalStackLayout { Spacing = 12, HorizontalOptions = LayoutOptions.Center, Padding = 8 };
         bar.Add(RoundAct("x", () => { Vm.SkipCurrent(); Rebuild(); }));
         bar.Add(RoundAct("heart", () => { Vm.LikeCurrent(); Rebuild(); }));
         bar.Add(RoundAct("pencil", () => OpenShort(s)));
         bar.Add(RoundAct("send", () => Vm.Go(AppScreen.Export), gold: true));
-        stack.Add(bar);
+        stack.Add(new Border
+        {
+            Stroke = ThemeService.C(pal.Border),
+            StrokeThickness = 1,
+            BackgroundColor = ThemeService.C(pal.Surface),
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 999 },
+            Content = bar,
+            Margin = new Thickness(16, 8),
+        });
         var swipe = new SwipeGestureRecognizer { Direction = SwipeDirection.Left };
         swipe.Swiped += (_, _) => { if (Vm.FeedIndex < Vm.Project.Shorts.Count - 1) { Vm.FeedIndex++; Rebuild(); } };
         stack.GestureRecognizers.Add(swipe);
@@ -702,8 +703,7 @@ public sealed partial class RootPage
     View Transcript()
     {
         var pal = ThemeService.Pal;
-        var wrap = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, Padding = 12 };
-        wrap.Add(Lbl("12:04 · Pastor", 11, 650, pal.Text2));
+        var wrap = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, Padding = new Thickness(12, 4, 12, 12) };
         foreach (var w in Vm.Project.Words)
         {
             bool active = Vm.Time >= w.Start && Vm.Time < w.End;
@@ -729,7 +729,7 @@ public sealed partial class RootPage
             else Vm.Time = MobileTranscript.SnapToSentence(Vm.Project, Vm.Time);
             Rebuild();
         });
-        return new ScrollView { Content = new VerticalStackLayout { Children = { wrap, chips } } };
+        return new ScrollView { Content = new VerticalStackLayout { Padding = new Thickness(12, 8, 12, 0), Children = { Lbl("12:04 · Pastor", 11, 650, pal.Text2), wrap, chips } } };
     }
 
     View BuildSheet() => Vm.Sheet == AppScreen.Export ? ExportSheet() : CaptionsSheet();
@@ -895,7 +895,7 @@ public sealed partial class RootPage
     {
         var pal = ThemeService.Pal;
         var stack = Col(pal);
-        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Me", 17, 700, pal.Text), new BoxView { WidthRequest = 16 }));
+        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Me", 17, 700, pal.Text), new ContentView { WidthRequest = 16 }));
         stack.Add(Lbl("Layout", 13, 700, pal.Text2));
         stack.Add(ChoiceCard("Clip Feed 2.0", "Default. Black and Gold.", "spark", Vm.Layout == MobileLayoutKind.ClipFeed, () => Vm.SetLayout(MobileLayoutKind.ClipFeed)));
         stack.Add(ChoiceCard("Studio Bar", "Layered editor and project hub.", "layers", Vm.Layout == MobileLayoutKind.StudioBar, () => Vm.SetLayout(MobileLayoutKind.StudioBar)));
@@ -937,7 +937,7 @@ public sealed partial class RootPage
     {
         var pal = ThemeService.Pal;
         var stack = Col(pal);
-        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Projects", 17, 700, pal.Text), new BoxView { WidthRequest = 16 }));
+        stack.Add(TopBar(IconBtn("chevL", () => Vm.Go(AppScreen.Home)), Lbl("Projects", 17, 700, pal.Text), new ContentView { WidthRequest = 16 }));
         int i = 0;
         foreach (var p in Vm.Library) stack.Add(ProjectTile(p, i++));
         return Scroll(stack);
@@ -989,6 +989,33 @@ public sealed partial class RootPage
         tap.Tapped += (_, _) => { Vm.Project = p; Vm.Go(AppScreen.Editor); };
         stack.GestureRecognizers.Add(tap);
         return stack;
+    }
+
+    Label Karaoke(string line, double size)
+    {
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var label = new Label
+        {
+            FontFamily = DesignTokens.CaptionFont,
+            FontSize = size,
+            FontAttributes = FontAttributes.Bold,
+            HorizontalTextAlignment = TextAlignment.Center,
+            VerticalOptions = LayoutOptions.Start,
+        };
+        var formatted = new FormattedString();
+        for (int i = 0; i < words.Length; i++)
+        {
+            formatted.Spans.Add(new Span
+            {
+                Text = words[i].ToUpperInvariant() + (i == words.Length - 1 ? "" : " "),
+                TextColor = i == Math.Min(1, words.Length - 1) ? ThemeService.C(DesignTokens.VideoGold) : Colors.White,
+                FontFamily = DesignTokens.CaptionFont,
+                FontAttributes = FontAttributes.Bold,
+                FontSize = size,
+            });
+        }
+        label.FormattedText = formatted;
+        return label;
     }
 
     View Card(View content) => new Border
