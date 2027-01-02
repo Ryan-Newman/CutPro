@@ -53,8 +53,10 @@ public static class EffectRenderCheck
         {
             "-y", "-v", "error", "-ss", ss.ToString(CultureInfo.InvariantCulture), "-t", Clip.ToString(CultureInfo.InvariantCulture),
             "-i", src, "-vf", $"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={Fps}",
-            "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", dest,
+            "-an",
         };
+        args.AddRange(EncodeArgs(ffmpeg));
+        args.Add(dest);
         var (code, err) = Exec(ffmpeg, args, Path.GetDirectoryName(dest)!);
         if (code != 0 || !string.IsNullOrWhiteSpace(err))
             throw new InvalidOperationException("Could not prepare test clip: " + err);
@@ -93,7 +95,9 @@ public static class EffectRenderCheck
         string outp = Path.Combine(workDir, it.Id + ".mp4");
         var args = new List<string> { "-y", "-v", "error", "-i", a };
         if (it.Inputs == 2) { args.Add("-i"); args.Add(b); }
-        args.AddRange(["-filter_complex", graph, "-map", "[v]", "-t", Clip.ToString(CultureInfo.InvariantCulture), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", outp]);
+        args.AddRange(["-filter_complex", graph, "-map", "[v]", "-t", Clip.ToString(CultureInfo.InvariantCulture)]);
+        args.AddRange(EncodeArgs(ffmpeg));
+        args.Add(outp);
         var sw = Stopwatch.StartNew();
         var (code, err) = Exec(ffmpeg, args, workDir);
         row.Sec = sw.Elapsed.TotalSeconds;
@@ -187,6 +191,40 @@ public static class EffectRenderCheck
             v += (y - m) * (y - m);
         }
         return (m, Math.Sqrt(v / Math.Max(1, n)));
+    }
+
+    static string[]? encodeArgs;
+    static string? encodeFor;
+
+    /// <summary>LGPL Mac ffmpeg has no libx264. Prefer it when present, otherwise VideoToolbox, then MPEG-4.</summary>
+    static string[] EncodeArgs(string ffmpeg)
+    {
+        if (encodeArgs != null && encodeFor == ffmpeg) return encodeArgs;
+        encodeFor = ffmpeg;
+        string listing = EncoderListing(ffmpeg);
+        if (listing.Contains("libx264", StringComparison.Ordinal))
+            encodeArgs = ["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"];
+        else if (listing.Contains("h264_videotoolbox", StringComparison.Ordinal))
+            encodeArgs = ["-c:v", "h264_videotoolbox", "-pix_fmt", "yuv420p"];
+        else
+            encodeArgs = ["-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p"];
+        return encodeArgs;
+    }
+
+    static string EncoderListing(string ffmpeg)
+    {
+        var psi = new ProcessStartInfo(ffmpeg)
+        {
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        };
+        psi.ArgumentList.Add("-hide_banner");
+        psi.ArgumentList.Add("-encoders");
+        using var p = Process.Start(psi)!;
+        string listing = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+        p.WaitForExit(15000);
+        return listing;
     }
 
     static (int code, string err) Exec(string ffmpeg, IEnumerable<string> args, string cwd)

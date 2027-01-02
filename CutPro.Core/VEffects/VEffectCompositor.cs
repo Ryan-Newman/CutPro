@@ -149,8 +149,39 @@ public sealed class VEffectCompositor
             Typeface = SKTypeface.FromFamilyName(layer.Font ?? "sans-serif", SKFontStyle.Bold),
             TextAlign = SKTextAlign.Center,
         };
-        float y = paint.TextSize * 0.35f;
-        canvas.DrawText(text, 0, y, paint);
+        float maxW = Math.Max(32, doc.Canvas.W * 0.92f);
+        var lines = new List<string>();
+        foreach (var raw in text.Replace("\r", "").Split('\n'))
+            lines.AddRange(WrapLine(raw, paint, maxW));
+        if (lines.Count == 0) lines.Add(text);
+        float lineH = paint.TextSize * 1.12f;
+        // Keep the authored baseline on the last line so a wrapped title stays clear of the line under it.
+        float y = paint.TextSize * 0.35f - (lines.Count - 1) * lineH;
+        foreach (var line in lines)
+        {
+            canvas.DrawText(line, 0, y, paint);
+            y += lineH;
+        }
+    }
+
+    static List<string> WrapLine(string line, SKPaint paint, float maxW)
+    {
+        var lines = new List<string>();
+        if (paint.MeasureText(line) <= maxW) { lines.Add(line); return lines; }
+        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var cur = "";
+        foreach (var word in words)
+        {
+            string next = cur.Length == 0 ? word : cur + " " + word;
+            if (cur.Length > 0 && paint.MeasureText(next) > maxW)
+            {
+                lines.Add(cur);
+                cur = word;
+            }
+            else cur = next;
+        }
+        if (cur.Length > 0) lines.Add(cur);
+        return lines;
     }
 
     void DrawShape(SKCanvas canvas, VEffectLayer layer, double time)
