@@ -234,12 +234,12 @@ public partial class MainWindow
                 foreach (var p in Platforms.All)
                 {
                     var acc = Accounts.Get(p.Id);
-                    string state = p.Upload == "intent" ? "" : acc.Connected ? "  ✓" : "";
+                    string state = Platforms.UsesHandoff(p) ? "" : acc.Connected ? "  ✓" : "";
                     Add(MI(p.Name + "…" + state, "", () => OpenPublish(null, p.Id)));
                 }
                 Add("-", MI("Accounts & Upload Settings…", "", () => AccountsDialog(null)));
                 var auto = new MenuItem { Header = "Auto-upload after export" };
-                foreach (var p in Platforms.All.Where(p => p.Upload == "api"))
+                foreach (var p in Platforms.All.Where(Platforms.UsesApi))
                 {
                     var acc = Accounts.Get(p.Id);
                     var mi = new MenuItem { Header = p.Name + (acc.Connected ? "" : "  (not connected)"), IsCheckable = true, IsChecked = acc.AutoUpload, StaysOpenOnClick = true };

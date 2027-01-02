@@ -92,7 +92,7 @@ sealed class PostCalendarWindow : Window
         {
             var when = UploadQueue.WhenOf(j) ?? j.Added;
             string title = j.Values.GetValueOrDefault("title") ?? j.Values.GetValueOrDefault("caption") ?? System.IO.Path.GetFileName(j.File);
-            list.Add(new CalendarPost(j.Id, j.PlatformId, j.PlatformName, title, when, j.Status.ToString()));
+            list.Add(new CalendarPost(j.Id, j.PlatformId, j.PlatformName, title, when, j.ManualShare ? XShare.ManualShare : j.Status.ToString()));
         }
         return list;
     }

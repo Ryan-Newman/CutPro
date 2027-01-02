@@ -21,6 +21,8 @@ public static class UploadQueue
         public double Progress;
         public string Step = "", Error = "", Link = "";
         public int Attempts;
+        /// <summary>Set when a platform was skipped because posting there is a manual share, not an API upload.</summary>
+        public bool ManualShare;
         public DateTime Added = DateTime.Now; public DateTime? Started, Finished;
         internal CancellationTokenSource Cts = new();
     }
@@ -78,7 +80,7 @@ public static class UploadQueue
         lock (gate)
         {
             if (j.Status is State.Queued or State.Uploading) return;
-            j.Status = State.Queued; j.Progress = 0; j.Error = ""; j.Link = ""; j.Step = ""; j.Cts = new(); j.Started = j.Finished = null;
+            j.Status = State.Queued; j.Progress = 0; j.Error = ""; j.Link = ""; j.Step = ""; j.ManualShare = false; j.Cts = new(); j.Started = j.Finished = null;
         }
         Changed?.Invoke(); Kick();
     }
@@ -110,13 +112,21 @@ public static class UploadQueue
             try
             {
                 var p = Platforms.Get(j.PlatformId);
-                var prog = new Progress<double>(x =>
+                if (p.Id == "x" && !Platforms.UsesApi(p))
                 {
-                    j.Progress = Math.Clamp(x, 0, 1);
-                    j.Step = $"{j.PlatformName} — {j.Progress * 100:0}%";
-                    Changed?.Invoke();
-                });
-                link = Uploaders.UploadAsync(p, j.File, j.Values, prog, j.Cts.Token).GetAwaiter().GetResult();
+                    link = XShare.ManualShare;
+                    j.ManualShare = true;
+                }
+                else
+                {
+                    var prog = new Progress<double>(x =>
+                    {
+                        j.Progress = Math.Clamp(x, 0, 1);
+                        j.Step = $"{j.PlatformName} — {j.Progress * 100:0}%";
+                        Changed?.Invoke();
+                    });
+                    link = Uploaders.UploadAsync(p, j.File, j.Values, prog, j.Cts.Token).GetAwaiter().GetResult();
+                }
             }
             catch (OperationCanceledException) { err = "Cancelled"; }
             catch (Exception ex) { err = ex.Message; }
@@ -126,7 +136,7 @@ public static class UploadQueue
                 j.Status = err == null ? State.Done : err == "Cancelled" || j.Cts.IsCancellationRequested ? State.Cancelled : State.Failed;
                 j.Error = err == null || j.Status == State.Cancelled ? "" : err.Length > 800 ? err[^800..] : err;
                 j.Link = j.Status == State.Done ? link : "";
-                if (j.Status == State.Done) { j.Progress = 1; j.Step = "Done"; }
+                if (j.Status == State.Done) { j.Progress = 1; j.Step = j.ManualShare ? XShare.ManualShare : "Done"; }
             }
             Changed?.Invoke();
         }

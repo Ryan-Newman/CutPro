@@ -373,6 +373,8 @@ public partial class MainWindow
     {
         if (quietExport) return;
         var auto = Publishing.AutoTargets();
+        var manualX = Platforms.Get("x");
+        if (Platforms.UsesHandoff(manualX) && Accounts.Get("x").AutoUpload) auto.Add(manualX);
         if (auto.Count > 0 && !opts.AudioOnly) { await PublishFileAsync(file, auto, automatic: true); return; }
         int pick = Alert.Show(this, file, "Export complete", AlertKind.Info, opts.AudioOnly ? new[] { "OK", "Show in folder" } : new[] { "Publish…", "Show in folder", "Close" });
         if (!opts.AudioOnly && pick == 0) OpenPublish(file);

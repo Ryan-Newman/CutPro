@@ -14,7 +14,7 @@ namespace CutPro;
 public static class Publishing
 {
     /// <summary>Platforms set to upload automatically after every export (connected API platforms only).</summary>
-    public static List<PlatformDef> AutoTargets() => Platforms.All.Where(p => p.Upload == "api" && Accounts.Get(p.Id).AutoUpload && Accounts.Get(p.Id).Connected).ToList();
+    public static List<PlatformDef> AutoTargets() => Platforms.All.Where(p => Platforms.UsesApi(p) && Accounts.Get(p.Id).AutoUpload && Accounts.Get(p.Id).Connected).ToList();
 
     /// <summary>The post's values for a platform: the project's details over the account's defaults over the field defaults.</summary>
     public static Dictionary<string, string> Values(Editor ed, PlatformDef p)
@@ -104,11 +104,20 @@ public partial class MainWindow
                 return;
             }
         }
-        var api = targets.Where(p => p.Upload == "api").ToList();
-        if (api.Count == 0) return;
+        var handoff = targets.Where(Platforms.UsesHandoff).ToList();
+        foreach (var p in handoff.Where(p => p.Id == "x"))
+            UploadQueue.Add(p, file, Publishing.Values(ed, p));
+        var api = targets.Where(Platforms.UsesApi).ToList();
+        if (api.Count == 0 && handoff.Count == 0) return;
         foreach (var p in api) UploadQueue.Add(p, file, Publishing.Values(ed, p));
-        ShowDock("Queue");
-        SetTask($"Queued {api.Count} upload{(api.Count == 1 ? "" : "s")} — {Path.GetFileName(file)}", 4000);
+        if (api.Count > 0 || handoff.Any(p => p.Id == "x"))
+        {
+            ShowDock("Queue");
+            if (handoff.Any(p => p.Id == "x") && api.Count == 0)
+                SetTask("X needs manual share — " + Path.GetFileName(file), 4000);
+            else
+                SetTask($"Queued {api.Count} upload{(api.Count == 1 ? "" : "s")} — {Path.GetFileName(file)}", 4000);
+        }
         await Task.CompletedTask;
     }
 
@@ -135,67 +144,97 @@ public partial class MainWindow
             var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 12 };
             void Status()
             {
-                status.Text = p.Upload == "intent" ? "no connection needed" : a.Connected ? $"✓ {a.UserName}" : "not connected";
-                status.SetResourceReference(TextBlock.ForegroundProperty, a.Connected ? "B.Accent" : "B.Fg.Dim");
+                status.Text = Platforms.UsesHandoff(p) ? (p.Id == "x" ? "Share to X (opens X)" : "no connection needed") : a.Connected ? $"✓ {a.UserName}" : "not connected";
+                status.SetResourceReference(TextBlock.ForegroundProperty, a.Connected || Platforms.UsesHandoff(p) ? "B.Accent" : "B.Fg.Dim");
             }
             Status();
             head.Children.Add(dot); head.Children.Add(name); head.Children.Add(status);
             box.Children.Add(head);
-            var setup = new TextBlock { Text = p.Setup, TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 6, 0, 4) };
+            var setup = new TextBlock { Text = p.Id == "x" && a.UseXApi ? XApiSetup : p.Setup, TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 6, 0, 4) };
             setup.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
             box.Children.Add(setup);
-            if (p.Upload == "intent") { form.Children.Add(card); continue; }
-            Grid Field(string label, FrameworkElement c)
+            if (p.Id == "x")
             {
-                var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) }); g.ColumnDefinitions.Add(new ColumnDefinition());
-                var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }; l.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-                Grid.SetColumn(c, 1); g.Children.Add(l); g.Children.Add(c); box.Children.Add(g); return g;
+                var note = new TextBlock { Text = "Posting through the X API is paid and may be enabled later.", TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) };
+                note.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+                box.Children.Add(note);
+                var advanced = new CheckBox { Content = "Advanced: Use X API (paid)", IsChecked = a.UseXApi, Margin = new Thickness(0, 4, 0, 4) };
+                advanced.SetResourceReference(Control.ForegroundProperty, "B.Fg");
+                box.Children.Add(advanced);
+                var apiPanel = new StackPanel { Visibility = a.UseXApi ? Visibility.Visible : Visibility.Collapsed };
+                box.Children.Add(apiPanel);
+                advanced.Click += (_, _) =>
+                {
+                    a.UseXApi = advanced.IsChecked == true;
+                    Accounts.Save();
+                    apiPanel.Visibility = a.UseXApi ? Visibility.Visible : Visibility.Collapsed;
+                    setup.Text = a.UseXApi ? XApiSetup : p.Setup;
+                    Status();
+                };
+                FillApiAccount(this, p, a, apiPanel, status, Status);
+                form.Children.Add(card);
+                continue;
             }
-            var id = new TextBox { Text = a.ClientId }; var secret = new PasswordBox { Password = a.ClientSecret };
-            id.TextChanged += (_, _) => { a.ClientId = id.Text.Trim(); Accounts.Save(); };
-            secret.PasswordChanged += (_, _) => { a.ClientSecret = secret.Password.Trim(); Accounts.Save(); };
-            Field(p.Auth?.ClientIdParam == "client_key" ? "Client key" : "Client ID / App ID", id);
-            Field("Client secret", secret);
-            string redirect = Accounts.Redirect(p);
-            var redirectBox = new TextBox { Text = redirect, IsReadOnly = true, VerticalContentAlignment = VerticalAlignment.Center };
-            var copy = new Button { Content = "Copy", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Copy the redirect URI" };
-            copy.Click += (_, _) => { try { Clipboard.SetText(redirect); copy.Content = "Copied"; } catch (Exception ex) { Alert.Show(this, ex.Message, "Couldn't copy the redirect URI", AlertKind.Error); } };
-            var redirectRow = new DockPanel();
-            DockPanel.SetDock(copy, Dock.Right);
-            redirectRow.Children.Add(copy);
-            redirectRow.Children.Add(redirectBox);
-            Field("Redirect URI", redirectRow);
-            var row = new WrapPanel { Margin = new Thickness(110, 4, 0, 0) };
-            var connect = new Button { Content = a.Connected ? "Reconnect" : "Connect…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-            connect.SetResourceReference(StyleProperty, "Primary");
-            var disconnect = new Button { Content = "Disconnect", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0), IsEnabled = a.Connected };
-            var portal = new Button { Content = "Developer portal ↗", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
-            portal.Click += (_, _) => Process.Start(new ProcessStartInfo(p.DevPortal) { UseShellExecute = true });
-            var guide = new Button { Content = "Setup guide ↗", Padding = new Thickness(10, 3, 10, 3) };
-            guide.Click += (_, _) => Process.Start(new ProcessStartInfo("https://v-edit.app/oauth.html#" + p.Id) { UseShellExecute = true });
-            connect.Click += async (_, _) =>
-            {
-                connect.IsEnabled = false; status.Text = "waiting for the browser…";
-                try { await Accounts.ConnectAsync(p, CancellationToken.None); }
-                catch (Exception ex) { Alert.Show(this, ex.Message, $"Couldn't connect {p.Name}", AlertKind.Error); }
-                finally { connect.IsEnabled = true; connect.Content = a.Connected ? "Reconnect" : "Connect…"; disconnect.IsEnabled = a.Connected; Status(); }
-            };
-            disconnect.Click += (_, _) => { Accounts.Disconnect(p.Id); disconnect.IsEnabled = false; connect.Content = "Connect…"; Status(); };
-            row.Children.Add(connect); row.Children.Add(disconnect); row.Children.Add(portal); row.Children.Add(guide);
-            box.Children.Add(row);
-            var auto = new CheckBox { Content = "Upload automatically after every export", IsChecked = a.AutoUpload, Margin = new Thickness(110, 8, 0, 0) };
-            auto.Click += (_, _) => { a.AutoUpload = auto.IsChecked == true; Accounts.Save(); };
-            box.Children.Add(auto);
-            var note = new TextBlock { Text = p.Notes, TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(110, 6, 0, 0) };
-            note.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
-            box.Children.Add(note);
+            if (Platforms.UsesHandoff(p)) { form.Children.Add(card); continue; }
+            FillApiAccount(this, p, a, box, status, Status);
             form.Children.Add(card);
         }
         if (focusEl != null) scroll.Loaded += (_, _) => focusEl.BringIntoView();
         Alert.Show(this,
-            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). YouTube, TikTok, X, LinkedIn, Pinterest and Vimeo redirect to http://127.0.0.1:{Accounts.Port}/callback. Facebook and Instagram redirect to {Accounts.RelayRedirect}, which returns to V-Edit on this PC. Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
+            $"Publish uses your own (free) developer app per platform — platforms forbid a shared V-Edit client. Sign-in is OAuth in your browser; tokens stay in %APPDATA%\\CutPro\\accounts.dat (DPAPI). YouTube, TikTok, LinkedIn, Pinterest and Vimeo redirect to http://127.0.0.1:{Accounts.Port}/callback. X uses that same redirect only when Use X API (paid) is on. Facebook and Instagram redirect to {Accounts.RelayRedirect}, which returns to V-Edit on this PC. Setup guide: https://v-edit.app/oauth.html — or export the file and upload on the website if you prefer not to create apps.",
             "Accounts & upload settings", AlertKind.Info, new[] { "Done" }, scroll);
+    }
+
+    const string XApiSetup = "X Developer Portal → Project & App → User authentication settings: OAuth 2.0, type \"Native App\" or \"Web App\", callback http://127.0.0.1:53682/callback, permissions Read and write. Paste the OAuth 2.0 Client ID (and secret for Web App) here. Posting needs a paid API tier.";
+
+    /// <summary>Client id, secret, redirect, Connect, and auto-upload. Hidden for X until Use X API (paid) is on.</summary>
+    static void FillApiAccount(MainWindow owner, PlatformDef p, Account a, Panel box, TextBlock status, Action refresh)
+    {
+        Grid Field(string label, FrameworkElement c)
+        {
+            var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            var l = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center }; l.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+            Grid.SetColumn(c, 1); g.Children.Add(l); g.Children.Add(c); box.Children.Add(g); return g;
+        }
+        var id = new TextBox { Text = a.ClientId }; var secret = new PasswordBox { Password = a.ClientSecret };
+        id.TextChanged += (_, _) => { a.ClientId = id.Text.Trim(); Accounts.Save(); };
+        secret.PasswordChanged += (_, _) => { a.ClientSecret = secret.Password.Trim(); Accounts.Save(); };
+        Field(p.Auth?.ClientIdParam == "client_key" ? "Client key" : "Client ID / App ID", id);
+        Field("Client secret", secret);
+        string redirect = Accounts.Redirect(p);
+        var redirectBox = new TextBox { Text = redirect, IsReadOnly = true, VerticalContentAlignment = VerticalAlignment.Center };
+        var copy = new Button { Content = "Copy", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Copy the redirect URI" };
+        copy.Click += (_, _) => { try { Clipboard.SetText(redirect); copy.Content = "Copied"; } catch (Exception ex) { Alert.Show(owner, ex.Message, "Couldn't copy the redirect URI", AlertKind.Error); } };
+        var redirectRow = new DockPanel();
+        DockPanel.SetDock(copy, Dock.Right);
+        redirectRow.Children.Add(copy);
+        redirectRow.Children.Add(redirectBox);
+        Field("Redirect URI", redirectRow);
+        var row = new WrapPanel { Margin = new Thickness(110, 4, 0, 0) };
+        var connect = new Button { Content = a.Connected ? "Reconnect" : "Connect…", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
+        connect.SetResourceReference(StyleProperty, "Primary");
+        var disconnect = new Button { Content = "Disconnect", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0), IsEnabled = a.Connected };
+        var portal = new Button { Content = "Developer portal ↗", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 0) };
+        portal.Click += (_, _) => Process.Start(new ProcessStartInfo(p.DevPortal) { UseShellExecute = true });
+        var guide = new Button { Content = "Setup guide ↗", Padding = new Thickness(10, 3, 10, 3) };
+        guide.Click += (_, _) => Process.Start(new ProcessStartInfo("https://v-edit.app/oauth.html#" + p.Id) { UseShellExecute = true });
+        connect.Click += async (_, _) =>
+        {
+            connect.IsEnabled = false; status.Text = "waiting for the browser…";
+            try { await Accounts.ConnectAsync(p, CancellationToken.None); }
+            catch (Exception ex) { Alert.Show(owner, ex.Message, $"Couldn't connect {p.Name}", AlertKind.Error); }
+            finally { connect.IsEnabled = true; connect.Content = a.Connected ? "Reconnect" : "Connect…"; disconnect.IsEnabled = a.Connected; refresh(); }
+        };
+        disconnect.Click += (_, _) => { Accounts.Disconnect(p.Id); disconnect.IsEnabled = false; connect.Content = "Connect…"; refresh(); };
+        row.Children.Add(connect); row.Children.Add(disconnect); row.Children.Add(portal); row.Children.Add(guide);
+        box.Children.Add(row);
+        var auto = new CheckBox { Content = "Upload automatically after every export", IsChecked = a.AutoUpload, Margin = new Thickness(110, 8, 0, 0) };
+        auto.Click += (_, _) => { a.AutoUpload = auto.IsChecked == true; Accounts.Save(); };
+        box.Children.Add(auto);
+        var note = new TextBlock { Text = p.Id == "x" ? "Media uploads use the v2 /2/media/upload endpoints." : p.Notes, TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(110, 6, 0, 0) };
+        note.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
+        box.Children.Add(note);
     }
 }
 
@@ -410,9 +449,9 @@ sealed class PublishWindow : Window
             checks[p.Id] = cb;
             var dot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Margin = new Thickness(6, 0, 8, 0), Fill = (Brush)new BrushConverter().ConvertFromString(p.Color.Replace("#FF", "#"))! };
             var name = Themed(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center }, "B.Fg");
-            var state = new TextBlock { Text = p.Upload == "intent" ? "share" : a.Connected ? "●" : "○", VerticalAlignment = VerticalAlignment.Center, FontSize = 11,
-                                        ToolTip = p.Upload == "intent" ? "Opens the site with your text" : a.Connected ? $"Connected: {a.UserName}" + (a.AutoUpload ? " · auto-upload on" : "") : "Not connected" };
-            Themed(state, a.Connected || p.Upload == "intent" ? "B.Accent" : "B.Fg.Dim");
+            var state = new TextBlock { Text = Platforms.UsesHandoff(p) ? "share" : a.Connected ? "●" : "○", VerticalAlignment = VerticalAlignment.Center, FontSize = 11,
+                                        ToolTip = Platforms.UsesHandoff(p) ? (p.Id == "x" ? "Share to X (opens X)" : "Opens the site with your text") : a.Connected ? $"Connected: {a.UserName}" + (a.AutoUpload ? " · auto-upload on" : "") : "Not connected" };
+            Themed(state, a.Connected || Platforms.UsesHandoff(p) ? "B.Accent" : "B.Fg.Dim");
             DockPanel.SetDock(state, Dock.Right);
             dp.Children.Add(state); dp.Children.Add(cb); dp.Children.Add(dot); dp.Children.Add(name);
             row.Children.Add(dp);
@@ -425,7 +464,8 @@ sealed class PublishWindow : Window
     void UpdateUpload()
     {
         int n = Targets.Count;
-        upload.Content = n == 0 ? "Upload" : $"Upload to {n} platform{(n == 1 ? "" : "s")}";
+        bool onlyX = n == 1 && Targets.Contains("x") && Platforms.UsesHandoff(Platforms.Get("x"));
+        upload.Content = n == 0 ? "Upload" : onlyX ? "Share to X (opens X)" : $"Upload to {n} platform{(n == 1 ? "" : "s")}";
         upload.IsEnabled = file != null && n > 0;
     }
 
@@ -453,9 +493,10 @@ sealed class PublishWindow : Window
         top.Children.Add(suggest);
         var title = new StackPanel();
         title.Children.Add(Themed(new TextBlock { Text = p.Name, FontSize = 18, FontWeight = FontWeights.SemiBold }, "B.Fg"));
-        title.Children.Add(Themed(new TextBlock { Text = p.Upload == "intent" ? "Shared through the Threads website (its API can't take a local video)" :
+        title.Children.Add(Themed(new TextBlock { Text = p.Id == "x" && Platforms.UsesHandoff(p) ? "Share to X (opens X). Posting through the X API is paid and may be enabled later." :
+                                                       Platforms.UsesHandoff(p) ? "Shared through the Threads website (its API can't take a local video)" :
                                                        a.Connected ? $"Connected as {a.UserName}" + (a.AutoUpload ? " · uploads automatically after export" : "") : "Not connected — Accounts & settings to connect",
-                                                  FontSize = 12, TextWrapping = TextWrapping.Wrap }, a.Connected || p.Upload == "intent" ? "B.Accent" : "B.Fg.Dim"));
+                                                  FontSize = 12, TextWrapping = TextWrapping.Wrap }, a.Connected || Platforms.UsesHandoff(p) ? "B.Accent" : "B.Fg.Dim"));
         title.Children.Add(Themed(new TextBlock { Text = p.Formats, FontSize = 11.5, TextWrapping = TextWrapping.Wrap }, "B.Fg.Dim"));
         top.Children.Add(title);
         form.Children.Add(top);
@@ -633,7 +674,7 @@ sealed class PublishWindow : Window
             Alert.Show(this, string.Join("\n", problems.Select(x => $"{x.p.Name}: {string.Join(" ", x.errs)}")), "Fix these first", AlertKind.Warning);
             return;
         }
-        var notConnected = targets.Where(p => p.Upload == "api" && !Accounts.Get(p.Id).Connected).ToList();
+        var notConnected = targets.Where(p => Platforms.UsesApi(p) && !Accounts.Get(p.Id).Connected).ToList();
         if (notConnected.Count > 0)
         {
             Alert.Show(this, "Connect " + string.Join(", ", notConnected.Select(p => p.Name)) + " first (Accounts & settings).", "Not connected", AlertKind.Warning);
@@ -647,14 +688,23 @@ sealed class PublishWindow : Window
         }
         if (!Alert.Confirm(this, $"{Path.GetFileName(file)} will be posted to:\n\n" + string.Join("\n", targets.Select(p => "• " + p.Name + Vis(p))),
                            "Upload now?", "Upload", "Cancel", AlertKind.Question)) return;
-        foreach (var p in targets.Where(p => p.Upload == "intent"))
+        foreach (var p in targets.Where(Platforms.UsesHandoff))
         {
             var text = Publishing.MainText(p, Publishing.Values(ed, p));
-            Clipboard.SetText(text);
-            Process.Start(new ProcessStartInfo("https://www.threads.net/intent/post?text=" + Uri.EscapeDataString(text)) { UseShellExecute = true });
-            Process.Start("explorer.exe", $"/select,\"{file}\"");
+            if (p.Id == "x")
+            {
+                XShare.Share(file, text);
+                main.SetTask(XShare.Toast, 6000);
+                status.Text = XShare.Toast;
+            }
+            else
+            {
+                Clipboard.SetText(text);
+                Process.Start(new ProcessStartInfo("https://www.threads.net/intent/post?text=" + Uri.EscapeDataString(text)) { UseShellExecute = true });
+                Process.Start("explorer.exe", $"/select,\"{file}\"");
+            }
         }
-        var api = targets.Where(p => p.Upload == "api").ToList();
+        var api = targets.Where(Platforms.UsesApi).ToList();
         if (api.Count > 0) { await main.PublishFileAsync(file, api, automatic: false); Close(); }
     }
 }
