@@ -43,7 +43,7 @@ public sealed partial class RootPage
         var newest = Vm.Library.FirstOrDefault() ?? Vm.Project;
         var card = new VerticalStackLayout { Spacing = 8 };
         card.Add(Lbl("NEWEST LONG VIDEO", 11, 800, pal.GoldText));
-        var shot = new Grid { HeightRequest = 116 };
+        var shot = new Grid { HeightRequest = Compact ? 88 : 116 };
         shot.Add(Thumb(0, -1, 116, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
         var badge = Lbl(Fmt(newest.Media.FirstOrDefault()?.Duration ?? newest.Duration), 11, 700, DesignTokens.VideoWhite);
         badge.HorizontalOptions = LayoutOptions.End;
@@ -78,7 +78,7 @@ public sealed partial class RootPage
         foreach (var s in Vm.Project.Shorts.Take(6))
         {
             int k = i++;
-            var cell = new Grid { WidthRequest = 70, HeightRequest = 112 };
+            var cell = new Grid { WidthRequest = 70, HeightRequest = Compact ? 84 : 112 };
             cell.Add(Thumb(k, 70, 112, s.ThumbnailPath));
             var ring = Ring(s.Score / 100.0, 22, s.Score.ToString(), onVideo: true);
             ring.HorizontalOptions = LayoutOptions.Start;
@@ -377,7 +377,7 @@ public sealed partial class RootPage
         {
             VerticalOptions = LayoutOptions.End,
             HorizontalOptions = LayoutOptions.End,
-            Margin = new Thickness(8, 72, 10, 168),
+            Margin = new Thickness(8, 72, 10, Compact ? 196 : 168),
             Spacing = 12,
             Children =
             {
@@ -389,14 +389,16 @@ public sealed partial class RootPage
         };
         g.Add(actions);
         feedTitle = Lbl(s.Title, 17, 800, DesignTokens.VideoWhite);
+        feedTitle.MaxLines = 2;
+        feedTitle.LineBreakMode = LineBreakMode.TailTruncation;
         feedMeta = Lbl($"{Fmt(s.Duration)} · from {Timecode(s.Start)}", 11, 600, DesignTokens.VideoWhite);
         var bottom = new VerticalStackLayout
         {
             VerticalOptions = LayoutOptions.End,
-            Padding = new Thickness(14, 24, 64, 78),
+            Padding = new Thickness(14, 24, 78, 78),
             Children =
             {
-                new HorizontalStackLayout { Spacing = 8, Children = { Ring(s.Score / 100.0, 40, s.Score.ToString(), onVideo: true), new VerticalStackLayout { Children = { feedTitle, feedMeta } } } },
+                TitleRow(s),
                 Chips(new[] { "Hook " + DesignTokens.Grade(s.Hook), "Flow " + DesignTokens.Grade(s.Flow), "Value " + DesignTokens.Grade(s.Value) }, -1, onVideo: true),
                 Lbl(s.Reason, 13, 400, DesignTokens.VideoWhite),
             }
@@ -989,6 +991,14 @@ public sealed partial class RootPage
         tap.Tapped += (_, _) => { Vm.Project = p; Vm.Go(AppScreen.Editor); };
         stack.GestureRecognizers.Add(tap);
         return stack;
+    }
+
+    View TitleRow(MobileShort s)
+    {
+        var row = new Grid { ColumnDefinitions = { AutoCol(), Star() }, ColumnSpacing = 8 };
+        row.Add(Ring(s.Score / 100.0, 40, s.Score.ToString(), onVideo: true), 0, 0);
+        row.Add(new VerticalStackLayout { Children = { feedTitle!, feedMeta! } }, 1, 0);
+        return row;
     }
 
     Label Karaoke(string line, double size)
