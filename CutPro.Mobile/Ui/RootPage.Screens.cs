@@ -45,8 +45,9 @@ public sealed partial class RootPage
         var newestLabel = Lbl("NEWEST LONG VIDEO", 11, 800, pal.GoldText);
         newestLabel.Margin = new Thickness(0, 2, 0, 0);
         card.Add(newestLabel);
-        var shot = new Grid { HeightRequest = Compact ? 72 : 116 };
-        shot.Add(Thumb(0, -1, 116, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
+        double heroH = Compact ? 72 : 116;
+        var shot = new Grid { HeightRequest = heroH };
+        shot.Add(Thumb(0, -1, heroH, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
         var badge = Lbl(Fmt(newest.Media.FirstOrDefault()?.Duration ?? newest.Duration), 11, 700, DesignTokens.VideoWhite);
         badge.HorizontalOptions = LayoutOptions.End;
         badge.VerticalOptions = LayoutOptions.End;
@@ -80,8 +81,9 @@ public sealed partial class RootPage
         foreach (var s in Vm.Project.Shorts.Take(6))
         {
             int k = i++;
-            var cell = new Grid { WidthRequest = 70, HeightRequest = Compact ? 64 : 112 };
-            cell.Add(Thumb(k, 70, 112, s.ThumbnailPath));
+            double stripH = Compact ? 64 : 112;
+            var cell = new Grid { WidthRequest = 70, HeightRequest = stripH };
+            cell.Add(Thumb(k, 70, stripH, s.ThumbnailPath));
             var ring = Ring(s.Score / 100.0, 22, s.Score.ToString(), onVideo: true);
             ring.HorizontalOptions = LayoutOptions.Start;
             ring.VerticalOptions = LayoutOptions.Start;
