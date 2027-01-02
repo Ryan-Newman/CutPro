@@ -53,7 +53,7 @@ public sealed partial class RootPage : ContentPage
             try { await SampleMedia.EnsureAsync(); }
             catch (Exception ex) { File.WriteAllText(Path.Combine(FileSystem.AppDataDirectory, "sample-media-error.txt"), ex.ToString()); }
             await FrameLibrary.PeaksAsync();
-            if (ShotRunner.Smoke)
+            if (ShotRunner.Smoke || ShotRunner.ImportSmoke)
             {
                 ShotRunner.WriteEmptyLibrary();
                 session.LoadLibrary();
@@ -256,7 +256,7 @@ public sealed partial class RootPage : ContentPage
         };
         ((View)plus.Content).HorizontalOptions = LayoutOptions.Center;
         ((View)plus.Content).VerticalOptions = LayoutOptions.Center;
-        BindTap(plus, () => Vm.Go(AppScreen.Picker));
+        BindTap(plus, () => _ = ImportFromLibrary());
         SemanticProperties.SetDescription(plus, "New project");
         row.Add(plus, 1, 0);
         return row;
@@ -293,24 +293,68 @@ public sealed partial class RootPage : ContentPage
         _ => "user",
     };
 
-    async Task ImportRoll()
+    public Task ImportFromLibrary() => ImportVideoAsync(files: false);
+    public Task ImportFromFiles() => ImportVideoAsync(files: true);
+
+    public async Task ImportVideoAsync(bool files, string? injected = null)
     {
         try
         {
-            var files = await MediaImport.PickAsync(this, true);
-            foreach (var f in files) await session.ImportAsync(f);
+            string? picked = injected ?? (files ? await VideoImport.PickFileAsync() : await VideoImport.PickLibraryAsync());
+            if (string.IsNullOrWhiteSpace(picked) || !File.Exists(picked)) return;
+            ShowImportProgress(0);
+            string name = Path.GetFileNameWithoutExtension(picked);
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 40) name = "Untitled";
+            session.BeginProject(name);
+            var progress = new Progress<double>(ShowImportProgress);
+            await session.ImportAsync(picked, progress);
             session.Save();
+            Vm.Library.Clear();
+            Vm.Library.AddRange(session.Library);
             Vm.Project = session.Project;
-            Rebuild();
+            Vm.Go(AppScreen.ClipSetup);
         }
         catch (Exception ex) { await ShowError("Import", ex); }
+        finally { HideImportProgress(); }
     }
 
-    async Task ImportFiles()
+    void ShowImportProgress(double fraction)
     {
-        await ImportRoll();
-        Vm.Go(AppScreen.ClipSetup);
+        var pal = ThemeService.Pal;
+        var bar = new ProgressBar { Progress = fraction, ProgressColor = ThemeService.C(pal.Gold), WidthRequest = 220 };
+        sheet.IsVisible = true;
+        sheet.Content = new Grid
+        {
+            BackgroundColor = Color.FromRgba(0, 0, 0, 140),
+            Children =
+            {
+                new VerticalStackLayout
+                {
+                    Spacing = 10,
+                    Padding = 20,
+                    VerticalOptions = LayoutOptions.Center,
+                    HorizontalOptions = LayoutOptions.Center,
+                    Children =
+                    {
+                        Lbl("Copying video", 17, 750, pal.Text),
+                        bar,
+                        Lbl($"{fraction * 100:0}%", 13, 500, pal.Text2),
+                    }
+                }
+            }
+        };
     }
+
+    void HideImportProgress()
+    {
+        if (Vm.SheetOpen) return;
+        sheet.IsVisible = false;
+        sheet.Content = null;
+    }
+
+    async Task ImportRoll() => await ImportFromLibrary();
+
+    async Task ImportFiles() => await ImportFromFiles();
 
     async Task GenerateCaptions()
     {

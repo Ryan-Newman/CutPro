@@ -40,27 +40,40 @@ public sealed partial class RootPage
         ((Label)avatar.Content).HorizontalTextAlignment = TextAlignment.Center;
         ((Label)avatar.Content).VerticalTextAlignment = TextAlignment.Center;
         stack.Add(TopBar(Wordmark(), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), avatar } }));
-        var newest = Vm.Library.FirstOrDefault() ?? Vm.Project;
+        var newest = Vm.Library.FirstOrDefault(HasRealVideo) ?? Vm.Library.FirstOrDefault() ?? Vm.Project;
         var card = new VerticalStackLayout { Spacing = 8 };
-        var newestLabel = Lbl("NEWEST LONG VIDEO", 11, 800, pal.GoldText);
-        newestLabel.Margin = new Thickness(0, 2, 0, 0);
-        card.Add(newestLabel);
-        double heroH = Compact ? 72 : 116;
-        var shot = new Grid { HeightRequest = heroH };
-        shot.Add(Thumb(0, -1, heroH, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
-        var badge = Lbl(Fmt(newest.Media.FirstOrDefault()?.Duration ?? newest.Duration), 11, 700, DesignTokens.VideoWhite);
-        badge.HorizontalOptions = LayoutOptions.End;
-        badge.VerticalOptions = LayoutOptions.End;
-        badge.Margin = 8;
-        shot.Add(badge);
-        card.Add(shot);
-        card.Add(Lbl(newest.Name, 15, 800, pal.Text));
-        card.Add(Lbl("Camera roll", 13, 500, pal.Text2));
-        card.Add(GoldBtn("Find Shorts", () => { Vm.Project = newest; Vm.Go(AppScreen.ClipSetup); }));
-        var links = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
-        links.Add(Link("Other video", () => Vm.Go(AppScreen.Picker)));
-        links.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
-        card.Add(links);
+        if (!HasRealVideo(newest))
+        {
+            card.Add(Lbl("UPLOAD A VIDEO", 11, 800, pal.GoldText));
+            card.Add(Lbl("Choose a sermon or long video from your library.", 15, 500, pal.Text));
+            card.Add(GoldBtn("Choose video", async () => await ImportFromLibrary()));
+            var emptyLinks = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
+            emptyLinks.Add(Link("Files", async () => await ImportFromFiles()));
+            emptyLinks.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
+            card.Add(emptyLinks);
+        }
+        else
+        {
+            var newestLabel = Lbl("NEWEST LONG VIDEO", 11, 800, pal.GoldText);
+            newestLabel.Margin = new Thickness(0, 2, 0, 0);
+            card.Add(newestLabel);
+            double heroH = Compact ? 72 : 116;
+            var shot = new Grid { HeightRequest = heroH };
+            shot.Add(Thumb(0, -1, heroH, newest.CoverThumb ?? newest.Media.FirstOrDefault()?.ThumbnailPath));
+            var badge = Lbl(Fmt(newest.Media.FirstOrDefault()?.Duration ?? newest.Duration), 11, 700, DesignTokens.VideoWhite);
+            badge.HorizontalOptions = LayoutOptions.End;
+            badge.VerticalOptions = LayoutOptions.End;
+            badge.Margin = 8;
+            shot.Add(badge);
+            card.Add(shot);
+            card.Add(Lbl(newest.Name, 15, 800, pal.Text));
+            card.Add(Lbl("Camera roll", 13, 500, pal.Text2));
+            card.Add(GoldBtn("Find Shorts", () => { Vm.Project = newest; Vm.Go(AppScreen.ClipSetup); }));
+            var links = new HorizontalStackLayout { Spacing = 18, HorizontalOptions = LayoutOptions.Center };
+            links.Add(Link("Other video", async () => await ImportFromLibrary()));
+            links.Add(Link("Paste a link", () => Vm.Go(AppScreen.Search)));
+            card.Add(links);
+        }
         stack.Add(Card(card));
         var queue = Vm.Library.Skip(1).FirstOrDefault();
         if (queue != null)
@@ -102,7 +115,7 @@ public sealed partial class RootPage
         var pal = ThemeService.Pal;
         var stack = Col(pal);
         stack.Add(TopBar(Lbl("Projects", 28, 800, pal.Text), null, new HorizontalStackLayout { Spacing = 8, Children = { IconBtn("search", () => Vm.Go(AppScreen.Search)), IconBtn("gear", () => Vm.Go(AppScreen.Settings)) } }));
-        stack.Add(GoldBtn("New project", () => Vm.Go(AppScreen.Picker)));
+        stack.Add(GoldBtn("New project", async () => await ImportFromLibrary()));
         var tools = new Grid { ColumnDefinitions = { Star(), Star(), Star(), Star() }, ColumnSpacing = 6 };
         string[][] qt = { new[] { "spark", "Auto Clip" }, new[] { "cc", "Captions" }, new[] { "wand", "Clean speech" }, new[] { "crop", "Reframe" } };
         for (int i = 0; i < 4; i++)
@@ -243,7 +256,7 @@ public sealed partial class RootPage
             grid.Add(cell, i % 3, i / 3);
         }
         stack.Add(grid);
-        stack.Add(GoldBtn("Add 2", async () => { await ImportRoll(); Vm.Go(AppScreen.Editor); }));
+        stack.Add(GoldBtn("Choose video", async () => await ImportFromLibrary()));
         return Scroll(stack);
     }
 
@@ -257,7 +270,9 @@ public sealed partial class RootPage
         example.Add(Thumb(1, 132, 212));
         example.Add(Lbl("Example", 11, 750, DesignTokens.VideoWhite));
         stack.Add(example);
-        stack.Add(Slot("Long video", Vm.Project.Name + " · " + Fmt(Vm.Project.Media.FirstOrDefault()?.Duration ?? 0), true));
+        var videoSlot = Slot("Long video", Vm.Project.Name + " · " + Fmt(Vm.Project.Media.FirstOrDefault()?.Duration ?? 0), HasRealVideo(Vm.Project));
+        BindTap(videoSlot, () => _ = ImportFromLibrary());
+        stack.Add(videoSlot);
         stack.Add(Slot("Church logo", "Optional · 1 photo", false));
         stack.Add(Slot("Music", "Soft piano · picked to fit", true));
         stack.Add(GoldBtn("Make my Shorts", async () => await RunAutoClip()));
@@ -272,6 +287,9 @@ public sealed partial class RootPage
         row.Add(new VerticalStackLayout { Children = { Lbl(title, 13, 700, pal.Text), Lbl(detail, 11, 400, pal.Text2) } }, 1);
         return Card(row);
     }
+
+    static bool HasRealVideo(MobileProject project) =>
+        project.Media.Any(m => m.Kind == MobileMediaKind.Video && !string.IsNullOrWhiteSpace(m.Path) && File.Exists(m.Path) && !SampleMedia.IsSample(m.Path));
 
     View BuildResults()
     {
@@ -326,7 +344,7 @@ public sealed partial class RootPage
         find.MaximumWidthRequest = 320;
         find.HorizontalOptions = LayoutOptions.Center;
         find.WidthRequest = 320;
-        var import = Link("Import a video", () => Vm.Go(AppScreen.Picker));
+        var import = Link("Import a video", () => _ = ImportFromLibrary());
         import.HorizontalOptions = LayoutOptions.Center;
 
         var block = new VerticalStackLayout
@@ -979,7 +997,7 @@ public sealed partial class RootPage
                 catch (Exception ex) { await ShowError("Connect", ex); }
             }));
         }
-        stack.Add(Lbl("V-Edit 0.2.2", 11, 500, pal.Text2));
+        stack.Add(Lbl("V-Edit 0.2.3", 11, 500, pal.Text2));
         return Scroll(stack);
     }
 

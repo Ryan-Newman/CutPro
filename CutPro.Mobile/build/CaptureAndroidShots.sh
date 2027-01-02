@@ -192,6 +192,28 @@ for layout in B A C; do
 done
 
 adb shell am force-stop app.vedit.mobile || true
+adb shell pm clear app.vedit.mobile
+dest="$OUT/import"
+mkdir -p "$dest"
+adb shell am start -W -n "$ACT" --es VEDIT_IMPORT 1 --es VEDIT_LAYOUT B --es VEDIT_MODE dark
+ready=0
+for i in $(seq 1 60); do
+  if app_has files/shots/import_ClipFeed_DONE; then ready=1; break; fi
+  if app_has files/shots/import_ClipFeed_FAIL; then break; fi
+  if ! adb shell pidof app.vedit.mobile >/dev/null; then
+    echo "app died during import smoke" | tee -a "$OUT/FAILED.txt"
+    break
+  fi
+  sleep 2
+done
+pull_shots "$dest"
+if [[ "$ready" != "1" ]]; then echo "import smoke did not finish" | tee -a "$OUT/FAILED.txt"; fi
+if find "$dest" -name '*.error.txt' | grep -q .; then
+  echo "import smoke wrote an error file" | tee -a "$OUT/FAILED.txt"
+  find "$dest" -name '*.error.txt' -exec cat {} \;
+fi
+
+adb shell am force-stop app.vedit.mobile || true
 adb shell run-as app.vedit.mobile rm -rf files/export-check || true
 adb logcat -c || true
 adb logcat -b crash -c || true

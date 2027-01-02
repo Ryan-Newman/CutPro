@@ -169,6 +169,36 @@ run_smoke() {
   xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
 }
 
+run_import() {
+  local udid="$1" size="$2"
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b
+  xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
+  xcrun simctl install "$udid" "$APP"
+  SIMCTL_CHILD_VEDIT_IMPORT=1 SIMCTL_CHILD_VEDIT_LAYOUT=B SIMCTL_CHILD_VEDIT_MODE=dark \
+    xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_IMPORT 1 -VEDIT_LAYOUT B -VEDIT_MODE dark || true
+  local dest=""
+  dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
+  for i in $(seq 1 60); do
+    if shot_done "$dest" "import_ClipFeed_DONE" || shot_done "$dest" "import_ClipFeed_FAIL"; then break; fi
+    sleep 2
+  done
+  local shots=""
+  for cand in "$dest/Library/shots" "$dest/Documents/shots" "$dest/Library/Application Support/shots"; do
+    if [[ -d "$cand" ]]; then shots="$cand"; break; fi
+  done
+  mkdir -p "$OUT/$size/import"
+  if [[ -n "$shots" ]]; then cp -R "$shots/." "$OUT/$size/import/" || true; fi
+  if ! ls "$OUT/$size/import/"*"_DONE" >/dev/null 2>&1; then
+    echo "import smoke did not finish for $size" | tee -a "$OUT/FAILED.txt"
+  fi
+  if find "$OUT/$size/import" -name '*.error.txt' | grep -q .; then
+    echo "import smoke wrote an error file for $size" | tee -a "$OUT/FAILED.txt"
+    find "$OUT/$size/import" -name '*.error.txt' -exec cat {} \;
+  fi
+  xcrun simctl terminate "$udid" app.vedit.mobile 2>/dev/null || true
+}
+
 for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
   size="${size_udid%%:*}"
   udid="${size_udid##*:}"
@@ -184,6 +214,8 @@ for size_udid in "${COMPACT_LABEL}:$SE" "promax:$PRO"; do
       run_smoke "$udid" "$size" "$layout" "$mode"
     done
   done
+  echo "import smoke $size on $(device_name "$udid")"
+  run_import "$udid" "$size"
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 done
 

@@ -47,10 +47,18 @@ public sealed class EditorSession
         if (!Library.Contains(Project)) Library.Insert(0, Project);
     }
 
-    public async Task ImportAsync(string sourcePath)
+    public void BeginProject(string name)
     {
-        string dest = Path.Combine(MediaDir, Guid.NewGuid().ToString("N") + Path.GetExtension(sourcePath));
-        File.Copy(sourcePath, dest, true);
+        Project = new MobileProject { Name = string.IsNullOrWhiteSpace(name) ? "Untitled" : name, EditedUtc = DateTime.UtcNow };
+    }
+
+    public async Task ImportAsync(string sourcePath, IProgress<double>? progress = null)
+    {
+        Directory.CreateDirectory(MediaDir);
+        string ext = Path.GetExtension(sourcePath);
+        if (string.IsNullOrWhiteSpace(ext)) ext = ".mp4";
+        string dest = Path.Combine(MediaDir, Guid.NewGuid().ToString("N") + ext);
+        await VideoImport.CopyFileAsync(sourcePath, dest, progress, CancellationToken.None);
         var media = await PlatformMedia.ProbeAsync(dest, ThumbDir) ?? MobileFfmpeg.ProbeByExtension(dest);
         media.Path = dest;
         media.Name = Path.GetFileName(sourcePath);

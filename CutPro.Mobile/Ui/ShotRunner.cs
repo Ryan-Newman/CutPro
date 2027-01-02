@@ -8,6 +8,7 @@ public static class ShotRunner
 {
     public static bool Active => Flag("VEDIT_SHOTS", "vedit.shots");
     public static bool Smoke => Flag("VEDIT_SMOKE", "vedit.smoke");
+    public static bool ImportSmoke => Flag("VEDIT_IMPORT", "vedit.import");
 
     static bool Flag(string key, string pref)
     {
@@ -111,6 +112,7 @@ public static class ShotRunner
 
     public static async Task RunIfRequested(RootPage page)
     {
+        if (ImportSmoke) { await RunImportSmoke(page); return; }
         if (Smoke) { await RunSmoke(page); return; }
         if (!Active) return;
         Directory.CreateDirectory(OutDir);
@@ -253,6 +255,61 @@ public static class ShotRunner
             }
         }
 
+        File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
+    }
+
+    static async Task RunImportSmoke(RootPage page)
+    {
+        Directory.CreateDirectory(OutDir);
+        string prefix = "import_ClipFeed";
+        bool failed = false;
+        async Task Shot(string name)
+        {
+            await Task.Delay(700);
+            try
+            {
+                byte[]? stable = await CaptureStableAsync();
+                if (stable != null)
+                    await File.WriteAllBytesAsync(Path.Combine(OutDir, $"{prefix}_{name}.png"), stable);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                WriteError(prefix, name, ex);
+            }
+        }
+
+        try
+        {
+            RootPage.Vm.SetLayout(MobileLayoutKind.ClipFeed);
+            RootPage.Vm.Go(AppScreen.Home);
+            page.Rebuild();
+            await Shot("home_empty");
+            if (!HasText(page, "Choose video"))
+                throw new InvalidOperationException("Empty Home did not offer Choose video.");
+            VideoImport.TestVideoPath = SampleMedia.VideoPath;
+            await page.ImportVideoAsync(files: false, injected: SampleMedia.VideoPath);
+            await Shot("autoclip");
+            var media = RootPage.Vm.Project.Media.FirstOrDefault();
+            if (media == null || !File.Exists(media.Path))
+                throw new InvalidOperationException("Import did not create a project video.");
+            if (string.IsNullOrWhiteSpace(media.ThumbnailPath) || !File.Exists(media.ThumbnailPath))
+                throw new InvalidOperationException("Import did not write a thumbnail.");
+            if (media.Duration <= 0)
+                throw new InvalidOperationException("Import did not read a duration.");
+            if (RootPage.Vm.Screen != AppScreen.ClipSetup || !HasText(page, "Find Shorts"))
+                throw new InvalidOperationException("Import did not land on Auto Clip setup.");
+            RootPage.Vm.Go(AppScreen.Home);
+            page.Rebuild();
+            await Shot("home_imported");
+            if (!HasText(page, "Find Shorts"))
+                throw new InvalidOperationException("Home did not show the imported video.");
+        }
+        catch (Exception ex)
+        {
+            failed = true;
+            WriteError(prefix, "import", ex);
+        }
         File.WriteAllText(Path.Combine(OutDir, failed ? $"{prefix}_FAIL" : $"{prefix}_DONE"), failed ? "fail" : "ok");
     }
 
