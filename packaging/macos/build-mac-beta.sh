@@ -6,7 +6,14 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="${1:-$root/artifacts/mac-beta}"
 rid="${MAC_RID:-osx-arm64}"
+# Same marketing version as the Windows editor: AppInfo, Core, and the WPF project.
 version="$(sed -n 's/.*public const string Version = "\([^"]*\)".*/\1/p' "$root/CutPro.Core/AppInfo.cs" | head -1)"
+core_version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$root/CutPro.Core/CutPro.Core.csproj" | head -1)"
+win_version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$root/CutPro/CutPro.csproj" | head -1)"
+if [[ -z "$version" || "$version" != "$core_version" || "$version" != "$win_version" ]]; then
+  echo "Mac bundle version must match AppInfo ($version), CutPro.Core ($core_version), and the Windows project ($win_version)." >&2
+  exit 1
+fi
 identity="Developer ID Application: Ryan Newman (PDYN5D22ZR)"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -27,6 +34,14 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/MonoBundle" "$app/Contents/Resourc
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName V-Edit" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName V-Edit" "$app/Contents/Info.plist"
+stamped="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+if [[ "$stamped" != "$version" ]]; then
+  echo "CFBundleShortVersionString is $stamped, expected $version from AppInfo." >&2
+  exit 1
+fi
+echo "Bundle name V-Edit, version $stamped."
 
 # Contents/MacOS may hold only Mach-O executables and dylibs. Managed assemblies,
 # runtimeconfig/deps JSON, and other data live in Contents/MonoBundle. Relative

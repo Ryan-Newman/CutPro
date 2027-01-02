@@ -27,6 +27,21 @@ if [[ ! -f "$app/Contents/MonoBundle/libhostpolicy.dylib" ]]; then
   exit 1
 fi
 
+bundle_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$app/Contents/Info.plist")"
+display_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$app/Contents/Info.plist")"
+bundle_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+expected_version="$(sed -n 's/.*public const string Version = "\([^"]*\)".*/\1/p' "$root/CutPro.Core/AppInfo.cs" | head -1)"
+echo "Bundle CFBundleName=$bundle_name CFBundleDisplayName=$display_name CFBundleShortVersionString=$bundle_version"
+if [[ "$bundle_name" != "V-Edit" || "$display_name" != "V-Edit" ]]; then
+  echo "Mac bundle name must be V-Edit." >&2
+  exit 1
+fi
+if [[ -z "$expected_version" || "$bundle_version" != "$expected_version" ]]; then
+  echo "CFBundleShortVersionString is $bundle_version, expected $expected_version from AppInfo." >&2
+  exit 1
+fi
+
 echo "Smoke test: $bin --selftest"
 log="$(mktemp "${TMPDIR:-/tmp}/vedit-smoke.XXXXXX")"
 set +e

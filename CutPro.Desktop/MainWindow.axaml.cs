@@ -51,7 +51,10 @@ public partial class MainWindow : Window
         KeyDown += OnKey;
         Opened += (_, _) =>
         {
-            if (!screenshotMode && !settings.LayoutChosen)
+            if (screenshotMode) return;
+            if (!FfmpegLocator.Find().Ok)
+                ShowMissingFfmpeg(() => { if (!settings.LayoutChosen) ShowTutorial(); });
+            else if (!settings.LayoutChosen)
                 ShowTutorial();
         };
         Rebuild();
@@ -1458,6 +1461,49 @@ public partial class MainWindow : Window
         };
         col.Children.Add(done);
         win.Content = col;
+        win.ShowDialog(this);
+    }
+
+    public void ShowSettingsFromMenu() => ShowSettings();
+
+    public void ShowAbout()
+    {
+        var win = new Window
+        {
+            Title = "About " + AppInfo.Name,
+            Width = 420,
+            Height = 220,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = ui.Bg,
+        };
+        var col = new StackPanel { Margin = new Thickness(24), Spacing = 10 };
+        col.Children.Add(ui.T(AppInfo.Name, 22, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        col.Children.Add(ui.T("Version " + AppInfo.Version, 14, ui.Text2));
+        var close = ui.Btn("OK", true);
+        close.Click += (_, _) => win.Close();
+        col.Children.Add(close);
+        win.Content = col;
+        win.ShowDialog(this);
+    }
+
+    void ShowMissingFfmpeg(Action? then = null)
+    {
+        var win = new Window
+        {
+            Title = "ffmpeg required",
+            Width = 520,
+            Height = 340,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = ui.Bg,
+        };
+        var col = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
+        col.Children.Add(ui.T("ffmpeg is missing", 22, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
+        col.Children.Add(ui.T(FfmpegLocator.MissingToolsMessage(), 13, ui.Text2));
+        var close = ui.Btn("OK", true);
+        close.Click += (_, _) => win.Close();
+        col.Children.Add(close);
+        win.Content = col;
+        win.Closed += (_, _) => then?.Invoke();
         win.ShowDialog(this);
     }
 
