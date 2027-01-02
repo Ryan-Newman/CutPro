@@ -53,3 +53,10 @@ jobs:
             ${{ runner.temp }}/mac-beta/*.zip
             ${{ runner.temp }}/mac-beta/velopack
           if-no-files-found: error
+      - name: Upload Import screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-import-shots
+          path: ${{ runner.temp }}/mac-beta/smoke-shots/*.png
+          if-no-files-found: warn

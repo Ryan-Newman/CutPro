@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using CutPro;
 
 namespace CutPro.Desktop;
@@ -96,6 +97,22 @@ static class EditSelfTest
             Check("open file imports after the first-run window closes", ready.Count == 1 && ready[0] == media);
         }
         finally { try { File.Delete(media); } catch { } }
+
+        var homeSettings = new DesktopSettings { Layout = "B", LayoutChosen = true, Theme = "Black & Gold", Mode = "Dark" };
+        var home = new MainWindow(homeSettings, forceMac: OperatingSystem.IsMacOS(), screenshot: false);
+        home.Show();
+        home.UpdateLayout();
+        var homeText = string.Join('\n', home.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text ?? ""));
+        Check("home list has no sample project names",
+            !homeText.Contains("Grace in the Storm", StringComparison.OrdinalIgnoreCase)
+            && !homeText.Contains("Youth Night recap", StringComparison.OrdinalIgnoreCase)
+            && !homeText.Contains("Easter invite", StringComparison.OrdinalIgnoreCase),
+            homeText.Replace('\n', '|'));
+        int customLights = home.GetVisualDescendants().OfType<Border>().Count(b => Math.Abs(b.Width - 12) < 0.1 && Math.Abs(b.Height - 12) < 0.1 && b.CornerRadius.TopLeft >= 5);
+        Check("window draws no custom traffic lights", customLights == 0, customLights.ToString());
+        if (OperatingSystem.IsMacOS())
+            Check("macOS window extends into the title bar", home.ExtendClientAreaToDecorationsHint);
+        home.Close();
 
         Console.WriteLine(fail == 0 ? "EDIT SELFTEST PASSED" : $"EDIT SELFTEST {fail} FAILED");
         return fail == 0 ? 0 : 1;

@@ -1,10 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using CutPro;
 
 namespace CutPro.Desktop;
@@ -17,11 +20,18 @@ public partial class MainWindow : Window
     readonly bool screenshotMode;
     readonly DesktopOpenQueue openQueue = new();
     readonly bool openCheck;
+    readonly bool homeCheck;
     readonly string? openCheckResult;
+    readonly string? openCheckShot;
     bool windowReady;
     bool sidebarCollapsed;
-    readonly EditSession edit = EditSession.Sample();
+    readonly EditSession edit;
     readonly PlaybackEngine playback;
+    DesktopMediaInfo? imported;
+    bool probing;
+    bool sampleMode;
+    int importGen;
+    Task? importTask;
     IReadOnlyList<AutoClipCandidate> foundClips = [];
     IReadOnlyList<CaptionCue> captionCues = [];
     IReadOnlyList<CleanupCut> cleanupCuts = [];
@@ -40,15 +50,24 @@ public partial class MainWindow : Window
         InitializeComponent();
         this.settings = settings;
         screenshotMode = screenshot;
+        sampleMode = screenshot;
+        edit = screenshot ? EditSession.Sample() : new EditSession();
         playback = new PlaybackEngine(edit);
         playback.Tick += () => Dispatcher.UIThread.Post(() =>
         {
             if (playback.Playing) edit.Seek(playback.Time);
         });
         Closed += (_, _) => playback.Dispose();
-        if (!screenshot) TryAttachPreviewMedia();
         macChrome = forceMac ?? OperatingSystem.IsMacOS();
+        if (macChrome)
+        {
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 52;
+            WindowDecorations = WindowDecorations.Full;
+        }
         shell.Load(settings.Layout, settings.LayoutChosen || screenshot, startOnEdit: false);
+        if (Environment.GetCommandLineArgs().Any(a => a is "--open-check" or "--home-check"))
+            shell.SelectLayout(DesktopLayoutKind.GuidedScript);
         shell.SetTheme(settings.Theme);
         if (settings.Mode.Equals("Light", StringComparison.OrdinalIgnoreCase))
             shell.SetMode(DesktopThemeMode.Light);
@@ -58,14 +77,23 @@ public partial class MainWindow : Window
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DropEvent, OnDrop);
         openCheck = Environment.GetCommandLineArgs().Contains("--open-check");
+        homeCheck = Environment.GetCommandLineArgs().Contains("--home-check");
         openCheckResult = Environment.GetEnvironmentVariable("VEDIT_OPEN_RESULT");
-        Opened += (_, _) =>
+        openCheckShot = Environment.GetEnvironmentVariable("VEDIT_OPEN_SHOT");
+        Opened += async (_, _) =>
         {
             if (screenshotMode) return;
             windowReady = true;
+            if (homeCheck)
+            {
+                await FinishHomeCheck();
+                return;
+            }
             if (openCheck)
             {
                 FlushOpenFiles();
+                if (importTask != null) await importTask;
+                else await FinishOpenCheck(missing: true);
                 return;
             }
             if (!FfmpegLocator.Find().Ok)
@@ -90,29 +118,157 @@ public partial class MainWindow : Window
     void FlushOpenFiles()
     {
         foreach (var path in openQueue.TakeReady())
-            ImportMedia(path);
+            importTask = ImportMediaAsync(path);
     }
 
-    public void ImportMedia(string path)
+    public void ImportMedia(string path) => importTask = ImportMediaAsync(path);
+
+    async Task ImportMediaAsync(string path)
     {
         if (!File.Exists(path)) return;
-        edit.ImportMedia(path, DesktopOpenQueue.ProbeDuration(path));
+        int gen = ++importGen;
+        probing = true;
+        sampleMode = false;
+        imported = new DesktopMediaInfo(path, Path.GetFileName(path), 0, 0, 0, null);
+        captionCues = [];
         shell.Show(DesktopScreen.Home);
-        featureNote = "Imported " + Path.GetFileName(path);
+        featureNote = "Reading " + Path.GetFileName(path) + "…";
         Rebuild();
-        Title = Path.GetFileNameWithoutExtension(path) + " · V-Edit";
-        if (openCheck && openCheckResult != null)
+        DesktopMediaInfo info;
+        try
         {
-            var clip = edit.Clips.FirstOrDefault(c => c.Track == 0 && c.Path == path);
-            File.WriteAllText(openCheckResult, clip == null
-                ? "missing"
-                : $"clip={clip.Path}\nscreen={shell.Screen}\nlayout={shell.Layout}\n");
-            if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-                desktop.Shutdown();
-            else
-                Close();
+            info = await Task.Run(() => DesktopMedia.Probe(path));
         }
+        catch (Exception ex)
+        {
+            if (gen != importGen) return;
+            probing = false;
+            featureNote = "Could not read " + Path.GetFileName(path) + ": " + ex.Message;
+            Rebuild();
+            if (openCheck) await FinishOpenCheck(missing: true);
+            return;
+        }
+        if (gen != importGen) return;
+        edit.ImportMedia(path, info.Duration);
+        imported = info;
+        probing = false;
+        DesktopRecents.Remember(info);
+        featureNote = "Imported " + info.Name;
+        Rebuild();
+        _ = StartTranscriptionAsync(path, gen);
+        if (openCheck) await FinishOpenCheck(missing: false);
     }
+
+    async Task StartTranscriptionAsync(string path, int gen)
+    {
+        if (!DesktopWhisper.Present)
+        {
+            if (gen != importGen) return;
+            featureNote = "Imported " + Path.GetFileName(path) + ". Download the Whisper model to write the transcript.";
+            await Dispatcher.UIThread.InvokeAsync(Rebuild);
+            return;
+        }
+        featureNote = "Imported " + Path.GetFileName(path) + ". Writing the transcript…";
+        await Dispatcher.UIThread.InvokeAsync(Rebuild);
+        try
+        {
+            var cues = await Task.Run(() => DesktopWhisper.Transcribe(path));
+            if (gen != importGen) return;
+            captionCues = cues;
+            featureNote = cues.Count == 0
+                ? "Imported " + Path.GetFileName(path) + ". Whisper found no speech."
+                : "Imported " + Path.GetFileName(path) + $". Transcript has {cues.Count} lines.";
+        }
+        catch (Exception ex)
+        {
+            if (gen != importGen) return;
+            featureNote = "Imported " + Path.GetFileName(path) + ". Transcription failed: " + ex.Message;
+        }
+        await Dispatcher.UIThread.InvokeAsync(Rebuild);
+    }
+
+    async Task FinishOpenCheck(bool missing)
+    {
+        await Task.Delay(250);
+        UpdateLayout();
+        SaveShot(openCheckShot);
+        if (openCheckResult != null)
+            File.WriteAllText(openCheckResult, missing ? "missing\n" : DescribeWindow());
+        ShutdownCheck();
+    }
+
+    async Task FinishHomeCheck()
+    {
+        await Task.Delay(250);
+        UpdateLayout();
+        SaveShot(openCheckShot);
+        if (openCheckResult != null)
+            File.WriteAllText(openCheckResult, DescribeWindow());
+        ShutdownCheck();
+    }
+
+    void ShutdownCheck()
+    {
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
+        else
+            Close();
+    }
+
+    void SaveShot(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try
+        {
+            int w = Math.Max(2, (int)Math.Ceiling(Bounds.Width));
+            int h = Math.Max(2, (int)Math.Ceiling(Bounds.Height));
+            var bmp = new RenderTargetBitmap(new PixelSize(w, h));
+            bmp.Render(this);
+            bmp.Save(path, PngBitmapEncoderOptions.Default);
+        }
+        catch { }
+    }
+
+    string DescribeWindow()
+    {
+        var clip = edit.Clips.FirstOrDefault(c => c.Track == 0);
+        var texts = this.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Where(t => t.Length > 0).ToList();
+        string joined = string.Join('\n', texts);
+        string[] samples = ["Grace in the Storm", "Youth Night recap", "Easter invite", "Baptism Sunday"];
+        bool sampleHit = samples.Any(s => joined.Contains(s, StringComparison.OrdinalIgnoreCase));
+        int customLights = this.GetVisualDescendants().OfType<Border>().Count(IsCustomTrafficLight);
+        int sets = (customLights > 0 ? 1 : 0) + (WindowDecorations == WindowDecorations.None ? 0 : 1);
+        int colors = imported?.ThumbnailPath != null ? DesktopMedia.CountColors(imported.ThumbnailPath) : 0;
+        string thumbKind = imported?.ThumbnailPath != null && File.Exists(imported.ThumbnailPath) && colors >= 24 ? "frame" : "placeholder";
+        return string.Join('\n',
+        [
+            "clip=" + (clip?.Path ?? ""),
+            "screen=" + shell.Screen,
+            "layout=" + shell.Layout,
+            "file=" + (imported?.Name ?? ""),
+            "duration=" + (imported == null ? "" : imported.DurationLabel),
+            "resolution=" + (imported == null ? "" : imported.ResolutionLabel),
+            "thumbnail=" + (imported?.ThumbnailPath ?? ""),
+            "thumbnailKind=" + thumbKind,
+            "thumbnailColors=" + colors,
+            "status=" + featureNote,
+            "ready=" + ReadyLabel(),
+            "samples=" + (sampleHit ? "present" : "none"),
+            "customTrafficLights=" + customLights,
+            "windowControls=" + sets,
+            "extendClientArea=" + (ExtendClientAreaToDecorationsHint ? "true" : "false"),
+            "visible=" + joined.Replace('\n', '|'),
+            "",
+        ]);
+    }
+
+    static bool IsCustomTrafficLight(Border border) =>
+        Math.Abs(border.Width - 12) < 0.1 && Math.Abs(border.Height - 12) < 0.1 && border.CornerRadius.TopLeft >= 5;
+
+    string ReadyLabel() =>
+        imported != null && !probing ? "Ready: " + imported.Name : "";
+
+    bool ImportReady => imported != null && !probing && imported.ThumbnailPath != null;
 
     async Task ChooseImportFile()
     {
@@ -190,16 +346,25 @@ public partial class MainWindow : Window
 
     string TitleFor()
     {
+        string project = ProjectTitle();
         string core = shell.Screen switch
         {
-            DesktopScreen.Edit => "Grace in the Storm",
-            DesktopScreen.AutoClip => "Grace in the Storm · Auto Clip",
-            DesktopScreen.Captions => "Grace in the Storm · Captions",
-            DesktopScreen.Export => "Grace in the Storm · Export",
+            DesktopScreen.Edit => project,
+            DesktopScreen.AutoClip => project + " · Auto Clip",
+            DesktopScreen.Captions => project + " · Captions",
+            DesktopScreen.Export => project + " · Export",
             DesktopScreen.Calendar => "Posting calendar",
-            _ => "V-Edit",
+            _ => imported != null && !probing ? Path.GetFileNameWithoutExtension(imported.Name) + " · V-Edit" : "V-Edit",
         };
-        return macChrome ? core : (core == "V-Edit" ? "V-Edit" : core + " — V-Edit");
+        if (core.EndsWith(" · V-Edit", StringComparison.Ordinal) || core == "V-Edit") return core;
+        return macChrome ? core : core + " — V-Edit";
+    }
+
+    string ProjectTitle()
+    {
+        if (sampleMode) return "Sample project";
+        if (imported != null) return Path.GetFileNameWithoutExtension(imported.Name);
+        return "V-Edit";
     }
 
     Control BuildChrome()
@@ -218,16 +383,11 @@ public partial class MainWindow : Window
         brand.Children.Add(new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(4), Background = ui.Gold, Child = ui.T("V", 11, ui.OnGold, FontWeight.ExtraBold) });
         brand.Children.Add(ui.T(TitleFor(), 12));
         DockPanel.SetDock(brand, Dock.Left);
-        var caps = new StackPanel { Orientation = Orientation.Horizontal };
-        DockPanel.SetDock(caps, Dock.Right);
-        foreach (var g in new[] { "─", "□", "✕" })
-            caps.Children.Add(new Border { Width = 46, Height = 32, Child = ui.T(g, 10, ui.Text) });
         var menus = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         if (shell.Compact) menus.Children.Add(ui.T("···", 16, ui.Text2));
         else foreach (var m in new[] { "File", "Edit", "Clip", "Timeline", "View", "Window", "Help" })
             menus.Children.Add(new Border { Padding = new Thickness(8, 3), Child = ui.T(m, 12) });
         row.Children.Add(brand);
-        row.Children.Add(caps);
         row.Children.Add(menus);
         return row;
     }
@@ -235,18 +395,21 @@ public partial class MainWindow : Window
     Control BuildMacToolbar()
     {
         var row = new DockPanel { Height = 52, LastChildFill = true, Background = ui.Chrome };
-        var lights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(14, 0), VerticalAlignment = VerticalAlignment.Center };
-        foreach (var col in new[] { "#FF5F57", "#FEBC2E", "#28C840" })
-            lights.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = ui.B(col) });
-        DockPanel.SetDock(lights, Dock.Left);
+        // Native traffic lights sit in the extended title bar. Keep header content clear of them.
+        var pad = new Border { Width = 78, Height = 52 };
+        DockPanel.SetDock(pad, Dock.Left);
         var title = ui.T(TitleFor(), 13, ui.Text, FontWeight.Bold);
         title.VerticalAlignment = VerticalAlignment.Center;
         title.Margin = new Thickness(4, 0);
         DockPanel.SetDock(title, Dock.Left);
-        row.Children.Add(lights);
+        row.Children.Add(pad);
         row.Children.Add(title);
-        row.Children.Add(BuildToolbarInner());
-        return new Border { BorderBrush = ui.Border, BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
+        var tools = BuildToolbarInner();
+        WindowDecorationProperties.SetElementRole(tools, WindowDecorationsElementRole.User);
+        row.Children.Add(tools);
+        var bar = new Border { BorderBrush = ui.Border, BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
+        WindowDecorationProperties.SetElementRole(bar, WindowDecorationsElementRole.TitleBar);
+        return bar;
     }
 
     Control BuildToolbar()
@@ -268,7 +431,8 @@ public partial class MainWindow : Window
         var row = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Center };
         if (shell.Layout == DesktopLayoutKind.GuidedScript)
         {
-            var next = ui.Btn(shell.Screen == DesktopScreen.Export ? "Export" : "Next", true);
+            string nextLabel = shell.Screen == DesktopScreen.Export ? "Export" : ImportReady && shell.Screen == DesktopScreen.Home ? ReadyLabel() : "Next";
+            var next = ui.Btn(nextLabel, true);
             next.Click += (_, _) => { if (shell.Screen == DesktopScreen.Export) shell.Show(DesktopScreen.Export); else shell.Next(); };
             DockPanel.SetDock(next, Dock.Right);
             var back = ui.Btn("Back");
@@ -293,7 +457,7 @@ public partial class MainWindow : Window
             var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
             left.Children.Add(ui.T("↶", 16, ui.Text2));
             left.Children.Add(ui.T("↷", 16, ui.Text2));
-            if (!shell.Compact) left.Children.Add(ui.T("Grace in the Storm · 1080p · 29.97 fps", 12, ui.Text2));
+            if (!shell.Compact) left.Children.Add(ui.T(MediaSummary(), 12, ui.Text2));
             row.Children.Add(left);
         }
         else
@@ -399,7 +563,7 @@ public partial class MainWindow : Window
         if (!rail)
         {
             col.Children.Add(ui.T("Library", 11, ui.Text2, FontWeight.SemiBold));
-            foreach (var p in SampleData.Projects)
+            foreach (var p in DesktopRecents.Load().Take(6))
                 col.Children.Add(ui.T(p.Name, 12.5));
         }
         if (!macChrome)
@@ -441,7 +605,12 @@ public partial class MainWindow : Window
         var col = new StackPanel { Width = shell.Compact ? 560 : 700, Spacing = 16, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
         col.Children.Add(ui.T("What are we making today?", shell.Compact ? 24 : 30, ui.Text, FontWeight.SemiBold, ui.DisplayFont));
         col.Children.Add(ui.T("Drop in Sunday's sermon. V-Edit writes the transcript, then you edit it like a document.", 14, ui.Text2));
-        col.Children.Add(DropZone("Drop a sermon video here", shell.Compact ? 110 : 150));
+        if (probing || imported != null)
+            col.Children.Add(ImportCard());
+        else
+            col.Children.Add(DropZone("Drop a sermon video here", shell.Compact ? 110 : 150));
+        if (featureNote.Length > 0)
+            col.Children.Add(ui.T(featureNote, 13, ui.GoldText, FontWeight.SemiBold));
         var cards = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), Margin = new Thickness(0, 4) };
         int i = 0;
         foreach (var card in DesktopShell.GuidedHomeCards)
@@ -472,21 +641,126 @@ public partial class MainWindow : Window
         }
         col.Children.Add(cards);
         if (!shell.Compact)
+            col.Children.Add(RecentPane(compactThumbs: true));
+        col.Children.Add(SampleLink());
+        return new ScrollViewer { Content = col, Background = ui.Bg };
+    }
+
+    Control ImportCard()
+    {
+        var row = new DockPanel { Margin = new Thickness(4) };
+        Control thumb;
+        if (!probing && imported?.ThumbnailPath is string png && File.Exists(png))
         {
-            var rec = new StackPanel();
-            foreach (var p in SampleData.Projects.Take(3))
+            thumb = new Border
             {
-                var row = new DockPanel { Margin = new Thickness(14, 10) };
-                var th = ui.Thumb(p.Scene, 56, 32, 6);
+                Width = 220,
+                Height = 124,
+                CornerRadius = new CornerRadius(8),
+                ClipToBounds = true,
+                Child = new Image { Source = new Bitmap(png), Stretch = Stretch.UniformToFill, Width = 220, Height = 124 },
+            };
+        }
+        else
+        {
+            thumb = new Border
+            {
+                Width = 220,
+                Height = 124,
+                CornerRadius = new CornerRadius(8),
+                Background = ui.Raised,
+                Child = ui.T(probing ? "Reading…" : "No frame yet", 13, ui.Text2),
+            };
+            ((TextBlock)((Border)thumb).Child!).HorizontalAlignment = HorizontalAlignment.Center;
+            ((TextBlock)((Border)thumb).Child!).VerticalAlignment = VerticalAlignment.Center;
+        }
+        DockPanel.SetDock(thumb, Dock.Left);
+        thumb.Margin = new Thickness(0, 0, 16, 0);
+        var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        string name = imported?.Name ?? "Video";
+        text.Children.Add(ui.T(name, 16, ui.Text, FontWeight.SemiBold));
+        if (probing)
+            text.Children.Add(ui.T("Reading duration and resolution…", 13, ui.Text2));
+        else if (imported != null)
+        {
+            text.Children.Add(ui.T(imported.DurationLabel + " · " + imported.ResolutionLabel, 13, ui.Text2));
+            text.Children.Add(ui.T("Imported " + imported.Name, 13, ui.GoldText, FontWeight.SemiBold));
+            text.Children.Add(ui.T(ReadyLabel(), 13, ui.GoldText, FontWeight.SemiBold));
+        }
+        row.Children.Add(thumb);
+        row.Children.Add(text);
+        return ui.Pane(row);
+    }
+
+    Control RecentPane(bool compactThumbs)
+    {
+        var recents = DesktopRecents.Load();
+        var rec = new StackPanel();
+        rec.Children.Add(ui.T("Recent projects", 13, ui.Text, FontWeight.SemiBold));
+        if (recents.Count == 0)
+        {
+            rec.Children.Add(ui.T("No recent projects yet. Import a video to start.", 12.5, ui.Text2));
+        }
+        else
+        {
+            foreach (var item in recents.Take(compactThumbs ? 4 : 8))
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 10, 0, 0), Cursor = new Cursor(StandardCursorType.Hand) };
+                Control th = RecentThumb(item, compactThumbs ? 72 : 160, compactThumbs ? 40 : 90);
                 DockPanel.SetDock(th, Dock.Left);
                 th.Margin = new Thickness(0, 0, 12, 0);
                 row.Children.Add(th);
-                row.Children.Add(new StackPanel { Children = { ui.T(p.Name, 13, ui.Text, FontWeight.SemiBold), ui.T(p.Meta, 11.5, ui.Text2) } });
+                row.Children.Add(new StackPanel { Children = { ui.T(item.Name, 13, ui.Text, FontWeight.SemiBold), ui.T(DesktopRecents.Meta(item), 11.5, ui.Text2) } });
+                string path = item.Path;
+                row.PointerPressed += (_, _) => ImportMedia(path);
                 rec.Children.Add(row);
             }
-            col.Children.Add(ui.Pane(rec));
         }
-        return new ScrollViewer { Content = col, Background = ui.Bg };
+        return ui.Pane(rec);
+    }
+
+    Control RecentThumb(DesktopRecent item, double w, double h)
+    {
+        if (item.ThumbnailPath != null && File.Exists(item.ThumbnailPath))
+        {
+            return new Border
+            {
+                Width = w,
+                Height = h,
+                CornerRadius = new CornerRadius(6),
+                ClipToBounds = true,
+                Child = new Image { Source = new Bitmap(item.ThumbnailPath), Stretch = Stretch.UniformToFill, Width = w, Height = h },
+            };
+        }
+        return new Border { Width = w, Height = h, CornerRadius = new CornerRadius(6), Background = ui.Raised };
+    }
+
+    Control SampleLink()
+    {
+        var link = ui.T("Try a sample", 12.5, ui.GoldText, FontWeight.SemiBold);
+        link.Cursor = new Cursor(StandardCursorType.Hand);
+        link.PointerPressed += (_, _) => LoadSampleProject();
+        return link;
+    }
+
+    void LoadSampleProject()
+    {
+        sampleMode = true;
+        probing = false;
+        imported = null;
+        captionCues = [];
+        edit.ReplaceWith(EditSession.Sample());
+        featureNote = "Sample project. Import your own video when you are ready.";
+        shell.Show(DesktopScreen.Home);
+        Rebuild();
+    }
+
+    string MediaSummary()
+    {
+        if (imported != null && !probing)
+            return imported.Name + " · " + imported.ResolutionLabel;
+        if (sampleMode) return "Sample project";
+        return "No video imported";
     }
 
     Control DropZone(string line, double h)
@@ -518,7 +792,28 @@ public partial class MainWindow : Window
     Control Transcript(bool big)
     {
         var col = new StackPanel { Spacing = big ? 14 : 8, Margin = new Thickness(big ? 22 : 10, big ? 14 : 10) };
-        if (big) col.Children.Add(ui.T("PASTOR JAMES", 11, ui.Text2, FontWeight.SemiBold));
+        if (!sampleMode)
+        {
+            if (captionCues.Count == 0)
+            {
+                col.Children.Add(ui.T(imported == null
+                    ? "Import a video to write the transcript."
+                    : featureNote.Length > 0 ? featureNote : "The transcript will appear here.", 14, ui.Text2));
+                return col;
+            }
+            foreach (var cue in captionCues)
+            {
+                var row = new DockPanel();
+                var time = ui.T(Timecode(cue.Start), 10.5, ui.Text2, FontWeight.Normal, ui.MonoFont);
+                time.Margin = new Thickness(0, 3, 10, 0);
+                DockPanel.SetDock(time, Dock.Left);
+                row.Children.Add(time);
+                row.Children.Add(ui.T(cue.Text, big ? 16 : 12, ui.Text));
+                col.Children.Add(row);
+            }
+            return col;
+        }
+        if (big) col.Children.Add(ui.T("SAMPLE", 11, ui.Text2, FontWeight.SemiBold));
         foreach (var ln in SampleData.Lines)
         {
             var row = new DockPanel();
@@ -547,7 +842,7 @@ public partial class MainWindow : Window
         var grid = new Grid { RowDefinitions = new RowDefinitions(shell.Compact ? "*" : "*,Auto"), Margin = new Thickness(16) };
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("1.3*,*") };
         var scriptBody = new DockPanel();
-        var hd = ui.Hd("Script · Grace in the Storm", ui.T("2 filler words · Remove all", 12, ui.GoldText, FontWeight.SemiBold));
+        var hd = ui.Hd("Script · " + ProjectTitle(), ui.T(sampleMode ? "2 filler words · Remove all" : "", 12, ui.GoldText, FontWeight.SemiBold));
         DockPanel.SetDock(hd, Dock.Top);
         scriptBody.Children.Add(hd);
         scriptBody.Children.Add(new ScrollViewer { Content = Transcript(true) });
@@ -643,8 +938,8 @@ public partial class MainWindow : Window
     {
         var dir = Path.Combine(Path.GetTempPath(), "vedit-export");
         Directory.CreateDirectory(dir);
-        var path = Path.Combine(dir, reframeVertical ? "Grace in the Storm 9x16.mp4" : "Grace in the Storm.mp4");
-        var captions = captionCues.Count > 0 ? captionCues : DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+        var path = Path.Combine(dir, reframeVertical ? ProjectTitle() + " 9x16.mp4" : ProjectTitle() + ".mp4");
+        var captions = captionCues.Count > 0 ? captionCues : sampleMode ? DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords()) : [];
         var result = reframeVertical ? DesktopExport.RunVertical(edit, path, 0.5, captions) : DesktopExport.Run(edit, path);
         featureNote = result.Ok ? "Exported " + result.Path : "Export failed: " + result.Detail;
         Rebuild();
@@ -660,19 +955,25 @@ public partial class MainWindow : Window
             List<CaptionCue> cues = [];
             if (DesktopWhisper.Present && media != null)
                 cues = await Task.Run(() => DesktopWhisper.Transcribe(media));
-            if (cues.Count == 0)
+            if (cues.Count == 0 && sampleMode)
             {
                 cues = DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
                 featureNote = DesktopWhisper.Present
-                    ? $"Whisper returned no speech. Showing {cues.Count} caption lines from the sermon transcript."
-                    : $"Whisper model is not downloaded. Showing {cues.Count} caption lines from the sermon transcript.";
+                    ? $"Whisper returned no speech. Showing {cues.Count} caption lines from the sample transcript."
+                    : $"Whisper model is not downloaded. Showing {cues.Count} caption lines from the sample transcript.";
+            }
+            else if (cues.Count == 0)
+            {
+                featureNote = DesktopWhisper.Present
+                    ? "Whisper returned no speech."
+                    : "Whisper model is not downloaded. Download it in Settings to write captions.";
             }
             else featureNote = $"Whisper wrote {cues.Count} caption lines.";
             captionCues = cues;
         }
         catch (Exception ex)
         {
-            captionCues = DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+            if (sampleMode) captionCues = DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
             featureNote = "Captioning failed: " + ex.Message;
         }
         Rebuild();
@@ -680,7 +981,7 @@ public partial class MainWindow : Window
 
     void ExportCaptions()
     {
-        var cues = captionCues.Count > 0 ? captionCues : DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords());
+        var cues = captionCues.Count > 0 ? captionCues : sampleMode ? DesktopFeatures.CuesFromWords(DesktopFeatures.SampleWords()) : [];
         var path = Path.Combine(Path.GetTempPath(), "vedit-captions.srt");
         File.WriteAllText(path, CaptionIo.ToSrt(cues));
         featureNote = "Saved captions to " + path;
@@ -812,6 +1113,11 @@ public partial class MainWindow : Window
         if (featureNote.Length > 0) col.Children.Add(ui.T(featureNote, 12, ui.GoldText));
         int n = shell.Compact ? 2 : 4;
         if (foundClips.Count > 0) n = Math.Min(n, foundClips.Count);
+        else if (!sampleMode)
+        {
+            col.Children.Add(ui.T(imported == null ? "Import a video, then find clips." : "Find clips in the imported video.", 13, ui.Text2));
+            return new ScrollViewer { Content = col, Background = ui.Bg };
+        }
         for (int i = 0; i < n; i++)
         {
             var x = foundClips.Count > 0
@@ -1004,18 +1310,10 @@ public partial class MainWindow : Window
         var left = ui.Pane(start);
         Grid.SetColumn(left, 0);
         var rightCol = new StackPanel { Margin = new Thickness(20) };
-        rightCol.Children.Add(ui.T("Recent projects", 15, ui.Text, FontWeight.SemiBold));
-        var rec = new WrapPanel();
-        foreach (var p in SampleData.Projects)
-        {
-            var card = new StackPanel { Width = 160, Margin = new Thickness(0, 12, 14, 0) };
-            var th = ui.Thumb(p.Scene, 160, 90, ui.R.Card);
-            card.Children.Add(th);
-            card.Children.Add(ui.T(p.Name, 12.5, ui.Text, FontWeight.SemiBold));
-            card.Children.Add(ui.T(p.Meta, 11, ui.Text2));
-            rec.Children.Add(card);
-        }
-        rightCol.Children.Add(rec);
+        if (featureNote.Length > 0) rightCol.Children.Add(ui.T(featureNote, 12, ui.GoldText));
+        if (probing || imported != null) rightCol.Children.Add(ImportCard());
+        rightCol.Children.Add(RecentPane(compactThumbs: false));
+        rightCol.Children.Add(SampleLink());
         rightCol.Children.Add(ui.T("Start from a template", 15, ui.Text, FontWeight.SemiBold));
         var temps = new WrapPanel();
         foreach (var t in new[] { ("Sermon to Shorts", "Auto Clip, captions, 9:16"), ("Weekly recap", "16:9, music bed, titles"), ("Event invite", "30 s, square or 9:16"), ("Testimony", "Interview, lower thirds") })
@@ -1079,25 +1377,39 @@ public partial class MainWindow : Window
         var col = new StackPanel();
         var hd = ui.Hd("Media");
         col.Children.Add(hd);
-        int i = 0;
-        foreach (var m in SampleData.Media)
+        if (sampleMode)
         {
-            var row = new DockPanel { Margin = new Thickness(6, 2), Background = i == 1 ? ui.B("#1FF0D05A") : Brushes.Transparent };
-            var th = ui.Thumb(m.Scene, 48, 27, 3);
+            int i = 0;
+            foreach (var m in SampleData.Media)
+            {
+                var row = new DockPanel { Margin = new Thickness(6, 2), Background = i == 1 ? ui.B("#1FF0D05A") : Brushes.Transparent };
+                var th = ui.Thumb(m.Scene, 48, 27, 3);
+                DockPanel.SetDock(th, Dock.Left);
+                th.Margin = new Thickness(0, 0, 8, 0);
+                row.Children.Add(th);
+                row.Children.Add(new StackPanel { Children = { ui.T(m.Name, 11.5), ui.T(m.Dur, 10, ui.Text2) } });
+                col.Children.Add(row);
+                i++;
+            }
+        }
+        else if (imported != null)
+        {
+            var row = new DockPanel { Margin = new Thickness(6, 2) };
+            var th = RecentThumb(new DesktopRecent { ThumbnailPath = imported.ThumbnailPath }, 48, 27);
             DockPanel.SetDock(th, Dock.Left);
             th.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(th);
-            row.Children.Add(new StackPanel { Children = { ui.T(m.Name, 11.5), ui.T(m.Dur, 10, ui.Text2) } });
+            row.Children.Add(new StackPanel { Children = { ui.T(imported.Name, 11.5), ui.T(imported.DurationLabel, 10, ui.Text2) } });
             col.Children.Add(row);
-            i++;
         }
+        else col.Children.Add(ui.T("No media yet.", 12, ui.Text2));
         return col;
     }
 
     Control SourcePane()
     {
         var d = new DockPanel();
-        var hd = ui.Hd("Source · B-roll sanctuary");
+        var hd = ui.Hd(sampleMode ? "Source · Sample" : "Source · " + ProjectTitle());
         DockPanel.SetDock(hd, Dock.Top);
         var tr = TransportBar();
         DockPanel.SetDock(tr, Dock.Bottom);
@@ -1110,7 +1422,7 @@ public partial class MainWindow : Window
     Control ProgramPane()
     {
         var d = new DockPanel();
-        var hd = ui.Hd("Program · Grace in the Storm");
+        var hd = ui.Hd("Program · " + ProjectTitle());
         DockPanel.SetDock(hd, Dock.Top);
         var tr = TransportBar();
         DockPanel.SetDock(tr, Dock.Bottom);
@@ -1289,9 +1601,13 @@ public partial class MainWindow : Window
     {
         var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(8) };
         var hero = new DockPanel();
-        var drop = DropZone("Drop a sermon here", 130);
-        drop.Width = 300;
-        if (!shell.Compact) { DockPanel.SetDock(drop, Dock.Right); hero.Children.Add(drop); }
+        if (!shell.Compact && imported == null && !probing)
+        {
+            var drop = DropZone("Drop a sermon here", 130);
+            drop.Width = 300;
+            DockPanel.SetDock(drop, Dock.Right);
+            hero.Children.Add(drop);
+        }
         var copy = new StackPanel { Spacing = 8 };
         copy.Children.Add(ui.T("Turn Sunday's sermon into Shorts", shell.Compact ? 20 : 28, ui.Text, FontWeight.Bold));
         copy.Children.Add(ui.T("Drop a video. V-Edit finds the best moments, captions them and ranks them by score.", 13, ui.Text2));
@@ -1312,18 +1628,13 @@ public partial class MainWindow : Window
             week.Margin = new Thickness(8, 0, 0, 0);
             top.Children.Add(week);
         }
-        var rec = new WrapPanel { Margin = new Thickness(14) };
-        int i = 0;
-        foreach (var p in SampleData.Projects)
+        if ((probing || imported != null) && !shell.Compact)
         {
-            var card = new StackPanel { Width = 180, Margin = new Thickness(0, 0, 14, 14) };
-            card.Children.Add(ui.Thumb(p.Scene, 180, 101, 10));
-            card.Children.Add(ui.T(p.Name, 13, ui.Text, FontWeight.SemiBold));
-            card.Children.Add(ui.T(p.Meta, 11.5, ui.Text2));
-            rec.Children.Add(card);
-            i++;
+            var importedPane = ImportCard();
+            DockPanel.SetDock(importedPane, Dock.Right);
+            hero.Children.Insert(0, importedPane);
         }
-        var recent = ui.Pane(Headed("Recent", rec));
+        var recent = RecentPane(compactThumbs: false);
         Grid.SetRow(recent, 1);
         recent.Margin = new Thickness(0, 8, 0, 0);
         root.Children.Add(top);
