@@ -1,0 +1,38 @@
+{
+  "format": "veffect/1",
+  "id": "grace-title",
+  "name": "GRACE title",
+  "canvas": { "w": 1080, "h": 1920, "fps": 30, "duration": 3.0 },
+  "controls": [
+    { "id": "text", "type": "text", "default": "GRACE" },
+    { "id": "color", "type": "color", "default": "#FFD25A" }
+  ],
+  "layers": [
+    {
+      "id": "title",
+      "type": "text",
+      "name": "GRACE",
+      "text": "{text}",
+      "fill": "{color}",
+      "fontSize": 220,
+      "blend": "normal",
+      "motionBlur": true,
+      "transform": {
+        "position": [
+          { "t": 0.0, "v": [540, 1400] },
+          { "t": 0.9, "v": [540, 612], "ease": { "preset": "Back", "in": [0.34, 1.56, 0.64, 1] } }
+        ],
+        "opacity": [
+          { "t": 0.0, "v": 0 },
+          { "t": 0.45, "v": 1 }
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Street clip",
+      "source": "clip"
+    }
+  ]
+}
