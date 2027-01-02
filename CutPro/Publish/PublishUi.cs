@@ -145,7 +145,7 @@ public partial class MainWindow
             setup.SetResourceReference(TextBlock.ForegroundProperty, "B.Fg.Dim");
             box.Children.Add(setup);
             if (p.Upload == "intent") { form.Children.Add(card); continue; }
-            Grid Field(string label, Control c)
+            Grid Field(string label, FrameworkElement c)
             {
                 var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) }); g.ColumnDefinitions.Add(new ColumnDefinition());
