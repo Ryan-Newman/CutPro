@@ -1086,7 +1086,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.1568:x=(w-tw)/2:y=(h-th)/2:borderw=8:bordercolor=black,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.1568:x=(w-tw)/2:y=(h-th)/2:borderw=8:bordercolor=black,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
@@ -2488,7 +2488,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='✔':fontcolor=0x35C759:fontsize=h*0.1344:x=(w-tw)/2:y=(h-th)/2,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='✔':fontcolor=0x35C759:fontsize=h*0.1344:x=(w-tw)/2:y=(h-th)/2,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
@@ -2576,7 +2576,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='✘':fontcolor=0xFF3B30:fontsize=h*0.1344:x=(w-tw)/2:y=(h-th)/2,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='✘':fontcolor=0xFF3B30:fontsize=h*0.1344:x=(w-tw)/2:y=(h-th)/2,scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0:eval=frame,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
