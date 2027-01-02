@@ -14,6 +14,8 @@ public sealed class EditClip
     public double In { get; set; }
     public double Dur { get; set; }
     public double MediaDuration { get; set; }
+    /// <summary>Library item applied to this clip, if any.</summary>
+    public string? EffectId { get; set; }
     public double End => Start + Dur;
 
     public EditClip Clone() => (EditClip)MemberwiseClone();
@@ -70,6 +72,20 @@ public sealed class EditSession
     {
         SelectedId = id;
         Changed?.Invoke();
+    }
+
+    /// <summary>Apply a library item to a clip, or to the picture clip under <paramref name="time"/>.</summary>
+    public bool ApplyEffect(string effectId, string? clipId = null, double? time = null)
+    {
+        var clip = clipId != null ? Find(clipId) : PictureAt(time ?? Time) ?? Selected;
+        if (clip == null || clip.Track != 0) return false;
+        if (EffectLibrary.Find(effectId) == null) return false;
+        Push();
+        clip.EffectId = EffectLibrary.ResolveId(effectId);
+        SelectedId = clip.Id;
+        if (time is { } t) Time = Frame(t);
+        Changed?.Invoke();
+        return true;
     }
 
     public double Frame(double t) => Math.Round(t * Fps) / Fps;

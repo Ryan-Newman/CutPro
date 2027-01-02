@@ -43,15 +43,19 @@ sealed class ProgramMonitor : Panel
             fallback.IsVisible = true;
             return;
         }
-        string key = clip.Path + "|" + session.Time.ToString("0.00");
+        string key = clip.Path + "|" + session.Time.ToString("0.00") + "|" + (clip.EffectId ?? "");
         if (key == lastKey || Interlocked.Exchange(ref busy, 1) == 1) return;
         lastKey = key;
         double src = clip.In + (session.Time - clip.Start);
         if (clip.MediaDuration > 0.05) src %= clip.MediaDuration;
         string path = clip.Path;
+        string? effectId = clip.EffectId;
         Task.Run(() =>
         {
-            var bgra = FrameGrab.Bgra(path, src, 640, 360);
+            byte[]? bgra = null;
+            if (effectId != null && EffectLibrary.Find(effectId) is { } item)
+                bgra = EffectPreview.Bgra(item, path, src, 640, 360);
+            bgra ??= FrameGrab.Bgra(path, src, 640, 360);
             Dispatcher.UIThread.Post(() =>
             {
                 busy = 0;

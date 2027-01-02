@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     readonly string? openCheckResult;
     bool windowReady;
     bool sidebarCollapsed;
+    bool effectsOpen;
     readonly EditSession edit = EditSession.Sample();
     readonly PlaybackEngine playback;
     IReadOnlyList<AutoClipCandidate> foundClips = [];
@@ -544,10 +545,46 @@ public partial class MainWindow : Window
 
     Control BuildBEdit()
     {
+        var editPage = BuildBEditPage();
+        if (!effectsOpen) return editPage;
+        var host = new Grid();
+        host.Children.Add(editPage);
+        bool light = shell.Mode == DesktopThemeMode.Light;
+        var gallery = new EffectsGalleryView(light, GalleryClip());
+        gallery.Applied += item =>
+        {
+            if (!edit.ApplyEffect(item.Id))
+                featureNote = "Select a picture clip before applying " + item.Name;
+            else
+                featureNote = "Applied " + item.Name;
+        };
+        var close = ui.Btn("Close effects", false);
+        close.Click += (_, _) => { effectsOpen = false; Rebuild(); };
+        var dock = new DockPanel();
+        DockPanel.SetDock(close, Dock.Top);
+        close.Margin = new Thickness(12, 8);
+        close.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+        dock.Children.Add(close);
+        dock.Children.Add(gallery);
+        host.Children.Add(new Border { Background = ui.Bg, Child = dock });
+        return host;
+    }
+
+    string? GalleryClip()
+    {
+        var clip = edit.Selected is { Track: 0 } sel ? sel : edit.PictureAt(edit.Time);
+        if (clip != null && File.Exists(clip.Path)) return clip.Path;
+        return edit.Clips.Select(c => c.Path).FirstOrDefault(File.Exists);
+    }
+
+    Control BuildBEditPage()
+    {
         var grid = new Grid { RowDefinitions = new RowDefinitions(shell.Compact ? "*" : "*,Auto"), Margin = new Thickness(16) };
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("1.3*,*") };
         var scriptBody = new DockPanel();
-        var hd = ui.Hd("Script · Grace in the Storm", ui.T("2 filler words · Remove all", 12, ui.GoldText, FontWeight.SemiBold));
+        var effectsBtn = ui.T("Effects", 12, ui.GoldText, FontWeight.SemiBold);
+        effectsBtn.PointerPressed += (_, _) => { effectsOpen = true; Rebuild(); };
+        var hd = ui.Hd("Script · Grace in the Storm", effectsBtn);
         DockPanel.SetDock(hd, Dock.Top);
         scriptBody.Children.Add(hd);
         scriptBody.Children.Add(new ScrollViewer { Content = Transcript(true) });

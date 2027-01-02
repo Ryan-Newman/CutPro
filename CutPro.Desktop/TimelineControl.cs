@@ -34,6 +34,36 @@ sealed class TimelineControl : Control
         PointerPressed += OnPress;
         PointerMoved += OnMove;
         PointerReleased += OnRelease;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnEffectDrag);
+        AddHandler(DragDrop.DropEvent, OnEffectDrop);
+    }
+
+    void OnEffectDrag(object? sender, DragEventArgs e)
+    {
+        if (EffectIdOf(e) == null) return;
+        e.DragEffects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    void OnEffectDrop(object? sender, DragEventArgs e)
+    {
+        string? id = EffectIdOf(e);
+        if (id == null) return;
+        var p = e.GetPosition(this);
+        double header = slim ? 0 : 72;
+        double t = Math.Max(0, (p.X - header) / pxPerSec);
+        var hit = Hit(p);
+        session.ApplyEffect(id, hit?.Id, t);
+        e.Handled = true;
+    }
+
+    static string? EffectIdOf(DragEventArgs e)
+    {
+        string? text = e.DataTransfer?.TryGetText();
+        if (text != null && text.StartsWith(EffectsGalleryView.DragPrefix, StringComparison.Ordinal))
+            return text[EffectsGalleryView.DragPrefix.Length..];
+        return null;
     }
 
     public override void Render(DrawingContext context)

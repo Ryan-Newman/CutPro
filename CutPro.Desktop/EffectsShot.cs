@@ -17,6 +17,7 @@ static class EffectsShot
             var view = new EffectsGalleryView(light, clip);
             var win = new Window { Width = 1280, Height = 800, Content = view };
             win.Show();
+            view.WarmPreviews(12);
             var bmp = win.CaptureRenderedFrame();
             if (bmp == null) return 1;
             bmp.Save(Path.Combine(dir, light ? "avalonia-gallery-light.png" : "avalonia-gallery-dark.png"), PngBitmapEncoderOptions.Default);

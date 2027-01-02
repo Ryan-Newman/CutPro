@@ -46,6 +46,28 @@ public static class EffectLibrary
 
     public static IEnumerable<EffectDef> MobileM1 => All.Where(i => i.MobileTier == "M1");
 
+    /// <summary>Load a bundled native composition. Returns null when the item stays on the ffmpeg path.</summary>
+    public static VEffectDoc? LoadVeffect(string id)
+    {
+        var asm = typeof(EffectLibrary).Assembly;
+        string name = "CutPro.Effects.Veffects." + id + ".veffect";
+        using var s = asm.GetManifestResourceStream(name);
+        if (s == null) return null;
+        using var r = new StreamReader(s);
+        var doc = VEffectIo.Read(r.ReadToEnd());
+        // Generated library files omit transform on a full-frame clip. The compositor
+        // treats a missing position as the origin, which parks the picture off canvas.
+        foreach (var layer in doc.Layers)
+        {
+            if (layer.Type is not ("video" or "image")) continue;
+            if (layer.Transform.Position.Animated) continue;
+            var v = layer.Transform.Position.Value;
+            if (v.Length >= 2 && (Math.Abs(v[0]) > 0.01 || Math.Abs(v[1]) > 0.01)) continue;
+            layer.Transform.Position = VEffectProp.Vec(doc.Canvas.W / 2.0, doc.Canvas.H / 2.0);
+        }
+        return doc;
+    }
+
     static void Ensure()
     {
         if (Items != null) return;
