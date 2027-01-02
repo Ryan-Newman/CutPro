@@ -303,11 +303,11 @@ assert_import_ui "$open_result" "$shot_dir/import-open-event.png" "open event"
 echo "Open event imported $open_media"
 
 portrait_media="$open_dir/kevin-carter-portrait.mp4"
-# Store the real talking head sideways in a landscape frame, then tag the display rotation
-# so the shown picture is an upright 240×320 portrait, the way a phone clip is stored.
+# Crop the real talking head to an upright portrait frame, store those pixels sideways,
+# and tag the display rotation so playback shows the face upright at 240×320.
 sideways="$open_dir/kevin-carter-sideways.mp4"
 upright="$open_dir/kevin-carter-upright.mp4"
-if ! "$ff" -y -v error -i "$open_media" -vf transpose=2 -c:v mpeg4 -q:v 3 -an "$upright" \
+if ! "$ff" -y -v error -i "$open_media" -vf "crop=180:240:70:0,scale=240:320" -c:v mpeg4 -q:v 3 -an "$upright" \
   || ! "$ff" -y -v error -i "$upright" -vf transpose=1 -c:v mpeg4 -q:v 3 -an "$sideways" \
   || ! "$ff" -y -v error -display_rotation 90 -i "$sideways" -c copy "$portrait_media"; then
   echo "Could not build a portrait display clip from the real talking head." >&2
@@ -345,6 +345,16 @@ thumb_w="${thumb_size%,*}"
 thumb_h="${thumb_size#*,}"
 if [[ -z "$thumb_w" || -z "$thumb_h" || "$thumb_h" -le "$thumb_w" ]]; then
   echo "Portrait thumbnail is not taller than it is wide ($thumb_size)." >&2
+  exit 1
+fi
+portrait_ref="$open_dir/kevin-carter-portrait-ref.png"
+if ! "$ff" -y -v error -i "$portrait_media" -ss 1 -frames:v 1 -vf "scale=320:320:force_original_aspect_ratio=decrease" "$portrait_ref"; then
+  echo "Could not decode the upright portrait reference frame." >&2
+  exit 1
+fi
+portrait_ssim="$("$ff" -v info -i "$portrait_thumb" -i "$portrait_ref" -lavfi ssim -f null - 2>&1 | sed -n 's/.*All:\([0-9.]*\).*/\1/p' | tail -1)"
+if [[ -z "$portrait_ssim" ]] || ! awk -v s="$portrait_ssim" 'BEGIN { exit !(s+0 >= 0.90) }'; then
+  echo "Portrait thumbnail does not match the upright display frame (SSIM ${portrait_ssim:-missing})." >&2
   exit 1
 fi
 if grep -q 'Try a sample' "$open_result" || grep -q 'Ready:' "$open_result" || ! grep -q 'Download transcription model' "$open_result"; then
