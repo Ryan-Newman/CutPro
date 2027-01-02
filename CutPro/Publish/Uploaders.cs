@@ -25,9 +25,10 @@ public static class Profile
             }
             case "tiktok":
             {
-                var j = await Http.SendJsonAsync(Http.Req(HttpMethod.Get, "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,username", t), ct);
+                // username needs user.info.profile. This app only has user.info.basic, which covers open_id, display_name and avatar_url.
+                var j = await Http.SendJsonAsync(Http.Req(HttpMethod.Get, "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url", t), ct);
                 a.UserName = (string?)j["data"]?["user"]?["display_name"] ?? "TikTok account";
-                if ((string?)j["data"]?["user"]?["username"] is { } un) a.Extra["username"] = un;
+                if ((string?)j["data"]?["user"]?["open_id"] is { } openId) a.Extra["openId"] = openId;
                 await TikTokCreatorAsync(a, ct);
                 break;
             }
