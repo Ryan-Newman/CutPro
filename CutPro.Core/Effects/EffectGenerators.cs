@@ -53,7 +53,8 @@ public static class EffectGenerators
         {
             double start = i / wps;
             string eback = $"(1+2.70158*pow(min(1,max(0,t-{F(start)})/0.22)-1,3)+1.70158*pow(min(1,max(0,t-{F(start)})/0.22)-1,2))";
-            sb.Append($",drawtext=fontfile='$[FONT]':text='{EscapeDraw(words[i])}':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*{eback}':x='(w-tw)/2+({F(cursor + words[i].Length / 2.0)})*h*0.04':y=(h-th)/2:enable='gte(t,{F(start)})'");
+            // Ubuntu ffmpeg 6.1 segfaults when drawtext fontsize is a time expression. Pop with alpha instead.
+            sb.Append($",drawtext=fontfile='$[FONT]':text='{EscapeDraw(words[i])}':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize=h*0.08:x='(w-tw)/2+({F(cursor + words[i].Length / 2.0)})*h*0.04':y=(h-th)/2:alpha='{eback}':enable='gte(t,{F(start)})'");
             cursor += words[i].Length + 1;
         }
         sb.Append(",setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]");

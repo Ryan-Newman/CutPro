@@ -387,7 +387,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2))':x='(w-tw)/2':y='(h-th)/2':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize=h*0.0896:x='(w-tw)/2':y='(h-th)/2':alpha='1',scale=w='iw*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':h='ih*max(0.02,((1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2)))/1.12)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
@@ -457,7 +457,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+0.8*pow(1-min(1,t/$[din]),3))':x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize=h*0.144:x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',scale=w='iw*max(0.02,((1+0.8*pow(1-min(1,t/$[din]),3)))/1.8)':h='ih*max(0.02,((1+0.8*pow(1-min(1,t/$[din]),3)))/1.8)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
@@ -596,7 +596,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+1.2*pow(1-min(1,t/$[din]),2))':x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize=h*0.176:x='(w-tw)/2':y='(h-th)/2':alpha='min(1,t/$[din])',scale=w='iw*max(0.02,((1+1.2*pow(1-min(1,t/$[din]),2)))/2.2)':h='ih*max(0.02,((1+1.2*pow(1-min(1,t/$[din]),2)))/2.2)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
@@ -1239,7 +1239,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+0.6*max(0,1-($[LEN]-t)/$[din]))':x='(w-tw)/2':y='(h-th)/2':alpha='1-max(0,1-($[LEN]-t)/$[din])',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize=h*0.128:x='(w-tw)/2':y='(h-th)/2':alpha='1-max(0,1-($[LEN]-t)/$[din])',scale=w='iw*max(0.02,((1+0.6*max(0,1-($[LEN]-t)/$[din])))/1.6)':h='ih*max(0.02,((1+0.6*max(0,1-($[LEN]-t)/$[din])))/1.6)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
@@ -1463,7 +1463,7 @@
         }
       ],
       "engine": {
-        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize='h*0.08*(1+$[amp]*sin(2*PI*t*$[hz]))':x='(w-tw)/2':y='(h-th)/2':alpha='1',setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:borderw=3:bordercolor=black:fontsize=h*0.104:x='(w-tw)/2':y='(h-th)/2':alpha='1',scale=w='iw*max(0.02,((1+$[amp]*sin(2*PI*t*$[hz])))/1.3)':h='ih*max(0.02,((1+$[amp]*sin(2*PI*t*$[hz])))/1.3)':eval=frame,pad=$[W]:$[H]:(ow-iw)/2:(oh-ih)/2:color=black@0,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
         "mobile": {
           "tier": "M1"
         },
