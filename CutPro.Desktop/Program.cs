@@ -10,7 +10,7 @@ static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (!args.Any(a => a is "--selftest" or "--core-check" or "--layoutshot" or "--open-check"))
+        if (!args.Any(a => a is "--selftest" or "--core-check" or "--layoutshot" or "--open-check" or "--veffectshot"))
             Velopack.VelopackApp.Build().Run();
 
         if (args.Any(a => a is "--selftest" or "--core-check"))
@@ -25,6 +25,12 @@ static class Program
         {
             var dir = args.ElementAtOrDefault(1) ?? Path.Combine(Path.GetTempPath(), "vedit-layoutshot");
             return LayoutShot.Run(dir);
+        }
+
+        if (args.Length >= 1 && args[0] == "--veffectshot")
+        {
+            var dir = args.ElementAtOrDefault(1) ?? Path.Combine(Path.GetTempPath(), "vedit-veffectshot");
+            return StudioModeWindow.Capture(dir);
         }
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
