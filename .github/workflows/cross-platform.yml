@@ -49,6 +49,8 @@ jobs:
         run: choco install ffmpeg --no-progress -y
       - name: Core self-test
         run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --mobile-export
+      - name: Render every free effect on the real Short
+        run: dotnet run -c Release --no-build --project CutPro.Core.Check -p:IncludePortAudio=true -- --effects-render tests/effects/short-portrait.mp4
       - name: Desktop headless self-test
         run: dotnet run -c Release --no-build --project CutPro.Desktop -p:IncludePortAudio=true -- --selftest
       - name: Layout screenshots

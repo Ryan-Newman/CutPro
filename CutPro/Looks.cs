@@ -100,7 +100,7 @@ public static class Looks
             else if (stage == "vhs" && l.Vhs > 0.5)
             {
                 double a = l.Vhs / 100, sat = 1 - a * 0.28, con = 1 + a * 0.08; int smear = Math.Max(1, (int)Math.Round(a * 8 * k));
-                g.Add($"format=yuv444p,eq=saturation={F(sat)}:contrast={F(con)},geq=lum='lum(X,Y)*(1-{F(a * 0.16)}*mod(Y,2))':cb='cb(X+{smear},Y)':cr='cr(X-{smear},Y)'");
+                g.Add($"format=gbrp,{LgplColor.Eq(saturation: sat, contrast: con)},format=yuv444p,geq=lum='lum(X,Y)*(1-{F(a * 0.16)}*mod(Y,2))':cb='cb(X+{smear},Y)':cr='cr(X-{smear},Y)'");
             }
             else if (stage == "glitch" && l.Glitch > 0.5)
             {

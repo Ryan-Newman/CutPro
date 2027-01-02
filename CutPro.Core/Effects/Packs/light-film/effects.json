@@ -1,0 +1,900 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "light-film",
+  "items": [
+    {
+      "id": "tr.light-leak",
+      "name": "Light Leak Burn",
+      "category": "transition",
+      "sub": "Light & film",
+      "tags": [
+        "light leak",
+        "warm",
+        "film",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.0,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.4,
+          "max": 2.5,
+          "default": 1.0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "speed",
+          "label": "Drift",
+          "type": "number",
+          "min": 0.005,
+          "max": 0.05,
+          "default": 0.02,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 99,
+          "default": 7,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fade:duration=$[D]:offset=$[OFF][x];gradients=s=$[W]x$[H]:c0=0xFFD08A@0.95:c1=0xFF6A1A@0.6:c2=black@0:nb_colors=3:type=radial:speed=$[speed]:seed=$[seed]:d=$[D]:r=$[FPS],fade=t=in:st=0:d=$[HD]:alpha=1,fade=t=out:st=$[HD]:d=$[HD]:alpha=1,setpts=PTS+$[OFF]/TB[lk];[x][lk]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Light Leak"
+    },
+    {
+      "id": "tr.film-burn",
+      "name": "Film Burn",
+      "category": "transition",
+      "sub": "Light & film",
+      "tags": [
+        "film",
+        "burn",
+        "retro"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.9,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.4,
+          "max": 2,
+          "default": 0.9,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 99,
+          "default": 3,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fadewhite:duration=$[D]:offset=$[OFF][x];gradients=s=$[W]x$[H]:c0=0xFFF2C0@1:c1=0xE85A20@0.9:c2=0x5A0A00@0:nb_colors=3:type=radial:x0=$[W4]:y0=$[H2]:x1=$[W]:y1=$[H]:speed=0.04:seed=$[seed]:d=$[D]:r=$[FPS],colorchannelmixer=aa=0.85,fade=t=in:st=0:d=$[D4]:alpha=1,fade=t=out:st=$[D6]:d=$[D4]:alpha=1,setpts=PTS+$[OFF]/TB[lk];[x][lk]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Film Burn"
+    },
+    {
+      "id": "ti.neon",
+      "name": "Neon Glow Title",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "neon",
+        "glow"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        },
+        {
+          "key": "glow",
+          "label": "Glow",
+          "type": "number",
+          "min": 2,
+          "max": 40,
+          "default": 14,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.07:x=(w-tw)/2:y=(h-th)/2,split[t1][t2];[t2]gblur=sigma=$[glow][g];[g][t1]overlay=format=auto,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE"
+      ],
+      "existing": "Neon verse",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE",
+          "maxLines": 1
+        }
+      ],
+      "legacyIds": [
+        "fx-26"
+      ]
+    },
+    {
+      "id": "fx.light-trails",
+      "name": "Light Trails",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "trails",
+        "echo",
+        "worship",
+        "concert"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "decay",
+          "label": "Trail length",
+          "type": "number",
+          "min": 0.8,
+          "max": 0.99,
+          "default": 0.93,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]lagfun=decay=$[decay][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "fx.dream-glow",
+      "name": "Dream Glow",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "glow",
+        "dream",
+        "heaven",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "radius",
+          "label": "Radius",
+          "type": "number",
+          "min": 4,
+          "max": 60,
+          "default": 24,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "amount",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.1,
+          "max": 1,
+          "default": 0.45,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]format=gbrp,split[a][b];[b]gblur=sigma=$[radius][g];[a][g]blend=all_mode=screen:all_opacity=$[amount],format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Soft glow (look)",
+      "legacyIds": [
+        "fx-58"
+      ]
+    },
+    {
+      "id": "fx.bloom",
+      "name": "Highlight Bloom",
+      "category": "effect",
+      "sub": "Look effects",
+      "tags": [
+        "bloom",
+        "glow",
+        "stage lights"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "thr",
+          "label": "Threshold",
+          "type": "number",
+          "min": 120,
+          "max": 235,
+          "default": 180,
+          "step": 0.01
+        },
+        {
+          "key": "radius",
+          "label": "Radius",
+          "type": "number",
+          "min": 4,
+          "max": 80,
+          "default": 30,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "amount",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.1,
+          "max": 1,
+          "default": 0.6,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[a][b];[b]lutyuv=y='if(gt(val,$[thr]),val,16)':u=128:v=128,format=gbrp,gblur=sigma=$[radius][g];[a]format=gbrp[a2];[a2][g]blend=all_mode=screen:all_opacity=$[amount],format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "ov.leak-warm",
+      "name": "Light Leak, Warm Drift",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "light leak",
+        "film",
+        "warm"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.45,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "Drift",
+          "type": "number",
+          "min": 0.002,
+          "max": 0.05,
+          "default": 0.012,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 999,
+          "default": 11,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "gradients=s=$[W]x$[H]:c0=0xFFB060:c1=0xFF4A10:c2=black:nb_colors=3:type=radial:speed=$[speed]:seed=$[seed]:r=$[FPS],format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Light leak, warm",
+      "legacyIds": [
+        "fx-63"
+      ]
+    },
+    {
+      "id": "ov.leak-gold",
+      "name": "Light Leak, Gold Sweep",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "light leak",
+        "film",
+        "gold"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.35,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "Drift",
+          "type": "number",
+          "min": 0.002,
+          "max": 0.05,
+          "default": 0.012,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 999,
+          "default": 11,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "gradients=s=$[W]x$[H]:c0=0xFFE7A0:c1=0xD08A10:c2=black:nb_colors=3:type=linear:speed=$[speed]:seed=$[seed]:r=$[FPS],format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Light leak, gold",
+      "legacyIds": [
+        "fx-72"
+      ]
+    },
+    {
+      "id": "ov.leak-rose",
+      "name": "Light Leak, Rose",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "light leak",
+        "film",
+        "pink"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.45,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "Drift",
+          "type": "number",
+          "min": 0.002,
+          "max": 0.05,
+          "default": 0.012,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 999,
+          "default": 11,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "gradients=s=$[W]x$[H]:c0=0xFFB0C0:c1=0xD0306A:c2=black:nb_colors=3:type=radial:speed=$[speed]:seed=$[seed]:r=$[FPS],format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "ov.leak-blue",
+      "name": "Light Leak, Blue",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "light leak",
+        "film",
+        "cool"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.45,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "Drift",
+          "type": "number",
+          "min": 0.002,
+          "max": 0.05,
+          "default": 0.012,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 999,
+          "default": 11,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "gradients=s=$[W]x$[H]:c0=0xA0D8FF:c1=0x2050D0:c2=black:nb_colors=3:type=radial:speed=$[speed]:seed=$[seed]:r=$[FPS],format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "ov.grain-fine",
+      "name": "Film Grain, Fine",
+      "category": "overlay",
+      "sub": "Film",
+      "tags": [
+        "grain",
+        "film"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "amount",
+          "label": "Grain",
+          "type": "number",
+          "min": 2,
+          "max": 40,
+          "default": 10,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]noise=c0s=$[amount]:c0f=t+u[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Film grain (look)",
+      "legacyIds": [
+        "fx-59"
+      ]
+    },
+    {
+      "id": "ov.bokeh-gold",
+      "name": "Bokeh, Gold",
+      "category": "overlay",
+      "sub": "Light",
+      "tags": [
+        "bokeh",
+        "gold",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.1,
+          "max": 1,
+          "default": 0.5,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W4]x$[H4]:r=$[FPS],format=gray,geq=lum='255*min(1,exp(-(pow(X-W*(0.2+0.05*sin(T*0.5)),2)+pow(Y-H*0.3,2))/(W*W*0.004))+exp(-(pow(X-W*0.7,2)+pow(Y-H*(0.5+0.05*cos(T*0.4)),2))/(W*W*0.006))+exp(-(pow(X-W*(0.45+0.04*cos(T*0.3)),2)+pow(Y-H*0.75,2))/(W*W*0.003))+exp(-(pow(X-W*0.85,2)+pow(Y-H*(0.15+0.03*sin(T*0.6)),2))/(W*W*0.002)))',format=gbrp,colorchannelmixer=rr=1:gg=0.82:bb=0.45,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Bokeh, gold",
+      "note": "Quarter-res render, upscaled; four soft discs drifting.",
+      "legacyIds": [
+        "fx-65"
+      ]
+    },
+    {
+      "id": "ov.snow",
+      "name": "Gentle Snow",
+      "category": "overlay",
+      "sub": "Particles",
+      "tags": [
+        "snow",
+        "winter",
+        "christmas"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "amount",
+          "label": "Amount",
+          "type": "number",
+          "min": 0.2,
+          "max": 4,
+          "default": 1,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W2]x$[H2]:r=$[FPS],format=gray,geq=lum='255*lt(random(1),0.0015*$[amount])',gblur=sigma=1.2,scroll=vertical=-0.004:horizontal=0.001,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=0.9:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "note": "scroll keeps moving frame 1's random field, so flakes drift instead of flickering."
+    },
+    {
+      "id": "ov.god-rays",
+      "name": "God Rays",
+      "category": "overlay",
+      "sub": "Light",
+      "tags": [
+        "rays",
+        "heaven",
+        "light",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.1,
+          "max": 1,
+          "default": 0.45,
+          "step": 0.01
+        },
+        {
+          "key": "ox",
+          "label": "Source X",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.5,
+          "step": 0.01
+        },
+        {
+          "key": "oy",
+          "label": "Source Y",
+          "type": "number",
+          "min": -0.3,
+          "max": 0.5,
+          "default": -0.05,
+          "step": 0.01
+        },
+        {
+          "key": "rays",
+          "label": "Rays",
+          "type": "number",
+          "min": 4,
+          "max": 30,
+          "default": 14,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W4]x$[H4]:r=$[FPS],format=gray,geq=lum='255*pow(max(0,sin(atan2(Y-H*$[oy],X-W*$[ox])*$[rays]+T*0.3)),6)*exp(-hypot(X-W*$[ox],Y-H*$[oy])/(W*0.9))',gblur=sigma=2,format=gbrp,colorchannelmixer=rr=1:gg=0.93:bb=0.75,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "ov.haze",
+      "name": "Stage Haze",
+      "category": "overlay",
+      "sub": "Light",
+      "tags": [
+        "haze",
+        "fog",
+        "stage",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.05,
+          "max": 0.8,
+          "default": 0.3,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Variation",
+          "type": "number",
+          "min": 1,
+          "max": 99,
+          "default": 5,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "gradients=s=$[W]x$[H]:c0=0x999999:c1=black:type=radial:speed=0.005:seed=$[seed]:r=$[FPS],gblur=sigma=40,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Stage haze",
+      "legacyIds": [
+        "fx-70"
+      ]
+    },
+    {
+      "id": "ov.light-sweep",
+      "name": "Light Sweep",
+      "category": "overlay",
+      "sub": "Light",
+      "tags": [
+        "sweep",
+        "shine"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "opacity",
+          "label": "Opacity",
+          "type": "number",
+          "min": 0.1,
+          "max": 1,
+          "default": 0.5,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "Speed",
+          "type": "number",
+          "min": 0.2,
+          "max": 3,
+          "default": 0.8,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W4]x$[H4]:r=$[FPS],format=gray,geq=lum='255*exp(-pow((X+0.5*Y-mod(T*$[speed],2)*W+0.5*W)/(W*0.06),2))',gblur=sigma=3,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=$[opacity]:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    },
+    {
+      "id": "ov.sparkles",
+      "name": "Sparkles",
+      "category": "overlay",
+      "sub": "Particles",
+      "tags": [
+        "sparkle",
+        "magic",
+        "gold"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [],
+      "engine": {
+        "ffmpeg": "nullsrc=s=$[W3]x$[H3]:r=$[FPS],format=gray,geq=lum='255*lt(random(1),0.0008)',gblur=sigma=0.8,lagfun=decay=0.85,format=gbrp,scale=$[W]:$[H][o2];[0:v]format=gbrp[bg];[bg][o2]blend=all_mode=screen:all_opacity=0.9:shortest=1,format=yuv420p[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      }
+    }
+  ]
+}

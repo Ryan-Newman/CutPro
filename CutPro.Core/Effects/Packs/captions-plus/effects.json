@@ -1,0 +1,1158 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "captions-plus",
+  "items": [
+    {
+      "id": "cap.bold-impact",
+      "name": "Bold Impact",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Anton",
+        "anim:pop"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 8,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Anton",
+        "fill": "white",
+        "active": "#F0D05A + 1.15x pop",
+        "outline": 8,
+        "box": null,
+        "anim": "pop"
+      },
+      "note": "Active word: #F0D05A + 1.15x pop. All caps, 1-3 words per page.",
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.one-word",
+      "name": "One Word",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Bebas Neue",
+        "anim:pop"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 6,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Bebas Neue",
+        "fill": "white",
+        "active": "#F0D05A",
+        "outline": 6,
+        "box": null,
+        "anim": "pop"
+      },
+      "note": "Active word: #F0D05A. One word per page at 0.09H.",
+      "fonts": {
+        "FONT": "Bebas Neue"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.sermon-serif",
+      "name": "Sermon Serif",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Playfair Display",
+        "anim:fade"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 2,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=0xF5EBD7:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Playfair Display",
+        "fill": "0xF5EBD7",
+        "active": "gold underline bar",
+        "outline": 2,
+        "box": null,
+        "anim": "fade"
+      },
+      "note": "Active word: gold underline bar. Sentence case, 2 lines max.",
+      "fonts": {
+        "FONT": "Playfair Display"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.minimal",
+      "name": "Minimal Clean",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Inter",
+        "anim:none"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 0,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Inter",
+        "fill": "white",
+        "active": "bold weight",
+        "outline": 0,
+        "box": null,
+        "anim": "none"
+      },
+      "note": "Active word: bold weight. Soft shadow (shadowx=2:shadowy=2) instead of outline.",
+      "fonts": {
+        "FONT": "Inter"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.highlighter",
+      "name": "Highlighter",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Montserrat",
+        "anim:box"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 0,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=0x0B0B0B:borderw=$[outline]:bordercolor=black:box=1:boxcolor=white@0.95:boxborderw=12:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Montserrat",
+        "fill": "0x0B0B0B",
+        "active": "gold box behind active word",
+        "outline": 0,
+        "box": "white@0.95",
+        "anim": "box"
+      },
+      "note": "Active word: gold box behind active word. Line in a white box; active word redrawn with box=1 boxcolor=0xF0D05A at its measured x.",
+      "fonts": {
+        "FONT": "Montserrat"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.black-box",
+      "name": "Black Box",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Montserrat",
+        "anim:none"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 0,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:box=1:boxcolor=black@0.75:boxborderw=12:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Montserrat",
+        "fill": "white",
+        "active": "#F0D05A",
+        "outline": 0,
+        "box": "black@0.75",
+        "anim": "none"
+      },
+      "note": "Active word: #F0D05A. Broadcast-style line box.",
+      "fonts": {
+        "FONT": "Montserrat"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.neon",
+      "name": "Neon",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Righteous",
+        "anim:glow"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 0,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=0xF0D05A:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Righteous",
+        "fill": "0xF0D05A",
+        "active": "white",
+        "outline": 0,
+        "box": null,
+        "anim": "glow"
+      },
+      "note": "Active word: white. Glow = blurred copy under the text (same graph as ti.neon).",
+      "fonts": {
+        "FONT": "Righteous"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.typewriter",
+      "name": "Typewriter Caption",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Space Mono",
+        "anim:typewriter"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 4,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Space Mono",
+        "fill": "white",
+        "active": "type-on",
+        "outline": 4,
+        "box": null,
+        "anim": "typewriter"
+      },
+      "note": "Active word: type-on. Uses the an.typewriter generator per caption page.",
+      "fonts": {
+        "FONT": "Space Mono"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.stacked-pop",
+      "name": "Stacked Pop",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Poppins ExtraBold",
+        "anim:pop"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 7,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Poppins ExtraBold",
+        "fill": "white",
+        "active": "#F0D05A 1.22x pop",
+        "outline": 7,
+        "box": null,
+        "anim": "pop"
+      },
+      "note": "Active word: #F0D05A 1.22x pop. Two stacked lines; active line larger.",
+      "fonts": {
+        "FONT": "Poppins ExtraBold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.scripture",
+      "name": "Scripture Gold",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Cinzel",
+        "anim:fade"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 3,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=0xF0D05A:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Cinzel",
+        "fill": "0xF0D05A",
+        "active": "white",
+        "outline": 3,
+        "box": null,
+        "anim": "fade"
+      },
+      "note": "Active word: white. For verses read aloud; pairs with ti.verse-lower.",
+      "fonts": {
+        "FONT": "Cinzel"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.marker",
+      "name": "Marker",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Permanent Marker",
+        "anim:bounce"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 5,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Permanent Marker",
+        "fill": "white",
+        "active": "#F0D05A",
+        "outline": 5,
+        "box": null,
+        "anim": "bounce"
+      },
+      "note": "Active word: #F0D05A. Hand-made feel (Apache-2.0 font).",
+      "fonts": {
+        "FONT": "Permanent Marker"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "cap.karaoke-sweep",
+      "name": "Karaoke Sweep",
+      "category": "caption-style",
+      "sub": "Captions",
+      "tags": [
+        "captions",
+        "font:Montserrat",
+        "anim:sweep"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "fs",
+          "label": "Size (x height)",
+          "type": "number",
+          "min": 0.025,
+          "max": 0.09,
+          "default": 0.05,
+          "step": 0.01
+        },
+        {
+          "key": "ypos",
+          "label": "Vertical position",
+          "type": "number",
+          "min": 0.15,
+          "max": 0.75,
+          "default": 0.62,
+          "step": 0.01
+        },
+        {
+          "key": "outline",
+          "label": "Outline",
+          "type": "number",
+          "min": 0,
+          "max": 12,
+          "default": 6,
+          "step": 0.01,
+          "unit": "px"
+        },
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 0,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0,
+          "max": 0,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontsize=h*$[fs]:fontcolor=white:borderw=$[outline]:bordercolor=black:x=(w-tw)/2:y=h*$[ypos]:enable='between(t,$[AT],$[AT]+$[LEN])'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "n/a"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "captionPreset": {
+        "font": "Montserrat",
+        "fill": "white",
+        "active": "gold fill sweeps across the active word",
+        "outline": 6,
+        "box": null,
+        "anim": "sweep"
+      },
+      "note": "Active word: gold fill sweeps across the active word. Active word drawn twice; gold copy clipped with geq alpha X < x0 + w*progress on a layer cropped to the word.",
+      "fonts": {
+        "FONT": "Montserrat"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    }
+  ]
+}

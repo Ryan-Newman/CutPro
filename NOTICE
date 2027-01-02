@@ -74,6 +74,14 @@ Fonts and website assets
 Marketing site may load Google Fonts (Figtree, Syne) under their respective
 licenses. App UI uses system fonts unless otherwise noted.
 
+The free effects library bundles static title fonts under the SIL Open Font
+License 1.1 (Anton, Bebas Neue, Archivo Black, Poppins, Montserrat, Inter,
+Oswald, Playfair Display, Cinzel, Cormorant Garamond, EB Garamond, Lora,
+DM Serif Display, Abril Fatface, Great Vibes, Caveat, Righteous, Bangers,
+Lilita One, Monoton, VT323, Press Start 2P, Space Mono, Noto Sans Symbols 2)
+and Permanent Marker under Apache-2.0. License texts ship next to the fonts
+in CutPro.Core/Effects/Fonts/LICENSES.
+
 VST3 hosting
 ------------
 VEdiT hosts third-party VST3 modules in-process via the Steinberg VST 3 module

@@ -1,0 +1,1941 @@
+{
+  "schema": "vedit.effects/1",
+  "packId": "sermon-essentials",
+  "items": [
+    {
+      "id": "tr.dip-black",
+      "name": "Dip to Black",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "classic",
+        "calm"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.8,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.8,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fadeblack:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Dip to Black",
+      "legacyIds": [
+        "fx-7"
+      ]
+    },
+    {
+      "id": "tr.dip-white",
+      "name": "Dip to White",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "classic",
+        "heaven",
+        "light"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.6,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.6,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=fadewhite:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Dip to White",
+      "legacyIds": [
+        "fx-8"
+      ]
+    },
+    {
+      "id": "tr.radial",
+      "name": "Radial Sweep",
+      "category": "transition",
+      "sub": "Gospel",
+      "tags": [
+        "clock",
+        "reveal"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.7,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.7,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=radial:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Clock Wipe",
+      "legacyIds": [
+        "fx-11"
+      ]
+    },
+    {
+      "id": "tr.iris-open",
+      "name": "Iris Open",
+      "category": "transition",
+      "sub": "Cinematic",
+      "tags": [
+        "iris",
+        "reveal"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.7,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 2.5,
+          "default": 0.7,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=circleopen:duration=$[D]:offset=$[OFF][v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "existing": "Iris Round"
+    },
+    {
+      "id": "tr.dip-gold",
+      "name": "Gold Flash",
+      "category": "transition",
+      "sub": "Classic",
+      "tags": [
+        "gold",
+        "worship",
+        "brand"
+      ],
+      "tier": "Free",
+      "durationDefault": 0.5,
+      "inputs": 2,
+      "params": [
+        {
+          "key": "D",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.2,
+          "max": 1.5,
+          "default": 0.5,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v][1:v]xfade=transition=custom:duration=$[D]:offset=$[OFF]:expr='if(gt(P,0.5),A*(2*P-1)+if(eq(PLANE,0),191,if(eq(PLANE,1),71,150))*(2-2*P),B*(1-2*P)+if(eq(PLANE,0),191,if(eq(PLANE,1),71,150))*(2*P))'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "overlap": true,
+      "note": "191/71/150 = #F0D05A in limited-range BT.709 YUV (engine computes it from the accent colour)."
+    },
+    {
+      "id": "ti.sermon-title",
+      "name": "Sermon Title Card",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "sermon",
+        "title",
+        "card"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.45:t=fill:replace=1,drawbox=x=iw*0.2:y=ih*0.43:w=iw*0.6:h=4:color=$[color]:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.075:x=(w-tw)/2:y=h*0.45,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.03:x=(w-tw)/2:y=h*0.55,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE, BE STILL",
+        "PART 2  THE STORM"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "PART 2  THE STORM",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.sermon-title-lower",
+      "name": "Sermon Title, Lower",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "sermon",
+        "lower third"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=ih*0.58:w=iw:h=ih*0.15:color=black@0.55:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.055:x=w*0.07:y=h*0.595,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.026:x=w*0.07:y=h*0.67,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PEACE, BE STILL",
+        "Mark 4:35-41"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "Mark 4:35-41",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.series-bumper",
+      "name": "Series Bumper",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "series",
+        "bumper",
+        "intro"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        },
+        {
+          "key": "din",
+          "label": "Rise time",
+          "type": "seconds",
+          "min": 0.1,
+          "max": 1.5,
+          "default": 0.6,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=0:w=iw:h=ih:color=0x0B0B0B@0.85:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.09:x=(w-tw)/2:y='h*0.42+h*0.03*(1-(1-pow(1-min(1,t/$[din]),3)))',drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.028:x=(w-tw)/2:y=h*0.54,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "THE STORM",
+        "A SERMON SERIES"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "THE STORM",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "A SERMON SERIES",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.point-title",
+      "name": "Point Title",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "point",
+        "outline",
+        "sermon"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.12:x=w*0.08:y=h*0.30:borderw=4:bordercolor=black@0.6,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.04:x=w*0.08:y=h*0.43:borderw=2:bordercolor=black@0.6,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "POINT 2",
+        "Your boat is not too small"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "POINT 2",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "Your boat is not too small",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.pastor-tag",
+      "name": "Pastor Name Tag",
+      "category": "title",
+      "sub": "Lower thirds",
+      "tags": [
+        "name",
+        "pastor",
+        "lower third"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.06:y=ih*0.62:w=8:h=ih*0.085:color=$[color]:t=fill:replace=1,drawbox=x=iw*0.06+8:y=ih*0.62:w=iw*0.66:h=ih*0.085:color=0x0B0B0B@0.75:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.03:x=w*0.1:y=h*0.628,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=$[color]:fontsize=h*0.02:x=w*0.1:y=h*0.668,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "Ryan Newman",
+        "Brother Newman  Evangelist"
+      ],
+      "existing": "Lower third \u2014 bar",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "Ryan Newman",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "Brother Newman  Evangelist",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.service-countdown",
+      "name": "Service Countdown",
+      "category": "title",
+      "sub": "Counters",
+      "tags": [
+        "countdown",
+        "service",
+        "live"
+      ],
+      "tier": "Free",
+      "durationDefault": 10,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 10,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=0:w=iw:h=ih:color=0x0B0B0B@0.6:t=fill:replace=1,drawtext=fontfile='$[FONT]':text='%{eif\\:floor(($[LEN]-t)/60)\\:d\\:2}\\:%{eif\\:mod(floor($[LEN]-t),60)\\:d\\:2}':fontcolor=white:fontsize=h*0.11:x=(w-tw)/2:y=(h-th)/2,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=$[color]:fontsize=h*0.03:x=(w-tw)/2:y=h*0.62,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "partial"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "",
+        "SERVICE STARTS SOON"
+      ],
+      "note": "LEN up to 3600 s for pre-service loops; mm:ss zero-padded.",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "SERVICE STARTS SOON",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.cta-subscribe",
+      "name": "Subscribe Call to Action",
+      "category": "title",
+      "sub": "Hooks & CTAs",
+      "tags": [
+        "cta",
+        "subscribe",
+        "end"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.2:y=ih*0.68:w=iw*0.6:h=ih*0.065:color=0xCC0000@0.95:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.03:x=(w-tw)/2:y=h*0.695,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "SUBSCRIBE FOR MORE"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "SUBSCRIBE FOR MORE",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.end-card",
+      "name": "Follow End Card",
+      "category": "title",
+      "sub": "Hooks & CTAs",
+      "tags": [
+        "cta",
+        "end card",
+        "follow"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=0:w=iw:h=ih:color=0x0B0B0B@0.88:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.05:x=(w-tw)/2:y=h*0.4,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=white:fontsize=h*0.028:x=(w-tw)/2:y=h*0.5,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "FOLLOW FOR MORE",
+        "@brother_newman"
+      ],
+      "existing": "Series end card",
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "FOLLOW FOR MORE",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "@brother_newman",
+          "maxLines": 1
+        }
+      ],
+      "legacyIds": [
+        "fx-30"
+      ]
+    },
+    {
+      "id": "ti.event-promo",
+      "name": "Event Promo",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "event",
+        "promo",
+        "announcement"
+      ],
+      "tier": "Free",
+      "durationDefault": 5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=0:y=ih*0.62:w=iw:h=ih*0.2:color=$[color]@0.95:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0x0B0B0B:fontsize=h*0.05:x=(w-tw)/2:y=h*0.645,drawtext=fontfile='$[FONT2]':textfile='$[TF2]':expansion=none:fontcolor=0x0B0B0B:fontsize=h*0.026:x=(w-tw)/2:y=h*0.73,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "BAPTISM SUNDAY",
+        "JAN 18  10:30 AM"
+      ],
+      "fonts": {
+        "FONT": "Anton",
+        "FONT2": "Montserrat-Bold"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "BAPTISM SUNDAY",
+          "maxLines": 1
+        },
+        {
+          "slot": "TF2",
+          "label": "Subtitle",
+          "default": "JAN 18  10:30 AM",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.prayer-prompt",
+      "name": "Prayer Prompt",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "prayer",
+        "engagement",
+        "comment"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.1:y=ih*0.15:w=iw*0.8:h=ih*0.08:color=0x0B0B0B@0.75:t=fill:replace=1,drawbox=x=iw*0.1:y=ih*0.15:w=iw*0.8:h=ih*0.08:color=$[color]:t=3:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=white:fontsize=h*0.028:x=(w-tw)/2:y=h*0.175,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "Need prayer? Comment below"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "Need prayer? Comment below",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.amen-stamp",
+      "name": "Amen Stamp",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "amen",
+        "stamp",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": 1.5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 1.5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        },
+        {
+          "key": "din",
+          "label": "Pop time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.25,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize='h*0.16*(1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2))':x=(w-tw)/2:y=(h-th)/2:borderw=6:bordercolor=0x0B0B0B,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "AMEN"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "AMEN",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.testimony-tag",
+      "name": "Testimony Tag",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "testimony",
+        "tag",
+        "label"
+      ],
+      "tier": "Free",
+      "durationDefault": 4,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 4,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.06:y=ih*0.07:w=iw*0.38:h=ih*0.05:color=$[color]:t=fill:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=0x0B0B0B:fontsize=h*0.028:x=w*0.08:y=h*0.08,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "TESTIMONY"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "TESTIMONY",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "ti.series-part",
+      "name": "Series Part Badge",
+      "category": "title",
+      "sub": "Sermon",
+      "tags": [
+        "series",
+        "part",
+        "badge"
+      ],
+      "tier": "Free",
+      "durationDefault": 5,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 1,
+          "max": 15,
+          "default": 5,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "color",
+          "label": "Accent color",
+          "type": "color",
+          "min": "#000000",
+          "max": "#FFFFFF",
+          "default": "#F0D05A",
+          "unit": "color"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawbox=x=iw*0.72:y=ih*0.06:w=iw*0.22:h=ih*0.05:color=0x0B0B0B@0.8:t=fill:replace=1,drawbox=x=iw*0.72:y=ih*0.06:w=iw*0.22:h=ih*0.05:color=$[color]:t=2:replace=1,drawtext=fontfile='$[FONT]':textfile='$[TF1]':expansion=none:fontcolor=$[color]:fontsize=h*0.024:x=w*0.745:y=h*0.072,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "sampleText": [
+        "PART 2"
+      ],
+      "fonts": {
+        "FONT": "Anton"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PART 2",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "lk.sanctuary-gold",
+      "name": "Sanctuary Gold",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "warm",
+        "gold",
+        "worship"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.sanctuary-gold.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          0.25
+        ],
+        [
+          "split",
+          [
+            0.35,
+            0.25,
+            0.15
+          ],
+          0.1,
+          [
+            1.0,
+            0.85,
+            0.5
+          ],
+          0.18
+        ],
+        [
+          "contrast",
+          3.0
+        ],
+        [
+          "sat",
+          1.05
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.morning-light",
+      "name": "Morning Light",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "soft",
+        "warm",
+        "bright"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.morning-light.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "lift",
+          [
+            0.04,
+            0.03,
+            0.02
+          ]
+        ],
+        [
+          "gamma",
+          [
+            1.08,
+            1.05,
+            1.0
+          ]
+        ],
+        [
+          "temp",
+          0.12
+        ],
+        [
+          "sat",
+          0.95
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.sunday-warm",
+      "name": "Sunday Warm",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "warm",
+        "clean"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.sunday-warm.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          0.18
+        ],
+        [
+          "contrast",
+          2.5
+        ],
+        [
+          "sat",
+          1.1
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "lk.revival",
+      "name": "Revival",
+      "category": "color-look",
+      "sub": "Color looks",
+      "tags": [
+        "revival",
+        "warm",
+        "high contrast"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "strength",
+          "label": "Strength",
+          "type": "number",
+          "min": 0,
+          "max": 1,
+          "default": 0.85,
+          "step": 0.01
+        }
+      ],
+      "engine": {
+        "ffmpeg": "[0:v]split[o][g];[g]lut3d=file='$[LUTDIR]/lk.revival.cube':interp=tetrahedral[l];[o][l]blend=all_expr='A*(1-$[strength])+B*$[strength]'[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "gap"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "lutOps": [
+        [
+          "temp",
+          0.1
+        ],
+        [
+          "contrast",
+          6.0
+        ],
+        [
+          "sat",
+          1.2
+        ],
+        [
+          "split",
+          [
+            0.15,
+            0.1,
+            0.05
+          ],
+          0.1,
+          [
+            1.0,
+            0.9,
+            0.7
+          ],
+          0.1
+        ]
+      ],
+      "note": "At strength 1.0 the engine drops split/blend and uses lut3d alone."
+    },
+    {
+      "id": "ov.gold-frame",
+      "name": "Gold Frame",
+      "category": "overlay",
+      "sub": "Frames",
+      "tags": [
+        "frame",
+        "gold",
+        "border"
+      ],
+      "tier": "Free",
+      "durationDefault": null,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "inset",
+          "label": "Inset",
+          "type": "number",
+          "min": 0.01,
+          "max": 0.1,
+          "default": 0.035,
+          "step": 0.01
+        },
+        {
+          "key": "th",
+          "label": "Thickness",
+          "type": "number",
+          "min": 1,
+          "max": 20,
+          "default": 5,
+          "step": 0.01,
+          "unit": "px"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS],format=rgba,drawbox=x=iw*$[inset]:y=ih*$[inset]:w=iw*(1-2*$[inset]):h=ih*(1-2*$[inset]):color=0xF0D05A:t=$[th]:replace=1[ov];[0:v][ov]overlay=format=auto:shortest=1[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "existing": "Gold frame",
+      "legacyIds": [
+        "fx-66"
+      ]
+    },
+    {
+      "id": "st.cross",
+      "name": "Cross",
+      "category": "sticker",
+      "sub": "Stickers",
+      "tags": [
+        "cross",
+        "faith"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='\u271d':fontcolor=0xF0D05A:fontsize=h*0.14:x=(w-tw)/2:y=h*0.2:borderw=3:bordercolor=black@0.5,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "SYMFONT": "Noto Sans Symbols 2"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    },
+    {
+      "id": "st.heart-pop",
+      "name": "Heart Pop",
+      "category": "sticker",
+      "sub": "Stickers",
+      "tags": [
+        "heart",
+        "love"
+      ],
+      "tier": "Free",
+      "durationDefault": 3,
+      "inputs": 1,
+      "params": [
+        {
+          "key": "AT",
+          "label": "Start",
+          "type": "seconds",
+          "min": 0,
+          "max": 600,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "LEN",
+          "label": "Duration",
+          "type": "seconds",
+          "min": 0.5,
+          "max": 15,
+          "default": 3,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fin",
+          "label": "Fade in",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "fout",
+          "label": "Fade out",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.35,
+          "step": 0.01,
+          "unit": "s"
+        },
+        {
+          "key": "din",
+          "label": "Pop time",
+          "type": "seconds",
+          "min": 0.05,
+          "max": 0.6,
+          "default": 0.3,
+          "step": 0.01,
+          "unit": "s"
+        }
+      ],
+      "engine": {
+        "ffmpeg": "color=c=black@0:s=$[W]x$[H]:r=$[FPS]:d=$[LEN],format=rgba,drawtext=fontfile='$[SYMFONT]':text='\u2764':fontcolor=0xFF2D55:fontsize='h*0.12*(1+2.70158*pow(min(1,t/$[din])-1,3)+1.70158*pow(min(1,t/$[din])-1,2))':x=(w-tw)/2:y=(h-th)/2,fade=t=in:st=0:d=$[fin]:alpha=1,fade=t=out:st=$[FOUTST]:d=$[fout]:alpha=1,setpts=PTS+$[AT]/TB[L];[0:v][L]overlay=eof_action=pass:format=auto[v]",
+        "mobile": {
+          "tier": "M1"
+        },
+        "veffectStatus": "native"
+      },
+      "license": {
+        "spdx": "LicenseRef-VEdit-App",
+        "monetizedUse": true,
+        "resale": false
+      },
+      "fonts": {
+        "SYMFONT": "Noto Sans Symbols 2"
+      },
+      "texts": [
+        {
+          "slot": "TF1",
+          "label": "Title",
+          "default": "PEACE, BE STILL",
+          "maxLines": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "vedit.pack/2",
+  "id": "light-film",
+  "name": "Light & Film",
+  "blurb": "Procedural light leaks, god rays, bokeh, snow, glow and film burns",
+  "tier": "Free",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+  "creator": "V-Edit Studio",
+  "builtin": true,
+  "items": 17,
+  "itemIds": [
+    "tr.light-leak",
+    "tr.film-burn",
+    "ti.neon",
+    "fx.light-trails",
+    "fx.dream-glow",
+    "fx.bloom",
+    "ov.leak-warm",
+    "ov.leak-gold",
+    "ov.leak-rose",
+    "ov.leak-blue",
+    "ov.grain-fine",
+    "ov.bokeh-gold",
+    "ov.snow",
+    "ov.god-rays",
+    "ov.haze",
+    "ov.light-sweep",
+    "ov.sparkles"
+  ],
+  "license": {
+    "spdx": "LicenseRef-VEdit-App",
+    "monetizedUse": true,
+    "resale": false,
+    "redistributeInApp": true
+  }
+}
