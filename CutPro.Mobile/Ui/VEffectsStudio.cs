@@ -5,6 +5,13 @@ namespace CutPro.Mobile;
 
 public sealed partial class RootPage
 {
+    internal void ShowStudioGraphForShot()
+    {
+        studioSheet = "Graph";
+        Vm.Go(AppScreen.VEffects);
+        Rebuild();
+    }
+
     string studioSheet = "Layers";
     string studioEase = "Back";
     VEffectDoc? studioDoc;
@@ -52,7 +59,7 @@ public sealed partial class RootPage
                 Lbl("GRACE title · 3.0 s", 12, 500, tok.Text2),
             },
         };
-        var done = Lbl(android ? "" : "Done", 17, 600, tok.GoldText);
+        View done = android ? Icon("back", tok.Text, 24) : Lbl("Done", 17, 600, tok.GoldText);
         BindTap(done, () =>
         {
             if (studioDoc != null) Vm.Project.VEffectJson = VEffectIo.Write(studioDoc);
@@ -77,8 +84,9 @@ public sealed partial class RootPage
     {
         var stage = new Grid { BackgroundColor = ThemeService.C(tok.Chrome) };
         var img = new Image { HeightRequest = android ? VEffectsTokens.AndroidViewer : VEffectsTokens.IosViewer, Aspect = Aspect.AspectFit, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        img.Source = StudioPreview();
+        img.Source = studioPreview;
         stage.Add(img);
+        if (studioPreview == null) _ = LoadStudioPreview(img);
         var rail = new VerticalStackLayout
         {
             Spacing = 6, Padding = 6, Margin = new Thickness(10, 14, 0, 0),
@@ -111,24 +119,46 @@ public sealed partial class RootPage
         return stage;
     }
 
-    ImageSource? StudioPreview()
+    ImageSource? studioPreview;
+
+    string? StudioClip()
+    {
+        string? env = Environment.GetEnvironmentVariable("VEFFECT_CLIP");
+        if (!string.IsNullOrWhiteSpace(env) && File.Exists(env)) return env;
+        foreach (var candidate in new[]
+        {
+            Path.Combine(FileSystem.AppDataDirectory, "short-portrait.mp4"),
+            Path.Combine(FileSystem.CacheDirectory, "short-portrait.mp4"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "short-portrait.mp4"),
+            "/data/local/tmp/short-portrait.mp4",
+        })
+            if (File.Exists(candidate)) return candidate;
+        return Vm.Project.Clips.Select(c => Vm.Project.MediaOf(c)?.Path).FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p) && !SampleMedia.IsSample(p));
+    }
+
+    async Task LoadStudioPreview(Image img)
     {
         try
         {
             studioDoc ??= OpenStudioDoc();
-            string? clip = Vm.Project.Clips.Select(c => Vm.Project.MediaOf(c)?.Path).FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(p) && !SampleMedia.IsSample(p));
-            clip ??= Environment.GetEnvironmentVariable("VEFFECT_CLIP");
-            if (string.IsNullOrEmpty(clip) || !File.Exists(clip)) return null;
-            var compositor = new VEffectCompositor(new FfmpegFrameSource(), new Dictionary<string, string> { ["clip"] = clip });
-            using var bmp = compositor.Render(studioDoc, Vm.Time > 0 ? Vm.Time : 1.0, 270, 480);
-            using var image = SKImage.FromBitmap(bmp);
-            using var data = image.Encode(SKEncodedImageFormat.Png, 90);
-            var bytes = data.ToArray();
-            return ImageSource.FromStream(() => new MemoryStream(bytes));
+            string? clip = StudioClip();
+            if (clip == null) return;
+            var doc = studioDoc;
+            double t = Vm.Time > 0 ? Vm.Time : 1.0;
+            var bytes = await Task.Run(() =>
+            {
+                var compositor = new VEffectCompositor(new MobileFrameSource(), new Dictionary<string, string> { ["clip"] = clip });
+                using var bmp = compositor.Render(doc, t, 270, 480);
+                using var image = SKImage.FromBitmap(bmp);
+                using var data = image.Encode(SKEncodedImageFormat.Png, 90);
+                return data.ToArray();
+            });
+            studioPreview = ImageSource.FromStream(() => new MemoryStream(bytes));
+            MainThread.BeginInvokeOnMainThread(() => img.Source = studioPreview);
         }
         catch
         {
-            return null;
+            // Leave the canvas empty when the clip cannot be decoded.
         }
     }
 

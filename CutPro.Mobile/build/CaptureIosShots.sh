@@ -103,12 +103,19 @@ run_one() {
   xcrun simctl bootstatus "$udid" -b
   xcrun simctl uninstall "$udid" app.vedit.mobile 2>/dev/null || true
   xcrun simctl install "$udid" "$APP"
-  SIMCTL_CHILD_VEDIT_SHOTS=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE="$mode" \
+  local clip="$ROOT/tests/veffects/short-portrait.mp4"
+  local clipDest=""
+  if [[ -f "$clip" ]]; then
+    clipDest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)/Documents/short-portrait.mp4"
+    mkdir -p "$(dirname "$clipDest")"
+    cp "$clip" "$clipDest"
+  fi
+  SIMCTL_CHILD_VEFFECT_CLIP="$clipDest" SIMCTL_CHILD_VEDIT_SHOTS=1 SIMCTL_CHILD_VEDIT_LAYOUT="$layout" SIMCTL_CHILD_VEDIT_MODE="$mode" \
     xcrun simctl launch --terminate-running-process "$udid" app.vedit.mobile -VEDIT_SHOTS 1 -VEDIT_LAYOUT "$layout" -VEDIT_MODE "$mode" || true
   local dest=""
   dest="$(xcrun simctl get_app_container "$udid" app.vedit.mobile data)"
   local shots=""
-  for i in $(seq 1 45); do
+  for i in $(seq 1 80); do
     if shot_done "$dest" "$(layout_name "$layout")_$(mode_name "$mode")_DONE" || shot_done "$dest" "$(layout_name "$layout")_$(mode_name "$mode")_FAIL"; then
       break
     fi
