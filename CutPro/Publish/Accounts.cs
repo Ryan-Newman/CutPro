@@ -154,7 +154,13 @@ public static class Accounts
         a.RefreshToken = (string?)t["refresh_token"] ?? a.RefreshToken;
         a.Expires = t["expires_in"] is JsonNode e && double.TryParse(e.ToString(), out var secs) ? DateTime.UtcNow.AddSeconds(secs - 60) : null;
         if (meta) await MetaLongLivedAsync(p, a, ct);
-        await Profile.FetchAsync(p, a, ct);
+        try { await Profile.FetchAsync(p, a, ct); }
+        catch (Exception ex)
+        {
+            // The token is already valid. A profile lookup failure must not throw the connection away.
+            if (string.IsNullOrWhiteSpace(a.UserName)) a.UserName = p.Name;
+            LogProfileWarning(p.Name, ex);
+        }
         Save();
     }
 
@@ -248,6 +254,18 @@ public static class Accounts
             }
         }
         throw last ?? new SocketException();
+    }
+
+    /// <summary>Records a profile lookup that failed after the token was stored. The connection stays signed in.</summary>
+    static void LogProfileWarning(string platform, Exception ex)
+    {
+        try
+        {
+            string dir = StoreOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CutPro");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "publish.log"), $"{DateTime.Now:s} {platform} profile lookup failed: {ex.Message}{Environment.NewLine}");
+        }
+        catch { /* logging must not undo a successful sign-in */ }
     }
 
     /// <summary>Plain guidance for an OAuth error that belongs to this sign-in attempt.</summary>

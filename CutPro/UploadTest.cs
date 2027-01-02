@@ -61,8 +61,15 @@ public static class UploadTest
                               && form["code"] == "code-" + p.Id && form["grant_type"] == "authorization_code" && form["redirect_uri"] == expectedRedirect && form["redirect_uri"] == q["redirect_uri"]
                               && (p.Auth.BasicAuthToken ? tokReq.Header("Authorization")?.StartsWith("Basic ") == true : form["client_secret"] == a.ClientSecret)
                               && a.Connected && a.UserName != null;
-                    if (p.Id == "tiktok") ok &= q["code_challenge"]!.Length == 64 && q["code_challenge"]!.All(Uri.IsHexDigit) && a.Extra.GetValueOrDefault("privacyOptions") == "PUBLIC_TO_EVERYONE,SELF_ONLY"
-                              && q["redirect_uri"] == "http://127.0.0.1:53682/callback" && form["redirect_uri"] == "http://127.0.0.1:53682/callback";
+                    if (p.Id == "tiktok")
+                    {
+                        var info = mock.Log.First(r => r.Url.Contains("/v2/user/info/"));
+                        string? fields = HttpUtility.ParseQueryString(info.Query)["fields"];
+                        ok &= q["code_challenge"]!.Length == 64 && q["code_challenge"]!.All(Uri.IsHexDigit) && a.Extra.GetValueOrDefault("privacyOptions") == "PUBLIC_TO_EVERYONE,SELF_ONLY"
+                              && q["redirect_uri"] == "http://127.0.0.1:53682/callback" && form["redirect_uri"] == "http://127.0.0.1:53682/callback"
+                              && q["scope"] == "user.info.basic,video.publish" && fields == "open_id,display_name,avatar_url" && !info.Url.Contains("username")
+                              && a.UserName == "Grace Church";
+                    }
                     if (p.Id is "facebook" or "instagram") ok &= q["redirect_uri"] == "https://v-edit.app/callback" && form["redirect_uri"] == "https://v-edit.app/callback";
                     if (p.Id == "youtube") ok &= q["access_type"] == "offline" && q["prompt"] == "consent"
                               && q["redirect_uri"] == "http://127.0.0.1:53682/callback"
@@ -83,6 +90,7 @@ public static class UploadTest
                   "accounts saved encrypted (DPAPI) and read back");
 
             await CheckYouTubeCallbacks((ok, what) => Check(ok, what), mock, browser);
+            await CheckTikTokProfileFailure((ok, what) => Check(ok, what), mock, browser);
             Check(Platforms.All.Where(p => p.Auth != null).All(p =>
             {
                 string redirect = Accounts.Redirect(p);
@@ -118,7 +126,7 @@ public static class UploadTest
                 var init = mock.Log.FirstOrDefault(r => r.Url.Contains("/video/init/"))?.Json;
                 int iCreator = mock.Log.FindIndex(r => r.Url.Contains("creator_info")), iInit = mock.Log.FindIndex(r => r.Url.Contains("/video/init/"));
                 var puts = mock.Log.Where(r => r.Method == "PUT").ToList();
-                bool ok = err == null && url == "https://www.tiktok.com/@gracechurch/video/7123" && iCreator >= 0 && iCreator < iInit
+                bool ok = err == null && url == "Posted to TikTok (it appears on your profile when processing finishes)" && iCreator >= 0 && iCreator < iInit
                           && (string?)init?["post_info"]?["title"] == "Grace #faith" && (string?)init?["post_info"]?["privacy_level"] == "SELF_ONLY"
                           && init?["post_info"]?["disable_duet"]?.GetValue<bool>() == true && init?["post_info"]?["video_cover_timestamp_ms"]?.GetValue<int>() == 2500
                           && (string?)init?["source_info"]?["source"] == "FILE_UPLOAD" && init?["source_info"]?["video_size"]?.GetValue<long>() == size
@@ -269,6 +277,35 @@ public static class UploadTest
         return fails == 0 ? 0 : 1;
     }
 
+    /// <summary>A 401 from TikTok user info must not discard the token that sign-in already received.</summary>
+    static async Task CheckTikTokProfileFailure(Action<bool, string> Check, MockApi mock, HttpClient browser)
+    {
+        var tiktok = Platforms.Get("tiktok");
+        var account = Accounts.Get("tiktok");
+        account.ClientId = "client-tiktok"; account.ClientSecret = "secret-tiktok";
+        account.AccessToken = account.RefreshToken = account.UserName = null;
+        mock.Clear();
+        mock.FailUserInfo = true;
+        Accounts.OpenBrowser = url =>
+        {
+            var q = HttpUtility.ParseQueryString(new Uri(url).Query);
+            _ = Task.Run(async () => await browser.GetStringAsync(LoopbackReturn(q, $"code=code-tiktok&state={q["state"]}")));
+        };
+        try
+        {
+            await Accounts.ConnectAsync(tiktok, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+            var info = mock.Log.FirstOrDefault(r => r.Url.Contains("/v2/user/info/"));
+            string? fields = info == null ? null : HttpUtility.ParseQueryString(info.Query)["fields"];
+            Accounts.Reload();
+            var saved = Accounts.Get("tiktok");
+            Check(saved.Connected && saved.AccessToken == "tok-tiktok" && saved.UserName == "TikTok"
+                  && fields == "open_id,display_name,avatar_url" && info?.Url.Contains("username") != true,
+                  $"TikTok stays connected when /v2/user/info/ returns 401 (user {saved.UserName}, token {saved.AccessToken}, fields {fields})");
+        }
+        catch (Exception ex) { Check(false, "TikTok profile 401: " + ex.Message); }
+        finally { mock.FailUserInfo = false; }
+    }
+
     /// <summary>Where the test browser delivers the platform redirect. The HTTPS relay page forwards the query to the loopback listener.</summary>
     static string LoopbackReturn(NameValueCollection q, string query)
     {
@@ -378,7 +415,7 @@ public static class UploadTest
         readonly List<Rec> log = new();
         int statusCalls;
         long ytHave, metaHave, vimeoHave;
-        public bool failNextYtPut, failNextMeta, failNextVimeo;
+        public bool failNextYtPut, failNextMeta, failNextVimeo, FailUserInfo;
         public string Base => $"http://127.0.0.1:{((IPEndPoint)l.LocalEndpoint).Port}";
         public List<Rec> Log { get { lock (log) return log.ToList(); } }
         public void Clear() { lock (log) { log.Clear(); statusCalls = 0; ytHave = metaHave = vimeoHave = 0; failNextYtPut = failNextMeta = failNextVimeo = false; } }
@@ -471,7 +508,10 @@ public static class UploadTest
             }
             // profiles
             if (u.Contains("youtube/v3/channels")) return (200, "{\"items\":[{\"id\":\"UC1\",\"snippet\":{\"title\":\"Grace Church\"}}]}", none);
-            if (u.Contains("/v2/user/info/")) return (200, "{\"data\":{\"user\":{\"display_name\":\"Grace Church\",\"username\":\"gracechurch\"}},\"error\":{\"code\":\"ok\"}}", none);
+            if (u.Contains("/v2/user/info/"))
+                return FailUserInfo
+                    ? (401, "{\"error\":{\"code\":\"scope_not_authorized\",\"message\":\"The user did not authorize the scope required for completing this request.\"}}", none)
+                    : (200, "{\"data\":{\"user\":{\"open_id\":\"oid1\",\"display_name\":\"Grace Church\",\"avatar_url\":\"https://example.test/a.png\"}},\"error\":{\"code\":\"ok\"}}", none);
             if (u.Contains("creator_info/query")) return (200, "{\"data\":{\"privacy_level_options\":[\"PUBLIC_TO_EVERYONE\",\"SELF_ONLY\"],\"max_video_post_duration_sec\":600,\"creator_nickname\":\"Grace Church\",\"duet_disabled\":false},\"error\":{\"code\":\"ok\"}}", none);
             if (u.Contains("graph.facebook.com/v23.0/me/accounts")) return (200, "{\"data\":[{\"id\":\"PAGE1\",\"name\":\"Grace Church\",\"access_token\":\"page-token\",\"instagram_business_account\":{\"id\":\"IG1\",\"username\":\"gracechurch\"}}]}", none);
             if (u.Contains("graph.facebook.com/v23.0/me?")) return (200, "{\"id\":\"1\",\"name\":\"Pat\"}", none);
