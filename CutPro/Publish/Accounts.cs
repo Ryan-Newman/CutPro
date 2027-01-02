@@ -21,6 +21,8 @@ public sealed class Account
     public string? UserName { get; set; }
     public Dictionary<string, string> Extra { get; set; } = new();
     public bool AutoUpload { get; set; }
+    /// <summary>X only. Off by default: posting uses the free website hand-off. On restores the paid X API uploader.</summary>
+    public bool UseXApi { get; set; }
     public Dictionary<string, string> Defaults { get; set; } = new();
     public bool Connected => !string.IsNullOrEmpty(AccessToken);
 }

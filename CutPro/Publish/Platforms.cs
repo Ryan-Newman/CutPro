@@ -131,8 +131,9 @@ public static class Platforms
             Formats: "Up to 1920×1200, 2 min 20 s (Premium: longer)", Upload: "api",
             Auth: new("https://x.com/i/oauth2/authorize", "https://api.x.com/2/oauth2/token", "tweet.read tweet.write users.read media.write offline.access", BasicAuthToken: true),
             DevPortal: "https://developer.x.com/en/portal/dashboard",
-            Setup: "X Developer Portal → Project & App → User authentication settings: OAuth 2.0, type \"Native App\" or \"Web App\", callback http://127.0.0.1:53682/callback, permissions Read and write. Paste the OAuth 2.0 Client ID (and secret for Web App) here. Posting needs a paid API tier.",
-            Notes: "Media uploads use the v2 /2/media/upload endpoints."),
+            Setup: "Share to X (opens X). Posting through the X API is paid and may be enabled later. Nothing to connect: V-Edit fills the caption, opens X, and puts the video on the clipboard so you can paste or drag it in.",
+            Notes: "The paid X API uploader stays available under Advanced: Use X API (paid). Media uploads then use the v2 /2/media/upload endpoints."),
+
 
         new("linkedin", "LinkedIn", "#FF0A66C2", "",
             new PField[]
@@ -200,6 +201,12 @@ public static class Platforms
     };
 
     public static PlatformDef Get(string id) => All.First(p => p.Id == id);
+
+    /// <summary>True when this platform uploads through its API. X stays on the free website hand-off unless Use X API (paid) is on.</summary>
+    public static bool UsesApi(PlatformDef p) => p.Id == "x" ? Accounts.Get("x").UseXApi : p.Upload == "api";
+
+    /// <summary>True when posting opens the site instead of calling an upload API.</summary>
+    public static bool UsesHandoff(PlatformDef p) => !UsesApi(p);
 
     /// <summary>"Label|value" option → (label, value).</summary>
     public static (string label, string value) Opt(string o) { int i = o.IndexOf('|'); return i < 0 ? (o, o) : (o[..i], o[(i + 1)..]); }

@@ -174,6 +174,51 @@ public static class UploadTest
                 var (_, err2) = await Up("x", new() { ["text"] = "FORBIDDEN" });
                 Check(err2?.Contains("not permitted") == true, $"X: an API error reaches the user readably: {err2}");
             }
+            {   // Default X path is the free hand-off: no API call, encoded intent, 280-character trim, auto-upload skips.
+                var xa = Accounts.Get("x");
+                xa.UseXApi = false;
+                xa.AutoUpload = true;
+                mock.Clear();
+                string? opened = null, revealed = null, copied = null;
+                XShare.OpenBrowser = u => opened = u;
+                XShare.RevealFile = f => revealed = f;
+                XShare.CopyFileDrop = f => copied = f;
+                try
+                {
+                    string caption = "Grace & hope #faith";
+                    string url = XShare.Share(file, caption);
+                    var q = HttpUtility.ParseQueryString(new Uri(url).Query);
+                    Check(Platforms.UsesHandoff(Platforms.Get("x")) && !Platforms.UsesApi(Platforms.Get("x"))
+                          && opened == url && revealed == file && copied == file
+                          && url.StartsWith("https://x.com/intent/post?text=", StringComparison.Ordinal)
+                          && q["text"] == caption && url.Contains(Uri.EscapeDataString(caption), StringComparison.Ordinal)
+                          && !mock.Log.Any(r => r.Host.Contains("x.com") || r.Url.Contains("api.x.com") || r.Url.Contains("/2/tweets") || r.Url.Contains("/2/media/")),
+                          $"X hand-off opens the intent and never hits the API by default ({url})");
+                    string longCaption = new string('a', 300) + " #faith";
+                    string trimmed = XShare.Caption(longCaption);
+                    string linkCaption = new string('b', 270) + " https://example.org/a/very/long/path";
+                    string linkTrimmed = XShare.Caption(linkCaption);
+                    var longUrl = XShare.IntentUrl(longCaption);
+                    Check(Platforms.Length(Platforms.Get("x"), "text", trimmed) <= 280 && trimmed.Length < longCaption.Length
+                          && Platforms.Length(Platforms.Get("x"), "text", linkTrimmed) <= 280
+                          && HttpUtility.ParseQueryString(new Uri(longUrl).Query)["text"] == trimmed,
+                          $"X intent caption is trimmed to 280 ({Platforms.Length(Platforms.Get("x"), "text", trimmed)} / {trimmed.Length} chars)");
+                    Check(!Publishing.AutoTargets().Any(p => p.Id == "x"), "auto-upload skips X while the paid API is off");
+                    UploadQueue.ClearFinished();
+                    mock.Clear();
+                    var job = UploadQueue.Add(Platforms.Get("x"), file, new Dictionary<string, string> { ["text"] = caption });
+                    bool idle = await Task.Run(() => UploadQueue.WaitIdle(10000));
+                    Check(idle && job.Status == UploadQueue.State.Done && job.ManualShare && job.Link == XShare.ManualShare && job.Error.Length == 0
+                          && !mock.Log.Any(r => r.Host.Contains("x.com") || r.Url.Contains("/2/")),
+                          $"scheduled X upload is marked needs manual share ({job.Status}; {job.Link}; {job.Error})");
+                    UploadQueue.ClearFinished();
+                }
+                finally
+                {
+                    XShare.OpenBrowser = null; XShare.RevealFile = null; XShare.CopyFileDrop = null;
+                    xa.AutoUpload = false;
+                }
+            }
             {   // LinkedIn: initializeUpload → PUT parts (ETags) → finalizeUpload → post (little text)
                 var (url, err) = await Up("linkedin", new() { ["text"] = "Grace (John 1:16) #faith", ["title"] = "Grace", ["visibility"] = "PUBLIC" });
                 var parts = mock.Log.Where(r => r.Method == "PUT").ToList();
@@ -271,7 +316,7 @@ public static class UploadTest
             Check(!Http.Transient(new HttpRequestException("401 Unauthorized: bad token", null, System.Net.HttpStatusCode.Unauthorized)), "401 is not transient");
         }
         catch (Exception ex) { Check(false, "exception: " + ex); }
-        finally { Http.MockBase = null; Accounts.StoreOverride = null; Accounts.Reload(); }
+        finally { Http.MockBase = null; Accounts.StoreOverride = null; Accounts.Reload(); XShare.OpenBrowser = null; XShare.RevealFile = null; XShare.CopyFileDrop = null; }
         log.Add(fails == 0 ? "ALL PASSED" : $"{fails} FAILED");
         File.WriteAllLines(Path.Combine(dir, "uploadtest.txt"), log);
         return fails == 0 ? 0 : 1;

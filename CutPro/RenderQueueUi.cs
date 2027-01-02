@@ -176,7 +176,7 @@ public partial class MainWindow
         {
             UploadQueue.State.Queued => "Waiting",
             UploadQueue.State.Uploading => (j.Step.Length > 0 ? j.Step : $"Uploading — {j.Progress * 100:0}%"),
-            UploadQueue.State.Done => j.Link.Length > 0 ? j.Link : "Done",
+            UploadQueue.State.Done => j.ManualShare ? XShare.ManualShare : j.Link.Length > 0 ? j.Link : "Done",
             UploadQueue.State.Cancelled => "Cancelled",
             _ => "Failed: " + j.Error.Split('\n')[0],
         };
